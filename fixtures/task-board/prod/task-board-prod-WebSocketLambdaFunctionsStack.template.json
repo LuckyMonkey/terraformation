@@ -1,0 +1,741 @@
+{
+ "Metadata": {
+  "framework:deployment": {
+   "contract": 2,
+   "owner": "matts-aws-framework",
+   "deployment": "task-board-prod",
+   "mode": "prod",
+   "account": "111111111111",
+   "region": "us-east-1",
+   "stack": "WebSocketLambdaFunctionsStack",
+   "appId": "3b8f6c8e-6329-4202-8ba3-4967a0cf7312",
+   "stage": "prod"
+  }
+ },
+ "Resources": {
+  "ConnectRouteFunctionServiceRole34420E5D": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+       ]
+      ]
+     }
+    ],
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "realtime"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-WebSocketLambdaFunctionsStack/ConnectRouteFunction/ServiceRole/Resource"
+   }
+  },
+  "ConnectRouteFunctionE744A588": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Architectures": [
+     "arm64"
+    ],
+    "Code": {
+     "S3Bucket": "cdk-hnb659fds-assets-111111111111-us-east-1",
+     "S3Key": "63f0e07e3c42db9d8646520234c18bbcd23c50b7b02cb8e2594756346af0c6bf.zip"
+    },
+    "Handler": "index.lambdaHandler",
+    "LoggingConfig": {
+     "ApplicationLogLevel": "TRACE",
+     "LogFormat": "JSON"
+    },
+    "MemorySize": 128,
+    "Role": {
+     "Fn::GetAtt": [
+      "ConnectRouteFunctionServiceRole34420E5D",
+      "Arn"
+     ]
+    },
+    "Runtime": "nodejs24.x",
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "realtime"
+     }
+    ],
+    "Timeout": 3,
+    "VpcConfig": {
+     "Ipv6AllowedForDualStack": false,
+     "SecurityGroupIds": [],
+     "SubnetIds": []
+    }
+   },
+   "DependsOn": [
+    "ConnectRouteFunctionServiceRole34420E5D"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-WebSocketLambdaFunctionsStack/ConnectRouteFunction/Resource",
+    "aws:asset:path": "asset.63f0e07e3c42db9d8646520234c18bbcd23c50b7b02cb8e2594756346af0c6bf",
+    "aws:asset:is-bundled": true,
+    "aws:asset:property": "Code"
+   }
+  },
+  "ConnectRouteFunctionLogGroupD0F294D9": {
+   "Type": "AWS::Logs::LogGroup",
+   "Properties": {
+    "LogGroupName": {
+     "Fn::Join": [
+      "",
+      [
+       "/aws/lambda/",
+       {
+        "Ref": "ConnectRouteFunctionE744A588"
+       }
+      ]
+     ]
+    },
+    "RetentionInDays": 30,
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "realtime"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Retain",
+   "DeletionPolicy": "Retain",
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-WebSocketLambdaFunctionsStack/ConnectRouteFunction/LogGroup/Resource"
+   }
+  },
+  "AuthorizerFunctionServiceRole5B2A061B": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+       ]
+      ]
+     }
+    ],
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "realtime"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-WebSocketLambdaFunctionsStack/AuthorizerFunction/ServiceRole/Resource"
+   }
+  },
+  "AuthorizerFunctionB4DBAA43": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Architectures": [
+     "arm64"
+    ],
+    "Code": {
+     "S3Bucket": "cdk-hnb659fds-assets-111111111111-us-east-1",
+     "S3Key": "db51e67e040502e19628cda532a5dc0644404cb56ceaa20a2d33d90340c514a6.zip"
+    },
+    "Environment": {
+     "Variables": {
+      "USER_POOL_ID": {
+       "Fn::ImportValue": "task-board-prod-CognitoStack:ExportsOutputRefUserPool6BA7E5F296FD7236"
+      },
+      "USER_POOL_CLIENT_ID": {
+       "Fn::ImportValue": "task-board-prod-CognitoStack:ExportsOutputRefUserPoolClient2F5918F753847A55"
+      }
+     }
+    },
+    "Handler": "index.lambdaHandler",
+    "LoggingConfig": {
+     "ApplicationLogLevel": "TRACE",
+     "LogFormat": "JSON"
+    },
+    "MemorySize": 128,
+    "Role": {
+     "Fn::GetAtt": [
+      "AuthorizerFunctionServiceRole5B2A061B",
+      "Arn"
+     ]
+    },
+    "Runtime": "nodejs24.x",
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "realtime"
+     }
+    ],
+    "Timeout": 3,
+    "VpcConfig": {
+     "Ipv6AllowedForDualStack": false,
+     "SecurityGroupIds": [],
+     "SubnetIds": []
+    }
+   },
+   "DependsOn": [
+    "AuthorizerFunctionServiceRole5B2A061B"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-WebSocketLambdaFunctionsStack/AuthorizerFunction/Resource",
+    "aws:asset:path": "asset.db51e67e040502e19628cda532a5dc0644404cb56ceaa20a2d33d90340c514a6",
+    "aws:asset:is-bundled": true,
+    "aws:asset:property": "Code"
+   }
+  },
+  "AuthorizerFunctionLogGroupB47801AB": {
+   "Type": "AWS::Logs::LogGroup",
+   "Properties": {
+    "LogGroupName": {
+     "Fn::Join": [
+      "",
+      [
+       "/aws/lambda/",
+       {
+        "Ref": "AuthorizerFunctionB4DBAA43"
+       }
+      ]
+     ]
+    },
+    "RetentionInDays": 30,
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "realtime"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Retain",
+   "DeletionPolicy": "Retain",
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-WebSocketLambdaFunctionsStack/AuthorizerFunction/LogGroup/Resource"
+   }
+  },
+  "DefaultRouteFunctionServiceRoleD8C8C309": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+       ]
+      ]
+     }
+    ],
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "realtime"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-WebSocketLambdaFunctionsStack/DefaultRouteFunction/ServiceRole/Resource"
+   }
+  },
+  "DefaultRouteFunction2819BF13": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Architectures": [
+     "arm64"
+    ],
+    "Code": {
+     "S3Bucket": "cdk-hnb659fds-assets-111111111111-us-east-1",
+     "S3Key": "e99dd45baf380a65ce808737f64316a240f142dd5edc5d7ce0d00ca670f91a19.zip"
+    },
+    "Handler": "index.lambdaHandler",
+    "LoggingConfig": {
+     "ApplicationLogLevel": "TRACE",
+     "LogFormat": "JSON"
+    },
+    "MemorySize": 128,
+    "Role": {
+     "Fn::GetAtt": [
+      "DefaultRouteFunctionServiceRoleD8C8C309",
+      "Arn"
+     ]
+    },
+    "Runtime": "nodejs24.x",
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "realtime"
+     }
+    ],
+    "Timeout": 3,
+    "VpcConfig": {
+     "Ipv6AllowedForDualStack": false,
+     "SecurityGroupIds": [],
+     "SubnetIds": []
+    }
+   },
+   "DependsOn": [
+    "DefaultRouteFunctionServiceRoleD8C8C309"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-WebSocketLambdaFunctionsStack/DefaultRouteFunction/Resource",
+    "aws:asset:path": "asset.e99dd45baf380a65ce808737f64316a240f142dd5edc5d7ce0d00ca670f91a19",
+    "aws:asset:is-bundled": true,
+    "aws:asset:property": "Code"
+   }
+  },
+  "DefaultRouteFunctionLogGroup3A3C3076": {
+   "Type": "AWS::Logs::LogGroup",
+   "Properties": {
+    "LogGroupName": {
+     "Fn::Join": [
+      "",
+      [
+       "/aws/lambda/",
+       {
+        "Ref": "DefaultRouteFunction2819BF13"
+       }
+      ]
+     ]
+    },
+    "RetentionInDays": 30,
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "realtime"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Retain",
+   "DeletionPolicy": "Retain",
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-WebSocketLambdaFunctionsStack/DefaultRouteFunction/LogGroup/Resource"
+   }
+  },
+  "DisconnectRouteFunctionServiceRole60F39AA5": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+       ]
+      ]
+     }
+    ],
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "realtime"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-WebSocketLambdaFunctionsStack/DisconnectRouteFunction/ServiceRole/Resource"
+   }
+  },
+  "DisconnectRouteFunctionD344F692": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Architectures": [
+     "arm64"
+    ],
+    "Code": {
+     "S3Bucket": "cdk-hnb659fds-assets-111111111111-us-east-1",
+     "S3Key": "fa25ad029a24e857c260e7af1cd3b1bd5b45489fe4b45ffd80fce337e3507799.zip"
+    },
+    "Handler": "index.lambdaHandler",
+    "LoggingConfig": {
+     "ApplicationLogLevel": "TRACE",
+     "LogFormat": "JSON"
+    },
+    "MemorySize": 128,
+    "Role": {
+     "Fn::GetAtt": [
+      "DisconnectRouteFunctionServiceRole60F39AA5",
+      "Arn"
+     ]
+    },
+    "Runtime": "nodejs24.x",
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "realtime"
+     }
+    ],
+    "Timeout": 10,
+    "VpcConfig": {
+     "Ipv6AllowedForDualStack": false,
+     "SecurityGroupIds": [],
+     "SubnetIds": []
+    }
+   },
+   "DependsOn": [
+    "DisconnectRouteFunctionServiceRole60F39AA5"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-WebSocketLambdaFunctionsStack/DisconnectRouteFunction/Resource",
+    "aws:asset:path": "asset.fa25ad029a24e857c260e7af1cd3b1bd5b45489fe4b45ffd80fce337e3507799",
+    "aws:asset:is-bundled": true,
+    "aws:asset:property": "Code"
+   }
+  },
+  "DisconnectRouteFunctionLogGroup7549D399": {
+   "Type": "AWS::Logs::LogGroup",
+   "Properties": {
+    "LogGroupName": {
+     "Fn::Join": [
+      "",
+      [
+       "/aws/lambda/",
+       {
+        "Ref": "DisconnectRouteFunctionD344F692"
+       }
+      ]
+     ]
+    },
+    "RetentionInDays": 30,
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "realtime"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Retain",
+   "DeletionPolicy": "Retain",
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-WebSocketLambdaFunctionsStack/DisconnectRouteFunction/LogGroup/Resource"
+   }
+  },
+  "CustomActionRouteFunctionServiceRole18B296B7": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+       ]
+      ]
+     }
+    ],
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "realtime"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-WebSocketLambdaFunctionsStack/CustomActionRouteFunction/ServiceRole/Resource"
+   }
+  },
+  "CustomActionRouteFunction14EE123A": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Architectures": [
+     "arm64"
+    ],
+    "Code": {
+     "S3Bucket": "cdk-hnb659fds-assets-111111111111-us-east-1",
+     "S3Key": "704bac14f6e0c712709562b8f55a4eb04696c999a79470d3f8ffaafe975903cd.zip"
+    },
+    "Handler": "index.lambdaHandler",
+    "LoggingConfig": {
+     "ApplicationLogLevel": "TRACE",
+     "LogFormat": "JSON"
+    },
+    "MemorySize": 128,
+    "Role": {
+     "Fn::GetAtt": [
+      "CustomActionRouteFunctionServiceRole18B296B7",
+      "Arn"
+     ]
+    },
+    "Runtime": "nodejs24.x",
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "realtime"
+     }
+    ],
+    "Timeout": 3,
+    "VpcConfig": {
+     "Ipv6AllowedForDualStack": false,
+     "SecurityGroupIds": [],
+     "SubnetIds": []
+    }
+   },
+   "DependsOn": [
+    "CustomActionRouteFunctionServiceRole18B296B7"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-WebSocketLambdaFunctionsStack/CustomActionRouteFunction/Resource",
+    "aws:asset:path": "asset.704bac14f6e0c712709562b8f55a4eb04696c999a79470d3f8ffaafe975903cd",
+    "aws:asset:is-bundled": true,
+    "aws:asset:property": "Code"
+   }
+  },
+  "CustomActionRouteFunctionLogGroup0E7622DD": {
+   "Type": "AWS::Logs::LogGroup",
+   "Properties": {
+    "LogGroupName": {
+     "Fn::Join": [
+      "",
+      [
+       "/aws/lambda/",
+       {
+        "Ref": "CustomActionRouteFunction14EE123A"
+       }
+      ]
+     ]
+    },
+    "RetentionInDays": 30,
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "realtime"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Retain",
+   "DeletionPolicy": "Retain",
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-WebSocketLambdaFunctionsStack/CustomActionRouteFunction/LogGroup/Resource"
+   }
+  },
+  "CDKMetadata": {
+   "Type": "AWS::CDK::Metadata",
+   "Properties": {
+    "Analytics": "v2:deflate64:H4sIAAAAAAAA/+1X24rbMBD9ltVjUdTiLBT85oRmYUmzS1L6EkKYSBNHiS5Gl11c438v8oVl3/tSHLCY0bF0RkfDgCZj2fdH9u0B3v2Mi9tMyRNrdgH4jcK7PzYK9EnA0ViBV882nVlFw4O0Zt8QcPwiA/IQHZKcfCGUaNTW1Tv5ZwSC1GhjGGbKlqU05co6DQl73r1sCCVQVUpySLRrW67xDdXvjOTk17ZY/iCUuGgSz0CCJrh68Ctnr8jD1toxhMDKry2/raTCVwiXAb6AEQrdMDtFI5Q0JckboqWR55rkwUWkxNvoOP6EagQCuBJ78pYSbgUO/gT1T1L0PelN/01P+j31ExR9T/oERU8+6QcqQbNmaxWml533UaNY1ImmctJwWYEqOLfRjMfp16QNRfcgHC9Sg4ESxatVkkv0JN83n7C6cMPaQ3fV91D/R6gDXZ5Nomipnx/BewyeFclQP2eLyG8YFuBx30X8PA60byXY8mzGBoIqW3rWrG355Gys9k2qoc7dgP4oxX8OdjrGqG1LOwm7AKl806+XGKoYWpq6Hnb1X9+yR5ZlbP5w9VLOhoJl297+BeylMlhCDQAA"
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-WebSocketLambdaFunctionsStack/CDKMetadata/Default"
+   }
+  }
+ },
+ "Outputs": {
+  "ConnectRouteFunctionArn": {
+   "Value": {
+    "Fn::GetAtt": [
+     "ConnectRouteFunctionE744A588",
+     "Arn"
+    ]
+   }
+  },
+  "AuthorizerFunctionArn": {
+   "Value": {
+    "Fn::GetAtt": [
+     "AuthorizerFunctionB4DBAA43",
+     "Arn"
+    ]
+   }
+  },
+  "DefaultRouteFunctionArn": {
+   "Value": {
+    "Fn::GetAtt": [
+     "DefaultRouteFunction2819BF13",
+     "Arn"
+    ]
+   }
+  },
+  "DisconnectRouteFunctionArn": {
+   "Value": {
+    "Fn::GetAtt": [
+     "DisconnectRouteFunctionD344F692",
+     "Arn"
+    ]
+   }
+  },
+  "CustomActionRouteFunctionArn": {
+   "Value": {
+    "Fn::GetAtt": [
+     "CustomActionRouteFunction14EE123A",
+     "Arn"
+    ]
+   }
+  },
+  "FrameworkDeployment": {
+   "Description": "framework:deployment:v1",
+   "Value": "{\"version\":1,\"deployment\":\"task-board-prod\",\"mode\":\"prod\",\"account\":\"111111111111\",\"region\":\"us-east-1\"}"
+  },
+  "ExportsOutputFnGetAttConnectRouteFunctionE744A588Arn0D25D917": {
+   "Value": {
+    "Fn::GetAtt": [
+     "ConnectRouteFunctionE744A588",
+     "Arn"
+    ]
+   },
+   "Export": {
+    "Name": "task-board-prod-WebSocketLambdaFunctionsStack:ExportsOutputFnGetAttConnectRouteFunctionE744A588Arn0D25D917"
+   }
+  },
+  "ExportsOutputFnGetAttAuthorizerFunctionB4DBAA43Arn5B39D673": {
+   "Value": {
+    "Fn::GetAtt": [
+     "AuthorizerFunctionB4DBAA43",
+     "Arn"
+    ]
+   },
+   "Export": {
+    "Name": "task-board-prod-WebSocketLambdaFunctionsStack:ExportsOutputFnGetAttAuthorizerFunctionB4DBAA43Arn5B39D673"
+   }
+  },
+  "ExportsOutputFnGetAttDefaultRouteFunction2819BF13ArnA1CBCD70": {
+   "Value": {
+    "Fn::GetAtt": [
+     "DefaultRouteFunction2819BF13",
+     "Arn"
+    ]
+   },
+   "Export": {
+    "Name": "task-board-prod-WebSocketLambdaFunctionsStack:ExportsOutputFnGetAttDefaultRouteFunction2819BF13ArnA1CBCD70"
+   }
+  },
+  "ExportsOutputFnGetAttDisconnectRouteFunctionD344F692Arn556DA8FC": {
+   "Value": {
+    "Fn::GetAtt": [
+     "DisconnectRouteFunctionD344F692",
+     "Arn"
+    ]
+   },
+   "Export": {
+    "Name": "task-board-prod-WebSocketLambdaFunctionsStack:ExportsOutputFnGetAttDisconnectRouteFunctionD344F692Arn556DA8FC"
+   }
+  },
+  "ExportsOutputFnGetAttCustomActionRouteFunction14EE123AArn33B78234": {
+   "Value": {
+    "Fn::GetAtt": [
+     "CustomActionRouteFunction14EE123A",
+     "Arn"
+    ]
+   },
+   "Export": {
+    "Name": "task-board-prod-WebSocketLambdaFunctionsStack:ExportsOutputFnGetAttCustomActionRouteFunction14EE123AArn33B78234"
+   }
+  }
+ },
+ "Parameters": {
+  "BootstrapVersion": {
+   "Type": "AWS::SSM::Parameter::Value<String>",
+   "Default": "/cdk-bootstrap/hnb659fds/version",
+   "Description": "Version of the CDK Bootstrap resources in this environment, automatically retrieved from SSM Parameter Store. [cdk:skip]"
+  }
+ },
+ "Rules": {
+  "CheckBootstrapVersion": {
+   "Assertions": [
+    {
+     "Assert": {
+      "Fn::Not": [
+       {
+        "Fn::Contains": [
+         [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+         ],
+         {
+          "Ref": "BootstrapVersion"
+         }
+        ]
+       }
+      ]
+     },
+     "AssertDescription": "CDK bootstrap stack version 6 required. Please run 'cdk bootstrap' with a recent version of the CDK CLI."
+    }
+   ]
+  }
+ }
+}

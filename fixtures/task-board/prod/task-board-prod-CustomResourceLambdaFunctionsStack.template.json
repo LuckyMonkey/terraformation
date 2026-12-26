@@ -1,0 +1,185 @@
+{
+ "Metadata": {
+  "framework:deployment": {
+   "contract": 2,
+   "owner": "matts-aws-framework",
+   "deployment": "task-board-prod",
+   "mode": "prod",
+   "account": "111111111111",
+   "region": "us-east-1",
+   "stack": "CustomResourceLambdaFunctionsStack",
+   "appId": "3b8f6c8e-6329-4202-8ba3-4967a0cf7312",
+   "stage": "prod"
+  }
+ },
+ "Resources": {
+  "StackHookExampleServiceRole595C0381": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+       ]
+      ]
+     },
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"
+       ]
+      ]
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-CustomResourceLambdaFunctionsStack/StackHookExample/ServiceRole/Resource"
+   }
+  },
+  "StackHookExampleD83D6088": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Architectures": [
+     "arm64"
+    ],
+    "Code": {
+     "S3Bucket": "cdk-hnb659fds-assets-111111111111-us-east-1",
+     "S3Key": "4fe8430f1e0c526444a5cc06dea986e8a51a1642df1e7a0d8bb4726ebe717af4.zip"
+    },
+    "Handler": "index.lambdaHandler",
+    "LoggingConfig": {
+     "ApplicationLogLevel": "TRACE",
+     "LogFormat": "JSON"
+    },
+    "MemorySize": 128,
+    "Role": {
+     "Fn::GetAtt": [
+      "StackHookExampleServiceRole595C0381",
+      "Arn"
+     ]
+    },
+    "Runtime": "nodejs24.x",
+    "Timeout": 10,
+    "VpcConfig": {
+     "Ipv6AllowedForDualStack": true,
+     "SecurityGroupIds": [
+      {
+       "Fn::ImportValue": "task-board-prod-NetworkStack:ExportsOutputFnGetAttVpcLambdas1B19A557GroupId4102944E"
+      }
+     ],
+     "SubnetIds": [
+      {
+       "Fn::ImportValue": "task-board-prod-NetworkStack:ExportsOutputRefVpcisolatedSubnet1SubnetE62B1B9BEE029908"
+      },
+      {
+       "Fn::ImportValue": "task-board-prod-NetworkStack:ExportsOutputRefVpcisolatedSubnet2Subnet392170557C27A199"
+      }
+     ]
+    }
+   },
+   "DependsOn": [
+    "StackHookExampleServiceRole595C0381"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-CustomResourceLambdaFunctionsStack/StackHookExample/Resource",
+    "aws:asset:path": "asset.4fe8430f1e0c526444a5cc06dea986e8a51a1642df1e7a0d8bb4726ebe717af4",
+    "aws:asset:is-bundled": true,
+    "aws:asset:property": "Code"
+   }
+  },
+  "StackHookExampleLogGroup67E96FC4": {
+   "Type": "AWS::Logs::LogGroup",
+   "Properties": {
+    "LogGroupName": {
+     "Fn::Join": [
+      "",
+      [
+       "/aws/lambda/",
+       {
+        "Ref": "StackHookExampleD83D6088"
+       }
+      ]
+     ]
+    },
+    "RetentionInDays": 30
+   },
+   "UpdateReplacePolicy": "Retain",
+   "DeletionPolicy": "Retain",
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-CustomResourceLambdaFunctionsStack/StackHookExample/LogGroup/Resource"
+   }
+  },
+  "CDKMetadata": {
+   "Type": "AWS::CDK::Metadata",
+   "Properties": {
+    "Analytics": "v2:deflate64:H4sIAAAAAAAA/+1TTYvbMBD9LTvHRVGLs7Tgm7NtSkuaXZKllxDCRJ44SmRJ6CPBNf7vRf4oFHrtrad5epLfjN9jMp59fOLvH/DuZ6K8zpQ88nYbUFwZ3v2hVVgfSzxoU9LF83VfllGLII3etXCzAnJ4BJbQNh41BQ95C76Hb40lyOGrNwoDldAx8CSik6H54ky0HvIdPMKegbS3D4VS5k7l0rhPEVU/A+TBRWKATpxlIBGio7FfTbVxzVb+nIggazIxjCdlqkrqamlcjYn7tn1ZAwO0VkmBafqVqVZ0I/UjgxzeNsXzZ2Dgok46owjp4JoRW2cuJMLGmKlFSdavjLgupaJXDOeRPqMuFbnxdIy6VFJXyZRaanlqpn/yJjpB39FOREBX0SDeMRCmpBH/t/lf2dztmcSatxujaNcCeh9rKhdNkrFOaiEtqkIIE/U0zvAmfVD0SzDlVaPGispXo6SQlCxv/+Cawunfef79Yt/t2fNJJ+2O+fkBvafgeZEK83O+iOJKYYGehjiH3eTPJz1tJFOm8rxdmaoPftemgHq4xtHuocf0outYL78NmHJMVy8x2Bg6llaeX/y7W/bEs4zPHy5eytmYHN8M9RdWrj6ZPwQAAA=="
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-CustomResourceLambdaFunctionsStack/CDKMetadata/Default"
+   }
+  }
+ },
+ "Outputs": {
+  "FrameworkDeployment": {
+   "Description": "framework:deployment:v1",
+   "Value": "{\"version\":1,\"deployment\":\"task-board-prod\",\"mode\":\"prod\",\"account\":\"111111111111\",\"region\":\"us-east-1\"}"
+  }
+ },
+ "Parameters": {
+  "BootstrapVersion": {
+   "Type": "AWS::SSM::Parameter::Value<String>",
+   "Default": "/cdk-bootstrap/hnb659fds/version",
+   "Description": "Version of the CDK Bootstrap resources in this environment, automatically retrieved from SSM Parameter Store. [cdk:skip]"
+  }
+ },
+ "Rules": {
+  "CheckBootstrapVersion": {
+   "Assertions": [
+    {
+     "Assert": {
+      "Fn::Not": [
+       {
+        "Fn::Contains": [
+         [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+         ],
+         {
+          "Ref": "BootstrapVersion"
+         }
+        ]
+       }
+      ]
+     },
+     "AssertDescription": "CDK bootstrap stack version 6 required. Please run 'cdk bootstrap' with a recent version of the CDK CLI."
+    }
+   ]
+  }
+ }
+}

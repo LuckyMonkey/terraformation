@@ -1,0 +1,2116 @@
+{
+ "Metadata": {
+  "framework:deployment": {
+   "contract": 2,
+   "owner": "matts-aws-framework",
+   "deployment": "task-board-prod",
+   "mode": "prod",
+   "account": "111111111111",
+   "region": "us-east-1",
+   "stack": "SynchronousLambdaFunctionsStack",
+   "appId": "3b8f6c8e-6329-4202-8ba3-4967a0cf7312",
+   "stage": "prod"
+  }
+ },
+ "Resources": {
+  "SignInServiceRoleD18D92A2": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+       ]
+      ]
+     }
+    ],
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "auth"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-SynchronousLambdaFunctionsStack/SignIn/ServiceRole/Resource"
+   }
+  },
+  "SignIn1BF1EF28": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Architectures": [
+     "arm64"
+    ],
+    "Code": {
+     "S3Bucket": "cdk-hnb659fds-assets-111111111111-us-east-1",
+     "S3Key": "7a92c51d99eb5c53b2e05220258f92545b48eb982626a6d44e1464c57cdf6f9a.zip"
+    },
+    "Environment": {
+     "Variables": {
+      "USER_POOL_ID": {
+       "Fn::ImportValue": "task-board-prod-CognitoStack:ExportsOutputRefUserPool6BA7E5F296FD7236"
+      },
+      "USER_POOL_CLIENT_ID": {
+       "Fn::ImportValue": "task-board-prod-CognitoStack:ExportsOutputRefUserPoolClient2F5918F753847A55"
+      },
+      "TRUSTED_FRONTEND_ORIGINS": {
+       "Fn::Join": [
+        "",
+        [
+         "https://",
+         {
+          "Fn::ImportValue": "task-board-prod-FrontendWebsiteS3Stack:ExportsOutputFnGetAttFrontendDistributionDomainNameD96E5EF9"
+         }
+        ]
+       ]
+      }
+     }
+    },
+    "Handler": "index.lambdaHandler",
+    "LoggingConfig": {
+     "ApplicationLogLevel": "TRACE",
+     "LogFormat": "JSON"
+    },
+    "MemorySize": 128,
+    "Role": {
+     "Fn::GetAtt": [
+      "SignInServiceRoleD18D92A2",
+      "Arn"
+     ]
+    },
+    "Runtime": "nodejs24.x",
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "auth"
+     }
+    ],
+    "Timeout": 10,
+    "VpcConfig": {
+     "Ipv6AllowedForDualStack": false,
+     "SecurityGroupIds": [],
+     "SubnetIds": []
+    }
+   },
+   "DependsOn": [
+    "SignInServiceRoleD18D92A2"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-SynchronousLambdaFunctionsStack/SignIn/Resource",
+    "aws:asset:path": "asset.7a92c51d99eb5c53b2e05220258f92545b48eb982626a6d44e1464c57cdf6f9a",
+    "aws:asset:is-bundled": true,
+    "aws:asset:property": "Code"
+   }
+  },
+  "SignInLogGroupBBCA4EEA": {
+   "Type": "AWS::Logs::LogGroup",
+   "Properties": {
+    "LogGroupName": {
+     "Fn::Join": [
+      "",
+      [
+       "/aws/lambda/",
+       {
+        "Ref": "SignIn1BF1EF28"
+       }
+      ]
+     ]
+    },
+    "RetentionInDays": 30,
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "auth"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Retain",
+   "DeletionPolicy": "Retain",
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-SynchronousLambdaFunctionsStack/SignIn/LogGroup/Resource"
+   }
+  },
+  "SignOutServiceRole9809CE27": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+       ]
+      ]
+     }
+    ],
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "auth"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-SynchronousLambdaFunctionsStack/SignOut/ServiceRole/Resource"
+   }
+  },
+  "SignOutFA8625B9": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Architectures": [
+     "arm64"
+    ],
+    "Code": {
+     "S3Bucket": "cdk-hnb659fds-assets-111111111111-us-east-1",
+     "S3Key": "85e962af85401399f80f664c6b5f38178bfa0f7fd7faeb47e3c7265306994eb2.zip"
+    },
+    "Environment": {
+     "Variables": {
+      "USER_POOL_ID": {
+       "Fn::ImportValue": "task-board-prod-CognitoStack:ExportsOutputRefUserPool6BA7E5F296FD7236"
+      },
+      "USER_POOL_CLIENT_ID": {
+       "Fn::ImportValue": "task-board-prod-CognitoStack:ExportsOutputRefUserPoolClient2F5918F753847A55"
+      },
+      "TRUSTED_FRONTEND_ORIGINS": {
+       "Fn::Join": [
+        "",
+        [
+         "https://",
+         {
+          "Fn::ImportValue": "task-board-prod-FrontendWebsiteS3Stack:ExportsOutputFnGetAttFrontendDistributionDomainNameD96E5EF9"
+         }
+        ]
+       ]
+      }
+     }
+    },
+    "Handler": "index.lambdaHandler",
+    "LoggingConfig": {
+     "ApplicationLogLevel": "TRACE",
+     "LogFormat": "JSON"
+    },
+    "MemorySize": 128,
+    "Role": {
+     "Fn::GetAtt": [
+      "SignOutServiceRole9809CE27",
+      "Arn"
+     ]
+    },
+    "Runtime": "nodejs24.x",
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "auth"
+     }
+    ],
+    "Timeout": 10,
+    "VpcConfig": {
+     "Ipv6AllowedForDualStack": false,
+     "SecurityGroupIds": [],
+     "SubnetIds": []
+    }
+   },
+   "DependsOn": [
+    "SignOutServiceRole9809CE27"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-SynchronousLambdaFunctionsStack/SignOut/Resource",
+    "aws:asset:path": "asset.85e962af85401399f80f664c6b5f38178bfa0f7fd7faeb47e3c7265306994eb2",
+    "aws:asset:is-bundled": true,
+    "aws:asset:property": "Code"
+   }
+  },
+  "SignOutLogGroup801A0565": {
+   "Type": "AWS::Logs::LogGroup",
+   "Properties": {
+    "LogGroupName": {
+     "Fn::Join": [
+      "",
+      [
+       "/aws/lambda/",
+       {
+        "Ref": "SignOutFA8625B9"
+       }
+      ]
+     ]
+    },
+    "RetentionInDays": 30,
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "auth"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Retain",
+   "DeletionPolicy": "Retain",
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-SynchronousLambdaFunctionsStack/SignOut/LogGroup/Resource"
+   }
+  },
+  "OAuthCallbackServiceRole52AEA1FB": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+       ]
+      ]
+     },
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"
+       ]
+      ]
+     }
+    ],
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "auth"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-SynchronousLambdaFunctionsStack/OAuthCallback/ServiceRole/Resource"
+   }
+  },
+  "OAuthCallbackServiceRoleDefaultPolicy1943554A": {
+   "Type": "AWS::IAM::Policy",
+   "Properties": {
+    "PolicyDocument": {
+     "Statement": [
+      {
+       "Action": "rds-db:connect",
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::Join": [
+         "",
+         [
+          "arn:aws:rds-db:us-east-1:111111111111:dbuser:",
+          {
+           "Fn::ImportValue": "task-board-prod-RdsStack:ExportsOutputFnGetAttPostgresDatabase0A8A7373DbiResourceId1A593EEF"
+          },
+          "/app_user"
+         ]
+        ]
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "PolicyName": "OAuthCallbackServiceRoleDefaultPolicy1943554A",
+    "Roles": [
+     {
+      "Ref": "OAuthCallbackServiceRole52AEA1FB"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-SynchronousLambdaFunctionsStack/OAuthCallback/ServiceRole/DefaultPolicy/Resource"
+   }
+  },
+  "OAuthCallbackFB8A256B": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Architectures": [
+     "arm64"
+    ],
+    "Code": {
+     "S3Bucket": "cdk-hnb659fds-assets-111111111111-us-east-1",
+     "S3Key": "f678eb7b9354f6136333590c5ccd6fac4efd902047c7e004bc68c8aa937a5343.zip"
+    },
+    "Environment": {
+     "Variables": {
+      "USER_POOL_ID": {
+       "Fn::ImportValue": "task-board-prod-CognitoStack:ExportsOutputRefUserPool6BA7E5F296FD7236"
+      },
+      "USER_POOL_CLIENT_ID": {
+       "Fn::ImportValue": "task-board-prod-CognitoStack:ExportsOutputRefUserPoolClient2F5918F753847A55"
+      },
+      "TRUSTED_FRONTEND_ORIGINS": {
+       "Fn::Join": [
+        "",
+        [
+         "https://",
+         {
+          "Fn::ImportValue": "task-board-prod-FrontendWebsiteS3Stack:ExportsOutputFnGetAttFrontendDistributionDomainNameD96E5EF9"
+         }
+        ]
+       ]
+      },
+      "COGNITO_DOMAIN_URL": {
+       "Fn::Join": [
+        "",
+        [
+         "https://",
+         {
+          "Fn::ImportValue": "task-board-prod-CognitoStack:ExportsOutputRefUserPoolUserPoolDomain9F01E991C1F75B8B"
+         },
+         ".auth.us-east-1.amazoncognito.com"
+        ]
+       ]
+      },
+      "PRIMARY_DATABASE_URL": {
+       "Fn::Join": [
+        "",
+        [
+         "postgresql://app_user@",
+         {
+          "Fn::ImportValue": "task-board-prod-RdsStack:ExportsOutputFnGetAttPostgresDatabase0A8A7373EndpointAddressFB9563CF"
+         },
+         ":",
+         {
+          "Fn::ImportValue": "task-board-prod-RdsStack:ExportsOutputFnGetAttPostgresDatabase0A8A7373EndpointPort78ADCB22"
+         },
+         "/app_db"
+        ]
+       ]
+      },
+      "PRIMARY_DATABASE_AUTH": "iam",
+      "PRIMARY_DATABASE_POOL_OPTIONS": "{\"maxConnections\":2,\"connectionTimeoutMs\":3000,\"idleTimeoutMs\":30000}",
+      "AWS_USE_DUALSTACK_ENDPOINT": "true"
+     }
+    },
+    "Handler": "index.lambdaHandler",
+    "LoggingConfig": {
+     "ApplicationLogLevel": "TRACE",
+     "LogFormat": "JSON"
+    },
+    "MemorySize": 512,
+    "Role": {
+     "Fn::GetAtt": [
+      "OAuthCallbackServiceRole52AEA1FB",
+      "Arn"
+     ]
+    },
+    "Runtime": "nodejs24.x",
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "auth"
+     }
+    ],
+    "Timeout": 30,
+    "VpcConfig": {
+     "Ipv6AllowedForDualStack": true,
+     "SecurityGroupIds": [
+      {
+       "Fn::ImportValue": "task-board-prod-NetworkStack:ExportsOutputFnGetAttDatabaseClientsD3CE02C8GroupId303DADFD"
+      }
+     ],
+     "SubnetIds": [
+      {
+       "Fn::ImportValue": "task-board-prod-NetworkStack:ExportsOutputRefVpcprivateSubnet1SubnetCEAD37168693D373"
+      },
+      {
+       "Fn::ImportValue": "task-board-prod-NetworkStack:ExportsOutputRefVpcprivateSubnet2Subnet2DE7549CDF5ACE3D"
+      }
+     ]
+    }
+   },
+   "DependsOn": [
+    "OAuthCallbackServiceRoleDefaultPolicy1943554A",
+    "OAuthCallbackServiceRole52AEA1FB"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-SynchronousLambdaFunctionsStack/OAuthCallback/Resource",
+    "aws:asset:path": "asset.f678eb7b9354f6136333590c5ccd6fac4efd902047c7e004bc68c8aa937a5343",
+    "aws:asset:is-bundled": true,
+    "aws:asset:property": "Code"
+   }
+  },
+  "OAuthCallbackLogGroupCFE686A4": {
+   "Type": "AWS::Logs::LogGroup",
+   "Properties": {
+    "LogGroupName": {
+     "Fn::Join": [
+      "",
+      [
+       "/aws/lambda/",
+       {
+        "Ref": "OAuthCallbackFB8A256B"
+       }
+      ]
+     ]
+    },
+    "RetentionInDays": 30,
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "auth"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Retain",
+   "DeletionPolicy": "Retain",
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-SynchronousLambdaFunctionsStack/OAuthCallback/LogGroup/Resource"
+   }
+  },
+  "VerifySessionServiceRole5F44621F": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+       ]
+      ]
+     }
+    ],
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "auth"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-SynchronousLambdaFunctionsStack/VerifySession/ServiceRole/Resource"
+   }
+  },
+  "VerifySessionB9D9A221": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Architectures": [
+     "arm64"
+    ],
+    "Code": {
+     "S3Bucket": "cdk-hnb659fds-assets-111111111111-us-east-1",
+     "S3Key": "b7f70b5efa222bfe164401fa7c88b7343360563b1c00f2b342abab9d9b43f96c.zip"
+    },
+    "Environment": {
+     "Variables": {
+      "USER_POOL_ID": {
+       "Fn::ImportValue": "task-board-prod-CognitoStack:ExportsOutputRefUserPool6BA7E5F296FD7236"
+      },
+      "USER_POOL_CLIENT_ID": {
+       "Fn::ImportValue": "task-board-prod-CognitoStack:ExportsOutputRefUserPoolClient2F5918F753847A55"
+      },
+      "TRUSTED_FRONTEND_ORIGINS": {
+       "Fn::Join": [
+        "",
+        [
+         "https://",
+         {
+          "Fn::ImportValue": "task-board-prod-FrontendWebsiteS3Stack:ExportsOutputFnGetAttFrontendDistributionDomainNameD96E5EF9"
+         }
+        ]
+       ]
+      }
+     }
+    },
+    "Handler": "index.lambdaHandler",
+    "LoggingConfig": {
+     "ApplicationLogLevel": "TRACE",
+     "LogFormat": "JSON"
+    },
+    "MemorySize": 128,
+    "Role": {
+     "Fn::GetAtt": [
+      "VerifySessionServiceRole5F44621F",
+      "Arn"
+     ]
+    },
+    "Runtime": "nodejs24.x",
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "auth"
+     }
+    ],
+    "Timeout": 10,
+    "VpcConfig": {
+     "Ipv6AllowedForDualStack": false,
+     "SecurityGroupIds": [],
+     "SubnetIds": []
+    }
+   },
+   "DependsOn": [
+    "VerifySessionServiceRole5F44621F"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-SynchronousLambdaFunctionsStack/VerifySession/Resource",
+    "aws:asset:path": "asset.b7f70b5efa222bfe164401fa7c88b7343360563b1c00f2b342abab9d9b43f96c",
+    "aws:asset:is-bundled": true,
+    "aws:asset:property": "Code"
+   }
+  },
+  "VerifySessionLogGroup1BE7B559": {
+   "Type": "AWS::Logs::LogGroup",
+   "Properties": {
+    "LogGroupName": {
+     "Fn::Join": [
+      "",
+      [
+       "/aws/lambda/",
+       {
+        "Ref": "VerifySessionB9D9A221"
+       }
+      ]
+     ]
+    },
+    "RetentionInDays": 30,
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "auth"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Retain",
+   "DeletionPolicy": "Retain",
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-SynchronousLambdaFunctionsStack/VerifySession/LogGroup/Resource"
+   }
+  },
+  "RefreshServiceRoleDBEA0331": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+       ]
+      ]
+     }
+    ],
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "auth"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-SynchronousLambdaFunctionsStack/Refresh/ServiceRole/Resource"
+   }
+  },
+  "Refresh684FB233": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Architectures": [
+     "arm64"
+    ],
+    "Code": {
+     "S3Bucket": "cdk-hnb659fds-assets-111111111111-us-east-1",
+     "S3Key": "25c348dc1773b8068e2cbf2d29c0f207c1cb093978bf95c808e9ffce9da143a4.zip"
+    },
+    "Environment": {
+     "Variables": {
+      "USER_POOL_ID": {
+       "Fn::ImportValue": "task-board-prod-CognitoStack:ExportsOutputRefUserPool6BA7E5F296FD7236"
+      },
+      "USER_POOL_CLIENT_ID": {
+       "Fn::ImportValue": "task-board-prod-CognitoStack:ExportsOutputRefUserPoolClient2F5918F753847A55"
+      },
+      "TRUSTED_FRONTEND_ORIGINS": {
+       "Fn::Join": [
+        "",
+        [
+         "https://",
+         {
+          "Fn::ImportValue": "task-board-prod-FrontendWebsiteS3Stack:ExportsOutputFnGetAttFrontendDistributionDomainNameD96E5EF9"
+         }
+        ]
+       ]
+      }
+     }
+    },
+    "Handler": "index.lambdaHandler",
+    "LoggingConfig": {
+     "ApplicationLogLevel": "TRACE",
+     "LogFormat": "JSON"
+    },
+    "MemorySize": 128,
+    "Role": {
+     "Fn::GetAtt": [
+      "RefreshServiceRoleDBEA0331",
+      "Arn"
+     ]
+    },
+    "Runtime": "nodejs24.x",
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "auth"
+     }
+    ],
+    "Timeout": 10,
+    "VpcConfig": {
+     "Ipv6AllowedForDualStack": false,
+     "SecurityGroupIds": [],
+     "SubnetIds": []
+    }
+   },
+   "DependsOn": [
+    "RefreshServiceRoleDBEA0331"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-SynchronousLambdaFunctionsStack/Refresh/Resource",
+    "aws:asset:path": "asset.25c348dc1773b8068e2cbf2d29c0f207c1cb093978bf95c808e9ffce9da143a4",
+    "aws:asset:is-bundled": true,
+    "aws:asset:property": "Code"
+   }
+  },
+  "RefreshLogGroup7A347EDF": {
+   "Type": "AWS::Logs::LogGroup",
+   "Properties": {
+    "LogGroupName": {
+     "Fn::Join": [
+      "",
+      [
+       "/aws/lambda/",
+       {
+        "Ref": "Refresh684FB233"
+       }
+      ]
+     ]
+    },
+    "RetentionInDays": 30,
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "auth"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Retain",
+   "DeletionPolicy": "Retain",
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-SynchronousLambdaFunctionsStack/Refresh/LogGroup/Resource"
+   }
+  },
+  "MfaServiceRole876CBB9D": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+       ]
+      ]
+     }
+    ],
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "auth"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-SynchronousLambdaFunctionsStack/Mfa/ServiceRole/Resource"
+   }
+  },
+  "MfaServiceRoleDefaultPolicy23DA5686": {
+   "Type": "AWS::IAM::Policy",
+   "Properties": {
+    "PolicyDocument": {
+     "Statement": [
+      {
+       "Action": "cognito-idp:AdminGetUser",
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::ImportValue": "task-board-prod-CognitoStack:ExportsOutputFnGetAttUserPool6BA7E5F2Arn686ACC00"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "PolicyName": "MfaServiceRoleDefaultPolicy23DA5686",
+    "Roles": [
+     {
+      "Ref": "MfaServiceRole876CBB9D"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-SynchronousLambdaFunctionsStack/Mfa/ServiceRole/DefaultPolicy/Resource"
+   }
+  },
+  "Mfa7969233B": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Architectures": [
+     "arm64"
+    ],
+    "Code": {
+     "S3Bucket": "cdk-hnb659fds-assets-111111111111-us-east-1",
+     "S3Key": "f9d6e37de0981a8232acb9a9b6e23eadc783e3718f6b1e9b5a6e89add3db47c0.zip"
+    },
+    "Environment": {
+     "Variables": {
+      "USER_POOL_ID": {
+       "Fn::ImportValue": "task-board-prod-CognitoStack:ExportsOutputRefUserPool6BA7E5F296FD7236"
+      },
+      "USER_POOL_CLIENT_ID": {
+       "Fn::ImportValue": "task-board-prod-CognitoStack:ExportsOutputRefUserPoolClient2F5918F753847A55"
+      },
+      "TRUSTED_FRONTEND_ORIGINS": {
+       "Fn::Join": [
+        "",
+        [
+         "https://",
+         {
+          "Fn::ImportValue": "task-board-prod-FrontendWebsiteS3Stack:ExportsOutputFnGetAttFrontendDistributionDomainNameD96E5EF9"
+         }
+        ]
+       ]
+      },
+      "MFA_ISSUER": "AWS Studio"
+     }
+    },
+    "Handler": "index.lambdaHandler",
+    "LoggingConfig": {
+     "ApplicationLogLevel": "TRACE",
+     "LogFormat": "JSON"
+    },
+    "MemorySize": 128,
+    "Role": {
+     "Fn::GetAtt": [
+      "MfaServiceRole876CBB9D",
+      "Arn"
+     ]
+    },
+    "Runtime": "nodejs24.x",
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "auth"
+     }
+    ],
+    "Timeout": 10,
+    "VpcConfig": {
+     "Ipv6AllowedForDualStack": false,
+     "SecurityGroupIds": [],
+     "SubnetIds": []
+    }
+   },
+   "DependsOn": [
+    "MfaServiceRoleDefaultPolicy23DA5686",
+    "MfaServiceRole876CBB9D"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-SynchronousLambdaFunctionsStack/Mfa/Resource",
+    "aws:asset:path": "asset.f9d6e37de0981a8232acb9a9b6e23eadc783e3718f6b1e9b5a6e89add3db47c0",
+    "aws:asset:is-bundled": true,
+    "aws:asset:property": "Code"
+   }
+  },
+  "MfaLogGroupCFD0F199": {
+   "Type": "AWS::Logs::LogGroup",
+   "Properties": {
+    "LogGroupName": {
+     "Fn::Join": [
+      "",
+      [
+       "/aws/lambda/",
+       {
+        "Ref": "Mfa7969233B"
+       }
+      ]
+     ]
+    },
+    "RetentionInDays": 30,
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "auth"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Retain",
+   "DeletionPolicy": "Retain",
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-SynchronousLambdaFunctionsStack/Mfa/LogGroup/Resource"
+   }
+  },
+  "GraphQLApiServiceRole36610713": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+       ]
+      ]
+     },
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"
+       ]
+      ]
+     }
+    ],
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "graphql"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-SynchronousLambdaFunctionsStack/GraphQLApi/ServiceRole/Resource"
+   }
+  },
+  "GraphQLApiServiceRoleDefaultPolicy90ADA7CC": {
+   "Type": "AWS::IAM::Policy",
+   "Properties": {
+    "PolicyDocument": {
+     "Statement": [
+      {
+       "Action": "rds-db:connect",
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::Join": [
+         "",
+         [
+          "arn:aws:rds-db:us-east-1:111111111111:dbuser:",
+          {
+           "Fn::ImportValue": "task-board-prod-RdsStack:ExportsOutputFnGetAttPostgresDatabase0A8A7373DbiResourceId1A593EEF"
+          },
+          "/app_user"
+         ]
+        ]
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "PolicyName": "GraphQLApiServiceRoleDefaultPolicy90ADA7CC",
+    "Roles": [
+     {
+      "Ref": "GraphQLApiServiceRole36610713"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-SynchronousLambdaFunctionsStack/GraphQLApi/ServiceRole/DefaultPolicy/Resource"
+   }
+  },
+  "GraphQLApi6F81E747": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Architectures": [
+     "arm64"
+    ],
+    "Code": {
+     "S3Bucket": "cdk-hnb659fds-assets-111111111111-us-east-1",
+     "S3Key": "d1e122f1ac3b8d4c9ebeea85ec65b8515d667105e0e4923302097f3a323b276f.zip"
+    },
+    "Environment": {
+     "Variables": {
+      "USER_POOL_ID": {
+       "Fn::ImportValue": "task-board-prod-CognitoStack:ExportsOutputRefUserPool6BA7E5F296FD7236"
+      },
+      "USER_POOL_CLIENT_ID": {
+       "Fn::ImportValue": "task-board-prod-CognitoStack:ExportsOutputRefUserPoolClient2F5918F753847A55"
+      },
+      "GRAPHQL_GRAPHIQL_ENABLED": "false",
+      "GRAPHQL_PERSISTED_DOCUMENTS_ONLY": "false",
+      "PRIMARY_DATABASE_URL": {
+       "Fn::Join": [
+        "",
+        [
+         "postgresql://app_user@",
+         {
+          "Fn::ImportValue": "task-board-prod-RdsStack:ExportsOutputFnGetAttPostgresDatabase0A8A7373EndpointAddressFB9563CF"
+         },
+         ":",
+         {
+          "Fn::ImportValue": "task-board-prod-RdsStack:ExportsOutputFnGetAttPostgresDatabase0A8A7373EndpointPort78ADCB22"
+         },
+         "/app_db"
+        ]
+       ]
+      },
+      "PRIMARY_DATABASE_AUTH": "iam",
+      "PRIMARY_DATABASE_POOL_OPTIONS": "{\"maxConnections\":2,\"connectionTimeoutMs\":3000,\"idleTimeoutMs\":30000}",
+      "AWS_USE_DUALSTACK_ENDPOINT": "true"
+     }
+    },
+    "Handler": "index.lambdaHandler",
+    "LoggingConfig": {
+     "ApplicationLogLevel": "TRACE",
+     "LogFormat": "JSON"
+    },
+    "MemorySize": 512,
+    "Role": {
+     "Fn::GetAtt": [
+      "GraphQLApiServiceRole36610713",
+      "Arn"
+     ]
+    },
+    "Runtime": "nodejs24.x",
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "graphql"
+     }
+    ],
+    "Timeout": 30,
+    "VpcConfig": {
+     "Ipv6AllowedForDualStack": true,
+     "SecurityGroupIds": [
+      {
+       "Fn::ImportValue": "task-board-prod-NetworkStack:ExportsOutputFnGetAttDatabaseClientsD3CE02C8GroupId303DADFD"
+      }
+     ],
+     "SubnetIds": [
+      {
+       "Fn::ImportValue": "task-board-prod-NetworkStack:ExportsOutputRefVpcprivateSubnet1SubnetCEAD37168693D373"
+      },
+      {
+       "Fn::ImportValue": "task-board-prod-NetworkStack:ExportsOutputRefVpcprivateSubnet2Subnet2DE7549CDF5ACE3D"
+      }
+     ]
+    }
+   },
+   "DependsOn": [
+    "GraphQLApiServiceRoleDefaultPolicy90ADA7CC",
+    "GraphQLApiServiceRole36610713"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-SynchronousLambdaFunctionsStack/GraphQLApi/Resource",
+    "aws:asset:path": "asset.d1e122f1ac3b8d4c9ebeea85ec65b8515d667105e0e4923302097f3a323b276f",
+    "aws:asset:is-bundled": true,
+    "aws:asset:property": "Code"
+   }
+  },
+  "GraphQLApiLogGroup34097FE4": {
+   "Type": "AWS::Logs::LogGroup",
+   "Properties": {
+    "LogGroupName": {
+     "Fn::Join": [
+      "",
+      [
+       "/aws/lambda/",
+       {
+        "Ref": "GraphQLApi6F81E747"
+       }
+      ]
+     ]
+    },
+    "RetentionInDays": 30,
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "graphql"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Retain",
+   "DeletionPolicy": "Retain",
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-SynchronousLambdaFunctionsStack/GraphQLApi/LogGroup/Resource"
+   }
+  },
+  "PythonExampleServiceRoleA1518414": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+       ]
+      ]
+     }
+    ],
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "examples"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-SynchronousLambdaFunctionsStack/PythonExample/ServiceRole/Resource"
+   }
+  },
+  "PythonExample38E5DE1B": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Architectures": [
+     "arm64"
+    ],
+    "Code": {
+     "ImageUri": {
+      "Fn::Sub": "111111111111.dkr.ecr.us-east-1.${AWS::URLSuffix}/cdk-hnb659fds-container-assets-111111111111-us-east-1:3ab928335e6b28ca966caacd68f1e304d53a70fa667571386958833471ad517c"
+     }
+    },
+    "LoggingConfig": {
+     "ApplicationLogLevel": "TRACE",
+     "LogFormat": "JSON"
+    },
+    "MemorySize": 128,
+    "PackageType": "Image",
+    "Role": {
+     "Fn::GetAtt": [
+      "PythonExampleServiceRoleA1518414",
+      "Arn"
+     ]
+    },
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "examples"
+     }
+    ],
+    "Timeout": 10,
+    "VpcConfig": {
+     "Ipv6AllowedForDualStack": false,
+     "SecurityGroupIds": [],
+     "SubnetIds": []
+    }
+   },
+   "DependsOn": [
+    "PythonExampleServiceRoleA1518414"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-SynchronousLambdaFunctionsStack/PythonExample/Resource",
+    "aws:asset:path": "asset.3ab928335e6b28ca966caacd68f1e304d53a70fa667571386958833471ad517c",
+    "aws:asset:dockerfile-path": "Dockerfile",
+    "aws:asset:property": "Code.ImageUri"
+   }
+  },
+  "PythonExampleLogGroup95288CC5": {
+   "Type": "AWS::Logs::LogGroup",
+   "Properties": {
+    "LogGroupName": {
+     "Fn::Join": [
+      "",
+      [
+       "/aws/lambda/",
+       {
+        "Ref": "PythonExample38E5DE1B"
+       }
+      ]
+     ]
+    },
+    "RetentionInDays": 30,
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "examples"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Retain",
+   "DeletionPolicy": "Retain",
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-SynchronousLambdaFunctionsStack/PythonExample/LogGroup/Resource"
+   }
+  },
+  "DemoBoardServiceRoleC8476BBD": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+       ]
+      ]
+     },
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"
+       ]
+      ]
+     }
+    ],
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "demo"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-SynchronousLambdaFunctionsStack/DemoBoard/ServiceRole/Resource"
+   }
+  },
+  "DemoBoardServiceRoleDefaultPolicy7ACF0E8C": {
+   "Type": "AWS::IAM::Policy",
+   "Properties": {
+    "PolicyDocument": {
+     "Statement": [
+      {
+       "Action": "rds-db:connect",
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::Join": [
+         "",
+         [
+          "arn:aws:rds-db:us-east-1:111111111111:dbuser:",
+          {
+           "Fn::ImportValue": "task-board-prod-RdsStack:ExportsOutputFnGetAttPostgresDatabase0A8A7373DbiResourceId1A593EEF"
+          },
+          "/app_user"
+         ]
+        ]
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "PolicyName": "DemoBoardServiceRoleDefaultPolicy7ACF0E8C",
+    "Roles": [
+     {
+      "Ref": "DemoBoardServiceRoleC8476BBD"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-SynchronousLambdaFunctionsStack/DemoBoard/ServiceRole/DefaultPolicy/Resource"
+   }
+  },
+  "DemoBoardCE6234CC": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Architectures": [
+     "arm64"
+    ],
+    "Code": {
+     "S3Bucket": "cdk-hnb659fds-assets-111111111111-us-east-1",
+     "S3Key": "2f1b2d1d47c7054f39a8d3e3a276d713b7b84c01f56785cf249397428ef740b5.zip"
+    },
+    "Environment": {
+     "Variables": {
+      "USER_POOL_ID": {
+       "Fn::ImportValue": "task-board-prod-CognitoStack:ExportsOutputRefUserPool6BA7E5F296FD7236"
+      },
+      "USER_POOL_CLIENT_ID": {
+       "Fn::ImportValue": "task-board-prod-CognitoStack:ExportsOutputRefUserPoolClient2F5918F753847A55"
+      },
+      "PRIMARY_DATABASE_URL": {
+       "Fn::Join": [
+        "",
+        [
+         "postgresql://app_user@",
+         {
+          "Fn::ImportValue": "task-board-prod-RdsStack:ExportsOutputFnGetAttPostgresDatabase0A8A7373EndpointAddressFB9563CF"
+         },
+         ":",
+         {
+          "Fn::ImportValue": "task-board-prod-RdsStack:ExportsOutputFnGetAttPostgresDatabase0A8A7373EndpointPort78ADCB22"
+         },
+         "/app_db"
+        ]
+       ]
+      },
+      "PRIMARY_DATABASE_AUTH": "iam",
+      "PRIMARY_DATABASE_POOL_OPTIONS": "{\"maxConnections\":2,\"connectionTimeoutMs\":3000,\"idleTimeoutMs\":30000}",
+      "AWS_USE_DUALSTACK_ENDPOINT": "true"
+     }
+    },
+    "Handler": "index.lambdaHandler",
+    "LoggingConfig": {
+     "ApplicationLogLevel": "TRACE",
+     "LogFormat": "JSON"
+    },
+    "MemorySize": 512,
+    "Role": {
+     "Fn::GetAtt": [
+      "DemoBoardServiceRoleC8476BBD",
+      "Arn"
+     ]
+    },
+    "Runtime": "nodejs24.x",
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "demo"
+     }
+    ],
+    "Timeout": 15,
+    "VpcConfig": {
+     "Ipv6AllowedForDualStack": true,
+     "SecurityGroupIds": [
+      {
+       "Fn::ImportValue": "task-board-prod-NetworkStack:ExportsOutputFnGetAttDatabaseClientsD3CE02C8GroupId303DADFD"
+      }
+     ],
+     "SubnetIds": [
+      {
+       "Fn::ImportValue": "task-board-prod-NetworkStack:ExportsOutputRefVpcprivateSubnet1SubnetCEAD37168693D373"
+      },
+      {
+       "Fn::ImportValue": "task-board-prod-NetworkStack:ExportsOutputRefVpcprivateSubnet2Subnet2DE7549CDF5ACE3D"
+      }
+     ]
+    }
+   },
+   "DependsOn": [
+    "DemoBoardServiceRoleDefaultPolicy7ACF0E8C",
+    "DemoBoardServiceRoleC8476BBD"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-SynchronousLambdaFunctionsStack/DemoBoard/Resource",
+    "aws:asset:path": "asset.2f1b2d1d47c7054f39a8d3e3a276d713b7b84c01f56785cf249397428ef740b5",
+    "aws:asset:is-bundled": true,
+    "aws:asset:property": "Code"
+   }
+  },
+  "DemoBoardLogGroupF19D1086": {
+   "Type": "AWS::Logs::LogGroup",
+   "Properties": {
+    "LogGroupName": {
+     "Fn::Join": [
+      "",
+      [
+       "/aws/lambda/",
+       {
+        "Ref": "DemoBoardCE6234CC"
+       }
+      ]
+     ]
+    },
+    "RetentionInDays": 30,
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "demo"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Retain",
+   "DeletionPolicy": "Retain",
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-SynchronousLambdaFunctionsStack/DemoBoard/LogGroup/Resource"
+   }
+  },
+  "DemoTasksServiceRoleB8E3C1B8": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+       ]
+      ]
+     },
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"
+       ]
+      ]
+     }
+    ],
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "demo"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-SynchronousLambdaFunctionsStack/DemoTasks/ServiceRole/Resource"
+   }
+  },
+  "DemoTasksServiceRoleDefaultPolicy452C10F7": {
+   "Type": "AWS::IAM::Policy",
+   "Properties": {
+    "PolicyDocument": {
+     "Statement": [
+      {
+       "Action": "rds-db:connect",
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::Join": [
+         "",
+         [
+          "arn:aws:rds-db:us-east-1:111111111111:dbuser:",
+          {
+           "Fn::ImportValue": "task-board-prod-RdsStack:ExportsOutputFnGetAttPostgresDatabase0A8A7373DbiResourceId1A593EEF"
+          },
+          "/app_user"
+         ]
+        ]
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "PolicyName": "DemoTasksServiceRoleDefaultPolicy452C10F7",
+    "Roles": [
+     {
+      "Ref": "DemoTasksServiceRoleB8E3C1B8"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-SynchronousLambdaFunctionsStack/DemoTasks/ServiceRole/DefaultPolicy/Resource"
+   }
+  },
+  "DemoTasksD0ABC419": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Architectures": [
+     "arm64"
+    ],
+    "Code": {
+     "S3Bucket": "cdk-hnb659fds-assets-111111111111-us-east-1",
+     "S3Key": "ca093efb129ab03054f25ca4514ec711724b27fa0f1ba79e1ac4ad91e50e6b8f.zip"
+    },
+    "Environment": {
+     "Variables": {
+      "USER_POOL_ID": {
+       "Fn::ImportValue": "task-board-prod-CognitoStack:ExportsOutputRefUserPool6BA7E5F296FD7236"
+      },
+      "USER_POOL_CLIENT_ID": {
+       "Fn::ImportValue": "task-board-prod-CognitoStack:ExportsOutputRefUserPoolClient2F5918F753847A55"
+      },
+      "PRIMARY_DATABASE_URL": {
+       "Fn::Join": [
+        "",
+        [
+         "postgresql://app_user@",
+         {
+          "Fn::ImportValue": "task-board-prod-RdsStack:ExportsOutputFnGetAttPostgresDatabase0A8A7373EndpointAddressFB9563CF"
+         },
+         ":",
+         {
+          "Fn::ImportValue": "task-board-prod-RdsStack:ExportsOutputFnGetAttPostgresDatabase0A8A7373EndpointPort78ADCB22"
+         },
+         "/app_db"
+        ]
+       ]
+      },
+      "PRIMARY_DATABASE_AUTH": "iam",
+      "PRIMARY_DATABASE_POOL_OPTIONS": "{\"maxConnections\":2,\"connectionTimeoutMs\":3000,\"idleTimeoutMs\":30000}",
+      "AWS_USE_DUALSTACK_ENDPOINT": "true"
+     }
+    },
+    "Handler": "index.lambdaHandler",
+    "LoggingConfig": {
+     "ApplicationLogLevel": "TRACE",
+     "LogFormat": "JSON"
+    },
+    "MemorySize": 512,
+    "Role": {
+     "Fn::GetAtt": [
+      "DemoTasksServiceRoleB8E3C1B8",
+      "Arn"
+     ]
+    },
+    "Runtime": "nodejs24.x",
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "demo"
+     }
+    ],
+    "Timeout": 15,
+    "VpcConfig": {
+     "Ipv6AllowedForDualStack": true,
+     "SecurityGroupIds": [
+      {
+       "Fn::ImportValue": "task-board-prod-NetworkStack:ExportsOutputFnGetAttDatabaseClientsD3CE02C8GroupId303DADFD"
+      }
+     ],
+     "SubnetIds": [
+      {
+       "Fn::ImportValue": "task-board-prod-NetworkStack:ExportsOutputRefVpcprivateSubnet1SubnetCEAD37168693D373"
+      },
+      {
+       "Fn::ImportValue": "task-board-prod-NetworkStack:ExportsOutputRefVpcprivateSubnet2Subnet2DE7549CDF5ACE3D"
+      }
+     ]
+    }
+   },
+   "DependsOn": [
+    "DemoTasksServiceRoleDefaultPolicy452C10F7",
+    "DemoTasksServiceRoleB8E3C1B8"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-SynchronousLambdaFunctionsStack/DemoTasks/Resource",
+    "aws:asset:path": "asset.ca093efb129ab03054f25ca4514ec711724b27fa0f1ba79e1ac4ad91e50e6b8f",
+    "aws:asset:is-bundled": true,
+    "aws:asset:property": "Code"
+   }
+  },
+  "DemoTasksLogGroupF1CE8037": {
+   "Type": "AWS::Logs::LogGroup",
+   "Properties": {
+    "LogGroupName": {
+     "Fn::Join": [
+      "",
+      [
+       "/aws/lambda/",
+       {
+        "Ref": "DemoTasksD0ABC419"
+       }
+      ]
+     ]
+    },
+    "RetentionInDays": 30,
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "demo"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Retain",
+   "DeletionPolicy": "Retain",
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-SynchronousLambdaFunctionsStack/DemoTasks/LogGroup/Resource"
+   }
+  },
+  "TestRunTaskServiceRole0BF50693": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+       ]
+      ]
+     }
+    ],
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "tasks"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-SynchronousLambdaFunctionsStack/TestRunTask/ServiceRole/Resource"
+   }
+  },
+  "TestRunTaskServiceRoleDefaultPolicy9C10BDE2": {
+   "Type": "AWS::IAM::Policy",
+   "Properties": {
+    "PolicyDocument": {
+     "Statement": [
+      {
+       "Action": "ecs:RunTask",
+       "Condition": {
+        "ArnEquals": {
+         "ecs:cluster": {
+          "Fn::ImportValue": "task-board-prod-EcsTasksStack:ExportsOutputFnGetAttEcsTasksCluster54AF56DFArn83199108"
+         }
+        }
+       },
+       "Effect": "Allow",
+       "Resource": "arn:aws:ecs:us-east-1:111111111111:task-definition/taskboardprodEcsTasksStackInvocationTestTaskC123CCB9:*"
+      },
+      {
+       "Action": "ecs:TagResource",
+       "Condition": {
+        "StringEquals": {
+         "ecs:CreateAction": "RunTask"
+        }
+       },
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::Join": [
+         "",
+         [
+          "arn:aws:ecs:us-east-1:111111111111:task/",
+          {
+           "Fn::Select": [
+            1,
+            {
+             "Fn::Split": [
+              "/",
+              {
+               "Fn::ImportValue": "task-board-prod-EcsTasksStack:ExportsOutputFnGetAttEcsTasksCluster54AF56DFArn83199108"
+              }
+             ]
+            }
+           ]
+          },
+          "/*"
+         ]
+        ]
+       }
+      },
+      {
+       "Action": "iam:PassRole",
+       "Condition": {
+        "StringEquals": {
+         "iam:PassedToService": "ecs-tasks.amazonaws.com"
+        }
+       },
+       "Effect": "Allow",
+       "Resource": [
+        {
+         "Fn::ImportValue": "task-board-prod-EcsTasksStack:ExportsOutputFnGetAttInvocationTestTaskExecutionRole9533D4D7ArnD862DAAD"
+        },
+        {
+         "Fn::ImportValue": "task-board-prod-EcsTasksStack:ExportsOutputFnGetAttInvocationTestTaskTaskRole7DD24666ArnDEB80D01"
+        }
+       ]
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "PolicyName": "TestRunTaskServiceRoleDefaultPolicy9C10BDE2",
+    "Roles": [
+     {
+      "Ref": "TestRunTaskServiceRole0BF50693"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-SynchronousLambdaFunctionsStack/TestRunTask/ServiceRole/DefaultPolicy/Resource"
+   }
+  },
+  "TestRunTaskB52BB026": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Architectures": [
+     "arm64"
+    ],
+    "Code": {
+     "S3Bucket": "cdk-hnb659fds-assets-111111111111-us-east-1",
+     "S3Key": "a93526f51f3347b6b301f85eb5fcf582a7f668b6c5ce2a2970042eecb6ddb9e2.zip"
+    },
+    "Environment": {
+     "Variables": {
+      "USER_POOL_ID": {
+       "Fn::ImportValue": "task-board-prod-CognitoStack:ExportsOutputRefUserPool6BA7E5F296FD7236"
+      },
+      "USER_POOL_CLIENT_ID": {
+       "Fn::ImportValue": "task-board-prod-CognitoStack:ExportsOutputRefUserPoolClient2F5918F753847A55"
+      },
+      "TRUSTED_FRONTEND_ORIGINS": {
+       "Fn::Join": [
+        "",
+        [
+         "https://",
+         {
+          "Fn::ImportValue": "task-board-prod-FrontendWebsiteS3Stack:ExportsOutputFnGetAttFrontendDistributionDomainNameD96E5EF9"
+         }
+        ]
+       ]
+      },
+      "FRAMEWORK_TASK_INVOCATION_TEST_TASK": {
+       "Fn::Join": [
+        "",
+        [
+         "{\"version\":1,\"kind\":\"task\",\"transport\":\"aws\",\"target\":\"invocation-test-task\",\"launch\":{\"region\":\"us-east-1\",\"cluster\":\"",
+         {
+          "Fn::ImportValue": "task-board-prod-EcsTasksStack:ExportsOutputFnGetAttEcsTasksCluster54AF56DFArn83199108"
+         },
+         "\",\"taskDefinitionFamily\":\"taskboardprodEcsTasksStackInvocationTestTaskC123CCB9\",\"containerName\":\"Main\",\"launchType\":\"FARGATE\",\"platformVersion\":\"LATEST\",\"subnets\":[\"",
+         {
+          "Fn::ImportValue": "task-board-prod-NetworkStack:ExportsOutputRefVpcpublicSubnet1Subnet2BB74ED74EB42ADC"
+         },
+         "\",\"",
+         {
+          "Fn::ImportValue": "task-board-prod-NetworkStack:ExportsOutputRefVpcpublicSubnet2SubnetE34B022AC8BB6627"
+         },
+         "\"],\"securityGroups\":[\"",
+         {
+          "Fn::ImportValue": "task-board-prod-EcsTasksStack:ExportsOutputFnGetAttTaskSecurityGroup2D2EA438GroupIdDC08A563"
+         },
+         "\"],\"assignPublicIp\":true}}"
+        ]
+       ]
+      }
+     }
+    },
+    "Handler": "index.lambdaHandler",
+    "LoggingConfig": {
+     "ApplicationLogLevel": "TRACE",
+     "LogFormat": "JSON"
+    },
+    "MemorySize": 256,
+    "Role": {
+     "Fn::GetAtt": [
+      "TestRunTaskServiceRole0BF50693",
+      "Arn"
+     ]
+    },
+    "Runtime": "nodejs24.x",
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "tasks"
+     }
+    ],
+    "Timeout": 15,
+    "VpcConfig": {
+     "Ipv6AllowedForDualStack": false,
+     "SecurityGroupIds": [],
+     "SubnetIds": []
+    }
+   },
+   "DependsOn": [
+    "TestRunTaskServiceRoleDefaultPolicy9C10BDE2",
+    "TestRunTaskServiceRole0BF50693"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-SynchronousLambdaFunctionsStack/TestRunTask/Resource",
+    "aws:asset:path": "asset.a93526f51f3347b6b301f85eb5fcf582a7f668b6c5ce2a2970042eecb6ddb9e2",
+    "aws:asset:is-bundled": true,
+    "aws:asset:property": "Code"
+   }
+  },
+  "TestRunTaskLogGroupD1D1F0C3": {
+   "Type": "AWS::Logs::LogGroup",
+   "Properties": {
+    "LogGroupName": {
+     "Fn::Join": [
+      "",
+      [
+       "/aws/lambda/",
+       {
+        "Ref": "TestRunTaskB52BB026"
+       }
+      ]
+     ]
+    },
+    "RetentionInDays": 30,
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "tasks"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Retain",
+   "DeletionPolicy": "Retain",
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-SynchronousLambdaFunctionsStack/TestRunTask/LogGroup/Resource"
+   }
+  },
+  "CDKMetadata": {
+   "Type": "AWS::CDK::Metadata",
+   "Properties": {
+    "Analytics": "v2:deflate64:H4sIAAAAAAAA/+1a204bMRD9FvyIjFsF1Ep5C9BUVClEScQLipBjTzZOvLblS9B2lX+vvBegQaWtVEAkljZa74xzxnPmxLFX7pDO5xPy8YDeuSPGV0dSzEg59pStML1zt6Wk+YzTW6U5LB25rG79oJgXWt2UiFq2EB6YDxZQFx0ijHLItS3G4kdr8CIHHXzzJHWWCZX1tc1ptH0bX10ijKgxUjAaYQc6G8Aa5HUHddFk1Dv7gjCyQUWcBgSUt0XTNlYvgfmR1m0IDsYNNFv1hYQh9YvGvKCKS7DN0ywoLoXKULdEuVBiXqCutwEwcjpYBt+paQ2e2gxq8A1GTHNo2nuY/waX99f+ZZ+q/6j6a8MatLVh4zBT4F3Ec1VzUpg43qEVa+ohUueABSt88dXqYBzq3qBDNMVImPWnnpT6Dnhf2/NAZTX9tOH3juMtjSWWX1zJW9f+kZGmtVT9VP1U/X3Mf3vyT/+3/4HmOZUuLWvegubn1jWJ87Rgf7csJ0knSe8Yy2n3mVag2zKYYkFzUo60hPh63bmQAz8tIqSxQjFhqOwxpoNqh1b3iV/oVW/lW1JzqmgGfKilYALir7D8xVb0bNN3WtG+a6Hw82PgfKKHbey6RwRrvN5TtrhQUii498VJ7M/OXaPx1UO968Ik0SUa9zi3l03hedzfe6f4bK5iWrg2R8T7YBMdPU/G8NTM+dhTDzko79qwCegVgf7JXNW8LvcGu+Nb6hx4R3rxht0xOQ1sBf6UOqjU8BefKa7PQpDybK7aIxD4XLMV2IucZvAWxyLeZuX8EHW6wVJnjpQDnVW7vZsyglbNS5o/jG3HjJW82pw3GJhtFfZIELXYgFkyAqOd8NoWUXEbXHnGnkbyI9JV8Cb4DY7HbMjSfVh3TkinQ44Plk6Io2ajQkb1/Sd/TrqWsyMAAA=="
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-SynchronousLambdaFunctionsStack/CDKMetadata/Default"
+   }
+  }
+ },
+ "Outputs": {
+  "SignInLambdaArn": {
+   "Value": {
+    "Fn::GetAtt": [
+     "SignIn1BF1EF28",
+     "Arn"
+    ]
+   }
+  },
+  "SignOutLambdaArn": {
+   "Value": {
+    "Fn::GetAtt": [
+     "SignOutFA8625B9",
+     "Arn"
+    ]
+   }
+  },
+  "OAuthCallbackLambdaArn": {
+   "Value": {
+    "Fn::GetAtt": [
+     "OAuthCallbackFB8A256B",
+     "Arn"
+    ]
+   }
+  },
+  "VerifySessionLambdaArn": {
+   "Value": {
+    "Fn::GetAtt": [
+     "VerifySessionB9D9A221",
+     "Arn"
+    ]
+   }
+  },
+  "RefreshLambdaArn": {
+   "Value": {
+    "Fn::GetAtt": [
+     "Refresh684FB233",
+     "Arn"
+    ]
+   }
+  },
+  "FrameworkDeployment": {
+   "Description": "framework:deployment:v1",
+   "Value": "{\"version\":1,\"deployment\":\"task-board-prod\",\"mode\":\"prod\",\"account\":\"111111111111\",\"region\":\"us-east-1\"}"
+  },
+  "ExportsOutputFnGetAttSignIn1BF1EF28Arn7A5D3E70": {
+   "Value": {
+    "Fn::GetAtt": [
+     "SignIn1BF1EF28",
+     "Arn"
+    ]
+   },
+   "Export": {
+    "Name": "task-board-prod-SynchronousLambdaFunctionsStack:ExportsOutputFnGetAttSignIn1BF1EF28Arn7A5D3E70"
+   }
+  },
+  "ExportsOutputFnGetAttSignOutFA8625B9ArnCE207530": {
+   "Value": {
+    "Fn::GetAtt": [
+     "SignOutFA8625B9",
+     "Arn"
+    ]
+   },
+   "Export": {
+    "Name": "task-board-prod-SynchronousLambdaFunctionsStack:ExportsOutputFnGetAttSignOutFA8625B9ArnCE207530"
+   }
+  },
+  "ExportsOutputFnGetAttOAuthCallbackFB8A256BArnEB437DA1": {
+   "Value": {
+    "Fn::GetAtt": [
+     "OAuthCallbackFB8A256B",
+     "Arn"
+    ]
+   },
+   "Export": {
+    "Name": "task-board-prod-SynchronousLambdaFunctionsStack:ExportsOutputFnGetAttOAuthCallbackFB8A256BArnEB437DA1"
+   }
+  },
+  "ExportsOutputFnGetAttVerifySessionB9D9A221ArnCC65A9F6": {
+   "Value": {
+    "Fn::GetAtt": [
+     "VerifySessionB9D9A221",
+     "Arn"
+    ]
+   },
+   "Export": {
+    "Name": "task-board-prod-SynchronousLambdaFunctionsStack:ExportsOutputFnGetAttVerifySessionB9D9A221ArnCC65A9F6"
+   }
+  },
+  "ExportsOutputFnGetAttRefresh684FB233Arn0D282A58": {
+   "Value": {
+    "Fn::GetAtt": [
+     "Refresh684FB233",
+     "Arn"
+    ]
+   },
+   "Export": {
+    "Name": "task-board-prod-SynchronousLambdaFunctionsStack:ExportsOutputFnGetAttRefresh684FB233Arn0D282A58"
+   }
+  },
+  "ExportsOutputFnGetAttMfa7969233BArn964DC988": {
+   "Value": {
+    "Fn::GetAtt": [
+     "Mfa7969233B",
+     "Arn"
+    ]
+   },
+   "Export": {
+    "Name": "task-board-prod-SynchronousLambdaFunctionsStack:ExportsOutputFnGetAttMfa7969233BArn964DC988"
+   }
+  },
+  "ExportsOutputFnGetAttGraphQLApi6F81E747Arn05E986F8": {
+   "Value": {
+    "Fn::GetAtt": [
+     "GraphQLApi6F81E747",
+     "Arn"
+    ]
+   },
+   "Export": {
+    "Name": "task-board-prod-SynchronousLambdaFunctionsStack:ExportsOutputFnGetAttGraphQLApi6F81E747Arn05E986F8"
+   }
+  },
+  "ExportsOutputFnGetAttPythonExample38E5DE1BArn85AF793E": {
+   "Value": {
+    "Fn::GetAtt": [
+     "PythonExample38E5DE1B",
+     "Arn"
+    ]
+   },
+   "Export": {
+    "Name": "task-board-prod-SynchronousLambdaFunctionsStack:ExportsOutputFnGetAttPythonExample38E5DE1BArn85AF793E"
+   }
+  },
+  "ExportsOutputFnGetAttDemoBoardCE6234CCArnC141F288": {
+   "Value": {
+    "Fn::GetAtt": [
+     "DemoBoardCE6234CC",
+     "Arn"
+    ]
+   },
+   "Export": {
+    "Name": "task-board-prod-SynchronousLambdaFunctionsStack:ExportsOutputFnGetAttDemoBoardCE6234CCArnC141F288"
+   }
+  },
+  "ExportsOutputFnGetAttDemoTasksD0ABC419ArnEF2C6CA8": {
+   "Value": {
+    "Fn::GetAtt": [
+     "DemoTasksD0ABC419",
+     "Arn"
+    ]
+   },
+   "Export": {
+    "Name": "task-board-prod-SynchronousLambdaFunctionsStack:ExportsOutputFnGetAttDemoTasksD0ABC419ArnEF2C6CA8"
+   }
+  },
+  "ExportsOutputFnGetAttTestRunTaskB52BB026Arn162A6BF7": {
+   "Value": {
+    "Fn::GetAtt": [
+     "TestRunTaskB52BB026",
+     "Arn"
+    ]
+   },
+   "Export": {
+    "Name": "task-board-prod-SynchronousLambdaFunctionsStack:ExportsOutputFnGetAttTestRunTaskB52BB026Arn162A6BF7"
+   }
+  }
+ },
+ "Parameters": {
+  "BootstrapVersion": {
+   "Type": "AWS::SSM::Parameter::Value<String>",
+   "Default": "/cdk-bootstrap/hnb659fds/version",
+   "Description": "Version of the CDK Bootstrap resources in this environment, automatically retrieved from SSM Parameter Store. [cdk:skip]"
+  }
+ },
+ "Rules": {
+  "CheckBootstrapVersion": {
+   "Assertions": [
+    {
+     "Assert": {
+      "Fn::Not": [
+       {
+        "Fn::Contains": [
+         [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+         ],
+         {
+          "Ref": "BootstrapVersion"
+         }
+        ]
+       }
+      ]
+     },
+     "AssertDescription": "CDK bootstrap stack version 6 required. Please run 'cdk bootstrap' with a recent version of the CDK CLI."
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,96 @@
+{
+ "Metadata": {
+  "framework:deployment": {
+   "contract": 2,
+   "owner": "matts-aws-framework",
+   "deployment": "task-board-prod",
+   "mode": "prod",
+   "account": "111111111111",
+   "region": "us-east-1",
+   "stack": "PermissionAttachmentsStack",
+   "appId": "3b8f6c8e-6329-4202-8ba3-4967a0cf7312",
+   "stage": "prod"
+  }
+ },
+ "Resources": {
+  "Principal223e71b8e7cea944eb09FrameworkAccess223e71b8e7cea944eb09EF30D728": {
+   "Type": "AWS::IAM::Policy",
+   "Properties": {
+    "PolicyDocument": {
+     "Statement": [
+      {
+       "Action": [
+        "cognito-idp:AdminLinkProviderForUser",
+        "cognito-idp:ListIdentityProviders",
+        "cognito-idp:ListUsers"
+       ],
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::ImportValue": "task-board-prod-CognitoStack:ExportsOutputFnGetAttUserPool6BA7E5F2Arn686ACC00"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "PolicyName": "FrameworkAccess223e71b8e7cea944eb09",
+    "Roles": [
+     {
+      "Fn::ImportValue": "task-board-prod-AsynchronousLambdaFunctionsStack:ExportsOutputRefCognitoPreSignUpTriggerServiceRole9866AE7B12ABB871"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-PermissionAttachmentsStack/Principal223e71b8e7cea944eb09/FrameworkAccess223e71b8e7cea944eb09/Resource"
+   }
+  },
+  "CDKMetadata": {
+   "Type": "AWS::CDK::Metadata",
+   "Properties": {
+    "Analytics": "v2:deflate64:H4sIAAAAAAAA/32NsQrCMBRFv8U3ljRKLAhd3VVatxIkphHTNklpXiwS8u9Suzg5XO7hDPcyyg4F3W3E7HPZ9vmg7zTWKGRPKuVdmKRqIAPyE07E7G9aGBovbtDy3UQYv3ASRkEJGSQSQSAK+by6yg0KymWE/9NtW6NAZZRFD2UTE0+cHB92vUgLngOOAROxrlW089sXKyhjdL/pvNb5FCxqo2i19gcNzEkd2QAAAA=="
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-PermissionAttachmentsStack/CDKMetadata/Default"
+   }
+  }
+ },
+ "Outputs": {
+  "FrameworkDeployment": {
+   "Description": "framework:deployment:v1",
+   "Value": "{\"version\":1,\"deployment\":\"task-board-prod\",\"mode\":\"prod\",\"account\":\"111111111111\",\"region\":\"us-east-1\"}"
+  }
+ },
+ "Parameters": {
+  "BootstrapVersion": {
+   "Type": "AWS::SSM::Parameter::Value<String>",
+   "Default": "/cdk-bootstrap/hnb659fds/version",
+   "Description": "Version of the CDK Bootstrap resources in this environment, automatically retrieved from SSM Parameter Store. [cdk:skip]"
+  }
+ },
+ "Rules": {
+  "CheckBootstrapVersion": {
+   "Assertions": [
+    {
+     "Assert": {
+      "Fn::Not": [
+       {
+        "Fn::Contains": [
+         [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+         ],
+         {
+          "Ref": "BootstrapVersion"
+         }
+        ]
+       }
+      ]
+     },
+     "AssertDescription": "CDK bootstrap stack version 6 required. Please run 'cdk bootstrap' with a recent version of the CDK CLI."
+    }
+   ]
+  }
+ }
+}

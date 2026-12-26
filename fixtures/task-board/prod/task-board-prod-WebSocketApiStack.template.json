@@ -1,0 +1,491 @@
+{
+ "Metadata": {
+  "framework:deployment": {
+   "contract": 2,
+   "owner": "matts-aws-framework",
+   "deployment": "task-board-prod",
+   "mode": "prod",
+   "account": "111111111111",
+   "region": "us-east-1",
+   "stack": "WebSocketApiStack",
+   "appId": "3b8f6c8e-6329-4202-8ba3-4967a0cf7312",
+   "stage": "prod"
+  }
+ },
+ "Resources": {
+  "MyWebSocketAPIA7752B07": {
+   "Type": "AWS::ApiGatewayV2::Api",
+   "Properties": {
+    "IpAddressType": "dualstack",
+    "Name": "MyWebSocketAPI",
+    "ProtocolType": "WEBSOCKET",
+    "RouteSelectionExpression": "$request.body.action"
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-WebSocketApiStack/MyWebSocketAPI/Resource"
+   }
+  },
+  "MyWebSocketAPIconnectRouteConnectIntegrationPermission60879DF1": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::ImportValue": "task-board-prod-WebSocketLambdaFunctionsStack:ExportsOutputFnGetAttConnectRouteFunctionE744A588Arn0D25D917"
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:aws:execute-api:us-east-1:111111111111:",
+       {
+        "Ref": "MyWebSocketAPIA7752B07"
+       },
+       "/*$connect"
+      ]
+     ]
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-WebSocketApiStack/MyWebSocketAPI/$connect-Route/ConnectIntegration-Permission"
+   }
+  },
+  "MyWebSocketAPIconnectRouteConnectIntegration3087C5AA": {
+   "Type": "AWS::ApiGatewayV2::Integration",
+   "Properties": {
+    "ApiId": {
+     "Ref": "MyWebSocketAPIA7752B07"
+    },
+    "IntegrationType": "AWS_PROXY",
+    "IntegrationUri": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/",
+       {
+        "Fn::ImportValue": "task-board-prod-WebSocketLambdaFunctionsStack:ExportsOutputFnGetAttConnectRouteFunctionE744A588Arn0D25D917"
+       },
+       "/invocations"
+      ]
+     ]
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-WebSocketApiStack/MyWebSocketAPI/$connect-Route/ConnectIntegration/Resource"
+   }
+  },
+  "MyWebSocketAPIconnectRoute7AC38BDE": {
+   "Type": "AWS::ApiGatewayV2::Route",
+   "Properties": {
+    "ApiId": {
+     "Ref": "MyWebSocketAPIA7752B07"
+    },
+    "AuthorizationType": "CUSTOM",
+    "AuthorizerId": {
+     "Ref": "MyWebSocketAPIWebSocketLambdaAuthorizerF8C05E65"
+    },
+    "RouteKey": "$connect",
+    "Target": {
+     "Fn::Join": [
+      "",
+      [
+       "integrations/",
+       {
+        "Ref": "MyWebSocketAPIconnectRouteConnectIntegration3087C5AA"
+       }
+      ]
+     ]
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-WebSocketApiStack/MyWebSocketAPI/$connect-Route/Resource"
+   }
+  },
+  "MyWebSocketAPIWebSocketLambdaAuthorizerF8C05E65": {
+   "Type": "AWS::ApiGatewayV2::Authorizer",
+   "Properties": {
+    "ApiId": {
+     "Ref": "MyWebSocketAPIA7752B07"
+    },
+    "AuthorizerType": "REQUEST",
+    "AuthorizerUri": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/",
+       {
+        "Fn::ImportValue": "task-board-prod-WebSocketLambdaFunctionsStack:ExportsOutputFnGetAttAuthorizerFunctionB4DBAA43Arn5B39D673"
+       },
+       "/invocations"
+      ]
+     ]
+    },
+    "IdentitySource": [
+     "route.request.querystring.token"
+    ],
+    "Name": "WebSocketLambdaAuthorizer"
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-WebSocketApiStack/MyWebSocketAPI/WebSocketLambdaAuthorizer/Resource"
+   }
+  },
+  "MyWebSocketAPItaskboardprodWebSocketApiStackMyWebSocketAPIWebSocketLambdaAuthorizer6870DF87PermissionE5C8EC70": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::ImportValue": "task-board-prod-WebSocketLambdaFunctionsStack:ExportsOutputFnGetAttAuthorizerFunctionB4DBAA43Arn5B39D673"
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:aws:execute-api:us-east-1:111111111111:",
+       {
+        "Ref": "MyWebSocketAPIA7752B07"
+       },
+       "/authorizers/",
+       {
+        "Ref": "MyWebSocketAPIWebSocketLambdaAuthorizerF8C05E65"
+       }
+      ]
+     ]
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-WebSocketApiStack/MyWebSocketAPI/taskboardprodWebSocketApiStackMyWebSocketAPIWebSocketLambdaAuthorizer6870DF87-Permission"
+   }
+  },
+  "MyWebSocketAPIdefaultRouteDefaultIntegrationPermissionD988F133": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::ImportValue": "task-board-prod-WebSocketLambdaFunctionsStack:ExportsOutputFnGetAttDefaultRouteFunction2819BF13ArnA1CBCD70"
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:aws:execute-api:us-east-1:111111111111:",
+       {
+        "Ref": "MyWebSocketAPIA7752B07"
+       },
+       "/*$default"
+      ]
+     ]
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-WebSocketApiStack/MyWebSocketAPI/$default-Route/DefaultIntegration-Permission"
+   }
+  },
+  "MyWebSocketAPIdefaultRouteDefaultIntegration9746A8D1": {
+   "Type": "AWS::ApiGatewayV2::Integration",
+   "Properties": {
+    "ApiId": {
+     "Ref": "MyWebSocketAPIA7752B07"
+    },
+    "IntegrationType": "AWS_PROXY",
+    "IntegrationUri": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/",
+       {
+        "Fn::ImportValue": "task-board-prod-WebSocketLambdaFunctionsStack:ExportsOutputFnGetAttDefaultRouteFunction2819BF13ArnA1CBCD70"
+       },
+       "/invocations"
+      ]
+     ]
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-WebSocketApiStack/MyWebSocketAPI/$default-Route/DefaultIntegration/Resource"
+   }
+  },
+  "MyWebSocketAPIdefaultRoute0F1EDCD6": {
+   "Type": "AWS::ApiGatewayV2::Route",
+   "Properties": {
+    "ApiId": {
+     "Ref": "MyWebSocketAPIA7752B07"
+    },
+    "AuthorizationType": "NONE",
+    "RouteKey": "$default",
+    "Target": {
+     "Fn::Join": [
+      "",
+      [
+       "integrations/",
+       {
+        "Ref": "MyWebSocketAPIdefaultRouteDefaultIntegration9746A8D1"
+       }
+      ]
+     ]
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-WebSocketApiStack/MyWebSocketAPI/$default-Route/Resource"
+   }
+  },
+  "MyWebSocketAPIdisconnectRouteDisconnectIntegrationPermission716A1E87": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::ImportValue": "task-board-prod-WebSocketLambdaFunctionsStack:ExportsOutputFnGetAttDisconnectRouteFunctionD344F692Arn556DA8FC"
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:aws:execute-api:us-east-1:111111111111:",
+       {
+        "Ref": "MyWebSocketAPIA7752B07"
+       },
+       "/*$disconnect"
+      ]
+     ]
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-WebSocketApiStack/MyWebSocketAPI/$disconnect-Route/DisconnectIntegration-Permission"
+   }
+  },
+  "MyWebSocketAPIdisconnectRouteDisconnectIntegration252AFEF2": {
+   "Type": "AWS::ApiGatewayV2::Integration",
+   "Properties": {
+    "ApiId": {
+     "Ref": "MyWebSocketAPIA7752B07"
+    },
+    "IntegrationType": "AWS_PROXY",
+    "IntegrationUri": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/",
+       {
+        "Fn::ImportValue": "task-board-prod-WebSocketLambdaFunctionsStack:ExportsOutputFnGetAttDisconnectRouteFunctionD344F692Arn556DA8FC"
+       },
+       "/invocations"
+      ]
+     ]
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-WebSocketApiStack/MyWebSocketAPI/$disconnect-Route/DisconnectIntegration/Resource"
+   }
+  },
+  "MyWebSocketAPIdisconnectRouteB7E80AC0": {
+   "Type": "AWS::ApiGatewayV2::Route",
+   "Properties": {
+    "ApiId": {
+     "Ref": "MyWebSocketAPIA7752B07"
+    },
+    "AuthorizationType": "NONE",
+    "RouteKey": "$disconnect",
+    "Target": {
+     "Fn::Join": [
+      "",
+      [
+       "integrations/",
+       {
+        "Ref": "MyWebSocketAPIdisconnectRouteDisconnectIntegration252AFEF2"
+       }
+      ]
+     ]
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-WebSocketApiStack/MyWebSocketAPI/$disconnect-Route/Resource"
+   }
+  },
+  "MyWebSocketAPIcustomActionRouteCustomActionIntegrationPermissionEDEB7745": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::ImportValue": "task-board-prod-WebSocketLambdaFunctionsStack:ExportsOutputFnGetAttCustomActionRouteFunction14EE123AArn33B78234"
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:aws:execute-api:us-east-1:111111111111:",
+       {
+        "Ref": "MyWebSocketAPIA7752B07"
+       },
+       "/*customAction"
+      ]
+     ]
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-WebSocketApiStack/MyWebSocketAPI/customAction-Route/CustomActionIntegration-Permission"
+   }
+  },
+  "MyWebSocketAPIcustomActionRouteCustomActionIntegration4C786E1C": {
+   "Type": "AWS::ApiGatewayV2::Integration",
+   "Properties": {
+    "ApiId": {
+     "Ref": "MyWebSocketAPIA7752B07"
+    },
+    "IntegrationType": "AWS_PROXY",
+    "IntegrationUri": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/",
+       {
+        "Fn::ImportValue": "task-board-prod-WebSocketLambdaFunctionsStack:ExportsOutputFnGetAttCustomActionRouteFunction14EE123AArn33B78234"
+       },
+       "/invocations"
+      ]
+     ]
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-WebSocketApiStack/MyWebSocketAPI/customAction-Route/CustomActionIntegration/Resource"
+   }
+  },
+  "MyWebSocketAPIcustomActionRoute48DADEEE": {
+   "Type": "AWS::ApiGatewayV2::Route",
+   "Properties": {
+    "ApiId": {
+     "Ref": "MyWebSocketAPIA7752B07"
+    },
+    "AuthorizationType": "NONE",
+    "RouteKey": "customAction",
+    "Target": {
+     "Fn::Join": [
+      "",
+      [
+       "integrations/",
+       {
+        "Ref": "MyWebSocketAPIcustomActionRouteCustomActionIntegration4C786E1C"
+       }
+      ]
+     ]
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-WebSocketApiStack/MyWebSocketAPI/customAction-Route/Resource"
+   }
+  },
+  "ProdStage6F7F36FB": {
+   "Type": "AWS::ApiGatewayV2::Stage",
+   "Properties": {
+    "ApiId": {
+     "Ref": "MyWebSocketAPIA7752B07"
+    },
+    "AutoDeploy": true,
+    "StageName": "prod"
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-WebSocketApiStack/ProdStage/Resource"
+   }
+  },
+  "DefaultRouteResponse": {
+   "Type": "AWS::ApiGatewayV2::RouteResponse",
+   "Properties": {
+    "ApiId": {
+     "Ref": "MyWebSocketAPIA7752B07"
+    },
+    "RouteId": {
+     "Ref": "MyWebSocketAPIdefaultRoute0F1EDCD6"
+    },
+    "RouteResponseKey": "$default"
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-WebSocketApiStack/DefaultRouteResponse"
+   }
+  },
+  "CustomActionRouteResponse": {
+   "Type": "AWS::ApiGatewayV2::RouteResponse",
+   "Properties": {
+    "ApiId": {
+     "Ref": "MyWebSocketAPIA7752B07"
+    },
+    "RouteId": {
+     "Ref": "MyWebSocketAPIcustomActionRoute48DADEEE"
+    },
+    "RouteResponseKey": "$default"
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-WebSocketApiStack/CustomActionRouteResponse"
+   }
+  },
+  "CDKMetadata": {
+   "Type": "AWS::CDK::Metadata",
+   "Properties": {
+    "Analytics": "v2:deflate64:H4sIAAAAAAAA/2WNQWvDMAyFf0t7HI43vMLOIaedOpLDDqUMJVEyNY1sbLlhC/nvox04ozsI8d779GS0ednppw1MIWvaITtTredKoBkUTOFjBkc9CE7wdTF6fse6ss2Akjs6bB+26m6Oqug4d6QSWNooeI8e1/yVBXsPQpb/U0XHf/KrvNWt13mUT+vpG/0hfU/WilUCPSbiplJZicFZDrioM4x1C7ro+A39SCGQ5eXK7aO4KIti26I+hceL2Wlj9PPmFIgyH1loRF3+7h/BdbDYUQEAAA=="
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-WebSocketApiStack/CDKMetadata/Default"
+   }
+  }
+ },
+ "Outputs": {
+  "WebSocketAPIEndpoint": {
+   "Description": "The API Gateway endpoint for the WebSocket API",
+   "Value": {
+    "Fn::Join": [
+     "",
+     [
+      "wss://",
+      {
+       "Ref": "MyWebSocketAPIA7752B07"
+      },
+      ".execute-api.us-east-1.",
+      {
+       "Ref": "AWS::URLSuffix"
+      },
+      "/prod"
+     ]
+    ]
+   }
+  },
+  "FrameworkDeployment": {
+   "Description": "framework:deployment:v1",
+   "Value": "{\"version\":1,\"deployment\":\"task-board-prod\",\"mode\":\"prod\",\"account\":\"111111111111\",\"region\":\"us-east-1\"}"
+  }
+ },
+ "Parameters": {
+  "BootstrapVersion": {
+   "Type": "AWS::SSM::Parameter::Value<String>",
+   "Default": "/cdk-bootstrap/hnb659fds/version",
+   "Description": "Version of the CDK Bootstrap resources in this environment, automatically retrieved from SSM Parameter Store. [cdk:skip]"
+  }
+ },
+ "Rules": {
+  "CheckBootstrapVersion": {
+   "Assertions": [
+    {
+     "Assert": {
+      "Fn::Not": [
+       {
+        "Fn::Contains": [
+         [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+         ],
+         {
+          "Ref": "BootstrapVersion"
+         }
+        ]
+       }
+      ]
+     },
+     "AssertDescription": "CDK bootstrap stack version 6 required. Please run 'cdk bootstrap' with a recent version of the CDK CLI."
+    }
+   ]
+  }
+ }
+}

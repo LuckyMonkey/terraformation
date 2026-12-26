@@ -1,0 +1,651 @@
+{
+ "Metadata": {
+  "framework:deployment": {
+   "contract": 2,
+   "owner": "matts-aws-framework",
+   "deployment": "task-board-prod",
+   "mode": "prod",
+   "account": "111111111111",
+   "region": "us-east-1",
+   "stack": "EcsTasksStack",
+   "appId": "3b8f6c8e-6329-4202-8ba3-4967a0cf7312",
+   "stage": "prod"
+  }
+ },
+ "Resources": {
+  "EcsTasksCluster54AF56DF": {
+   "Type": "AWS::ECS::Cluster",
+   "Properties": {
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "platform"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-EcsTasksStack/EcsTasksCluster/Resource"
+   }
+  },
+  "TaskSecurityGroup2D2EA438": {
+   "Type": "AWS::EC2::SecurityGroup",
+   "Properties": {
+    "GroupDescription": "Framework container tasks. No inbound rules by design.",
+    "SecurityGroupEgress": [
+     {
+      "CidrIp": "0.0.0.0/0",
+      "Description": "Allow all outbound traffic by default",
+      "IpProtocol": "-1"
+     },
+     {
+      "CidrIpv6": "::/0",
+      "Description": "Allow all outbound ipv6 traffic by default",
+      "IpProtocol": "-1"
+     }
+    ],
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "platform"
+     }
+    ],
+    "VpcId": {
+     "Fn::ImportValue": "task-board-prod-NetworkStack:ExportsOutputRefVpc8378EB38272D6E3A"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-EcsTasksStack/TaskSecurityGroup/Resource"
+   }
+  },
+  "InvocationTestTaskExecutionRole9533D4D7": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "ecs-tasks.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "Description": "Starts task:invocation-test-task: image pull, logs and startup secrets.",
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "tasks"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-EcsTasksStack/InvocationTestTaskExecutionRole/Resource"
+   }
+  },
+  "InvocationTestTaskExecutionRoleDefaultPolicy08E7E533": {
+   "Type": "AWS::IAM::Policy",
+   "Properties": {
+    "PolicyDocument": {
+     "Statement": [
+      {
+       "Action": [
+        "ecr:BatchCheckLayerAvailability",
+        "ecr:BatchGetImage",
+        "ecr:GetDownloadUrlForLayer"
+       ],
+       "Effect": "Allow",
+       "Resource": "arn:aws:ecr:us-east-1:111111111111:repository/cdk-hnb659fds-container-assets-111111111111-us-east-1"
+      },
+      {
+       "Action": "ecr:GetAuthorizationToken",
+       "Effect": "Allow",
+       "Resource": "*"
+      },
+      {
+       "Action": [
+        "logs:CreateLogStream",
+        "logs:PutLogEvents"
+       ],
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::GetAtt": [
+         "InvocationTestTaskMainLogGroup400DC8DB",
+         "Arn"
+        ]
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "PolicyName": "InvocationTestTaskExecutionRoleDefaultPolicy08E7E533",
+    "Roles": [
+     {
+      "Ref": "InvocationTestTaskExecutionRole9533D4D7"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-EcsTasksStack/InvocationTestTaskExecutionRole/DefaultPolicy/Resource"
+   }
+  },
+  "InvocationTestTaskTaskRole7DD24666": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "ecs-tasks.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "Description": "The application identity of task:invocation-test-task.",
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "tasks"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-EcsTasksStack/InvocationTestTaskTaskRole/Resource"
+   }
+  },
+  "InvocationTestTaskF562C16D": {
+   "Type": "AWS::ECS::TaskDefinition",
+   "Properties": {
+    "ContainerDefinitions": [
+     {
+      "Environment": [
+       {
+        "Name": "AWS_REGION",
+        "Value": "us-east-1"
+       }
+      ],
+      "Essential": true,
+      "Image": {
+       "Fn::Sub": "111111111111.dkr.ecr.us-east-1.${AWS::URLSuffix}/cdk-hnb659fds-container-assets-111111111111-us-east-1:c1a7dc73cbe0d9b4715751ee11116899cba4dcb65c0b8654e16fca4e70de310b"
+      },
+      "LogConfiguration": {
+       "LogDriver": "awslogs",
+       "Options": {
+        "awslogs-group": {
+         "Ref": "InvocationTestTaskMainLogGroup400DC8DB"
+        },
+        "awslogs-stream-prefix": "invocation-test-task",
+        "awslogs-region": "us-east-1"
+       }
+      },
+      "Name": "Main"
+     }
+    ],
+    "Cpu": "256",
+    "ExecutionRoleArn": {
+     "Fn::GetAtt": [
+      "InvocationTestTaskExecutionRole9533D4D7",
+      "Arn"
+     ]
+    },
+    "Family": "taskboardprodEcsTasksStackInvocationTestTaskC123CCB9",
+    "Memory": "512",
+    "NetworkMode": "awsvpc",
+    "RequiresCompatibilities": [
+     "FARGATE"
+    ],
+    "RuntimePlatform": {
+     "CpuArchitecture": "X86_64",
+     "OperatingSystemFamily": "LINUX"
+    },
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "tasks"
+     }
+    ],
+    "TaskRoleArn": {
+     "Fn::GetAtt": [
+      "InvocationTestTaskTaskRole7DD24666",
+      "Arn"
+     ]
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-EcsTasksStack/InvocationTestTask/Resource"
+   }
+  },
+  "InvocationTestTaskMainLogGroup400DC8DB": {
+   "Type": "AWS::Logs::LogGroup",
+   "Properties": {
+    "RetentionInDays": 7,
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "tasks"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Retain",
+   "DeletionPolicy": "Retain",
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-EcsTasksStack/InvocationTestTask/Main/LogGroup/Resource"
+   }
+  },
+  "DbMigrateExecutionRole6FB19874": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "ecs-tasks.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "Description": "Starts task:db-migrate: image pull, logs and startup secrets.",
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "database"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-EcsTasksStack/DbMigrateExecutionRole/Resource"
+   }
+  },
+  "DbMigrateExecutionRoleDefaultPolicy5B37F5D9": {
+   "Type": "AWS::IAM::Policy",
+   "Properties": {
+    "PolicyDocument": {
+     "Statement": [
+      {
+       "Action": [
+        "ecr:BatchCheckLayerAvailability",
+        "ecr:BatchGetImage",
+        "ecr:GetDownloadUrlForLayer"
+       ],
+       "Effect": "Allow",
+       "Resource": "arn:aws:ecr:us-east-1:111111111111:repository/cdk-hnb659fds-container-assets-111111111111-us-east-1"
+      },
+      {
+       "Action": "ecr:GetAuthorizationToken",
+       "Effect": "Allow",
+       "Resource": "*"
+      },
+      {
+       "Action": [
+        "logs:CreateLogStream",
+        "logs:PutLogEvents"
+       ],
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::GetAtt": [
+         "DbMigrateMainLogGroupB1586944",
+         "Arn"
+        ]
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "PolicyName": "DbMigrateExecutionRoleDefaultPolicy5B37F5D9",
+    "Roles": [
+     {
+      "Ref": "DbMigrateExecutionRole6FB19874"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-EcsTasksStack/DbMigrateExecutionRole/DefaultPolicy/Resource"
+   }
+  },
+  "DbMigrateTaskRoleD4761A02": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "ecs-tasks.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "Description": "The application identity of task:db-migrate.",
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "database"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-EcsTasksStack/DbMigrateTaskRole/Resource"
+   }
+  },
+  "DbMigrateTaskRoleDefaultPolicyC8ABB658": {
+   "Type": "AWS::IAM::Policy",
+   "Properties": {
+    "PolicyDocument": {
+     "Statement": [
+      {
+       "Action": "rds-db:connect",
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::Join": [
+         "",
+         [
+          "arn:aws:rds-db:us-east-1:111111111111:dbuser:",
+          {
+           "Fn::ImportValue": "task-board-prod-RdsStack:ExportsOutputFnGetAttPostgresDatabase0A8A7373DbiResourceId1A593EEF"
+          },
+          "/app_user"
+         ]
+        ]
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "PolicyName": "DbMigrateTaskRoleDefaultPolicyC8ABB658",
+    "Roles": [
+     {
+      "Ref": "DbMigrateTaskRoleD4761A02"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-EcsTasksStack/DbMigrateTaskRole/DefaultPolicy/Resource"
+   }
+  },
+  "DbMigrate5AD6F72D": {
+   "Type": "AWS::ECS::TaskDefinition",
+   "Properties": {
+    "ContainerDefinitions": [
+     {
+      "Environment": [
+       {
+        "Name": "AWS_REGION",
+        "Value": "us-east-1"
+       },
+       {
+        "Name": "DATABASE_REVIEW_PROTOCOL",
+        "Value": "1"
+       },
+       {
+        "Name": "DATABASE_REVIEW_WRITER_IDENTITY",
+        "Value": "1"
+       },
+       {
+        "Name": "PRIMARY_DATABASE_URL",
+        "Value": {
+         "Fn::Join": [
+          "",
+          [
+           "postgresql://app_user@",
+           {
+            "Fn::ImportValue": "task-board-prod-RdsStack:ExportsOutputFnGetAttPostgresDatabase0A8A7373EndpointAddressFB9563CF"
+           },
+           ":",
+           {
+            "Fn::ImportValue": "task-board-prod-RdsStack:ExportsOutputFnGetAttPostgresDatabase0A8A7373EndpointPort78ADCB22"
+           },
+           "/app_db"
+          ]
+         ]
+        }
+       },
+       {
+        "Name": "PRIMARY_DATABASE_AUTH",
+        "Value": "iam"
+       },
+       {
+        "Name": "PRIMARY_DATABASE_POOL_OPTIONS",
+        "Value": "{\"maxConnections\":2,\"connectionTimeoutMs\":3000,\"idleTimeoutMs\":30000}"
+       },
+       {
+        "Name": "PRIMARY_DATABASE_RESOURCE_ID",
+        "Value": {
+         "Fn::ImportValue": "task-board-prod-RdsStack:ExportsOutputFnGetAttPostgresDatabase0A8A7373DbiResourceId1A593EEF"
+        }
+       }
+      ],
+      "Essential": true,
+      "Image": {
+       "Fn::Sub": "111111111111.dkr.ecr.us-east-1.${AWS::URLSuffix}/cdk-hnb659fds-container-assets-111111111111-us-east-1:34fb34e565480991329293071dc10c8770e2baed61b7db572cb6d343bc155c57"
+      },
+      "LogConfiguration": {
+       "LogDriver": "awslogs",
+       "Options": {
+        "awslogs-group": {
+         "Ref": "DbMigrateMainLogGroupB1586944"
+        },
+        "awslogs-stream-prefix": "db-migrate",
+        "awslogs-region": "us-east-1"
+       }
+      },
+      "Name": "Main"
+     }
+    ],
+    "Cpu": "256",
+    "ExecutionRoleArn": {
+     "Fn::GetAtt": [
+      "DbMigrateExecutionRole6FB19874",
+      "Arn"
+     ]
+    },
+    "Family": "taskboardprodEcsTasksStackDbMigrateB559321B",
+    "Memory": "512",
+    "NetworkMode": "awsvpc",
+    "RequiresCompatibilities": [
+     "FARGATE"
+    ],
+    "RuntimePlatform": {
+     "CpuArchitecture": "X86_64",
+     "OperatingSystemFamily": "LINUX"
+    },
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "database"
+     }
+    ],
+    "TaskRoleArn": {
+     "Fn::GetAtt": [
+      "DbMigrateTaskRoleD4761A02",
+      "Arn"
+     ]
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-EcsTasksStack/DbMigrate/Resource"
+   }
+  },
+  "DbMigrateMainLogGroupB1586944": {
+   "Type": "AWS::Logs::LogGroup",
+   "Properties": {
+    "RetentionInDays": 7,
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "database"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Retain",
+   "DeletionPolicy": "Retain",
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-EcsTasksStack/DbMigrate/Main/LogGroup/Resource"
+   }
+  },
+  "CDKMetadata": {
+   "Type": "AWS::CDK::Metadata",
+   "Properties": {
+    "Analytics": "v2:deflate64:H4sIAAAAAAAA/+1UwWrjMBD9lupYFO3iLS3klqbsEii0JLmFUqbS1KtGlow0SghC/77IrtuaQNtDD7uwB2P83sx7M8+2KlFdnInvJ7APE6m2E6MfRFoRyC2HfbhPKINIcxMDod8ktmslm7JTlu/4/NE+4/wn+BoI1xC2V/iorSbt7IadMv6Jq1Mat/K5swTaon/FMkdZibRCGb2mwy/vYvtmIM4UBul1W2qfETDG7WfG3ER6cNEqNiUf8RVftLvzMdevNfLIXEMj0tIZ3CQGIcQG1eWBTRNrvbZSt2BmUrpoabDtakrDTL5Mk48HzDwxUGrtbgedW2e0PLDpJuW7jiUC+Xthjbb4wpXIPibf132f/eod/2f2d+zYfdzFn/d494cODWtXmCOdY1ipFQFhg5bCKJ5Pw/+4bRdjn2A5lPw9hIAUxJWTW/SLBmqcFaRwYomtC5qcP1xCQG5cHUS6dvVwfnkktP2rvyiGo+fOaSjOmXeyK4Ja27pQN5HaSJlbp1A8hW+76kxUlfhx8hS0nvhoSTcolv39D/23Q6bqBQAA"
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-EcsTasksStack/CDKMetadata/Default"
+   }
+  }
+ },
+ "Outputs": {
+  "InvocationTestTaskLaunchDescriptor": {
+   "Description": "framework:task-launch:v1:invocation-test-task",
+   "Value": {
+    "Fn::Join": [
+     "",
+     [
+      "{\"version\":1,\"kind\":\"task\",\"transport\":\"aws\",\"target\":\"invocation-test-task\",\"launch\":{\"region\":\"us-east-1\",\"cluster\":\"",
+      {
+       "Fn::GetAtt": [
+        "EcsTasksCluster54AF56DF",
+        "Arn"
+       ]
+      },
+      "\",\"taskDefinitionFamily\":\"taskboardprodEcsTasksStackInvocationTestTaskC123CCB9\",\"containerName\":\"Main\",\"launchType\":\"FARGATE\",\"platformVersion\":\"LATEST\",\"subnets\":[\"",
+      {
+       "Fn::ImportValue": "task-board-prod-NetworkStack:ExportsOutputRefVpcpublicSubnet1Subnet2BB74ED74EB42ADC"
+      },
+      "\",\"",
+      {
+       "Fn::ImportValue": "task-board-prod-NetworkStack:ExportsOutputRefVpcpublicSubnet2SubnetE34B022AC8BB6627"
+      },
+      "\"],\"securityGroups\":[\"",
+      {
+       "Fn::GetAtt": [
+        "TaskSecurityGroup2D2EA438",
+        "GroupId"
+       ]
+      },
+      "\"],\"assignPublicIp\":true}}"
+     ]
+    ]
+   }
+  },
+  "DbMigrateLaunchDescriptor": {
+   "Description": "framework:task-launch:v1:db-migrate",
+   "Value": {
+    "Fn::Join": [
+     "",
+     [
+      "{\"version\":1,\"kind\":\"task\",\"transport\":\"aws\",\"target\":\"db-migrate\",\"launch\":{\"region\":\"us-east-1\",\"cluster\":\"",
+      {
+       "Fn::GetAtt": [
+        "EcsTasksCluster54AF56DF",
+        "Arn"
+       ]
+      },
+      "\",\"taskDefinitionFamily\":\"taskboardprodEcsTasksStackDbMigrateB559321B\",\"containerName\":\"Main\",\"launchType\":\"FARGATE\",\"platformVersion\":\"LATEST\",\"subnets\":[\"",
+      {
+       "Fn::ImportValue": "task-board-prod-NetworkStack:ExportsOutputRefVpcpublicSubnet1Subnet2BB74ED74EB42ADC"
+      },
+      "\",\"",
+      {
+       "Fn::ImportValue": "task-board-prod-NetworkStack:ExportsOutputRefVpcpublicSubnet2SubnetE34B022AC8BB6627"
+      },
+      "\"],\"securityGroups\":[\"",
+      {
+       "Fn::ImportValue": "task-board-prod-NetworkStack:ExportsOutputFnGetAttDatabaseClientsD3CE02C8GroupId303DADFD"
+      },
+      "\"],\"assignPublicIp\":true}}"
+     ]
+    ]
+   }
+  },
+  "FrameworkDeployment": {
+   "Description": "framework:deployment:v1",
+   "Value": "{\"version\":1,\"deployment\":\"task-board-prod\",\"mode\":\"prod\",\"account\":\"111111111111\",\"region\":\"us-east-1\"}"
+  },
+  "ExportsOutputFnGetAttEcsTasksCluster54AF56DFArn83199108": {
+   "Value": {
+    "Fn::GetAtt": [
+     "EcsTasksCluster54AF56DF",
+     "Arn"
+    ]
+   },
+   "Export": {
+    "Name": "task-board-prod-EcsTasksStack:ExportsOutputFnGetAttEcsTasksCluster54AF56DFArn83199108"
+   }
+  },
+  "ExportsOutputFnGetAttInvocationTestTaskTaskRole7DD24666ArnDEB80D01": {
+   "Value": {
+    "Fn::GetAtt": [
+     "InvocationTestTaskTaskRole7DD24666",
+     "Arn"
+    ]
+   },
+   "Export": {
+    "Name": "task-board-prod-EcsTasksStack:ExportsOutputFnGetAttInvocationTestTaskTaskRole7DD24666ArnDEB80D01"
+   }
+  },
+  "ExportsOutputFnGetAttInvocationTestTaskExecutionRole9533D4D7ArnD862DAAD": {
+   "Value": {
+    "Fn::GetAtt": [
+     "InvocationTestTaskExecutionRole9533D4D7",
+     "Arn"
+    ]
+   },
+   "Export": {
+    "Name": "task-board-prod-EcsTasksStack:ExportsOutputFnGetAttInvocationTestTaskExecutionRole9533D4D7ArnD862DAAD"
+   }
+  },
+  "ExportsOutputFnGetAttTaskSecurityGroup2D2EA438GroupIdDC08A563": {
+   "Value": {
+    "Fn::GetAtt": [
+     "TaskSecurityGroup2D2EA438",
+     "GroupId"
+    ]
+   },
+   "Export": {
+    "Name": "task-board-prod-EcsTasksStack:ExportsOutputFnGetAttTaskSecurityGroup2D2EA438GroupIdDC08A563"
+   }
+  }
+ },
+ "Parameters": {
+  "BootstrapVersion": {
+   "Type": "AWS::SSM::Parameter::Value<String>",
+   "Default": "/cdk-bootstrap/hnb659fds/version",
+   "Description": "Version of the CDK Bootstrap resources in this environment, automatically retrieved from SSM Parameter Store. [cdk:skip]"
+  }
+ },
+ "Rules": {
+  "CheckBootstrapVersion": {
+   "Assertions": [
+    {
+     "Assert": {
+      "Fn::Not": [
+       {
+        "Fn::Contains": [
+         [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+         ],
+         {
+          "Ref": "BootstrapVersion"
+         }
+        ]
+       }
+      ]
+     },
+     "AssertDescription": "CDK bootstrap stack version 6 required. Please run 'cdk bootstrap' with a recent version of the CDK CLI."
+    }
+   ]
+  }
+ }
+}

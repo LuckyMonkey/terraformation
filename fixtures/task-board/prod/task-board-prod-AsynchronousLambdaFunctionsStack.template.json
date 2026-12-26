@@ -1,0 +1,790 @@
+{
+ "Metadata": {
+  "framework:deployment": {
+   "contract": 2,
+   "owner": "matts-aws-framework",
+   "deployment": "task-board-prod",
+   "mode": "prod",
+   "account": "111111111111",
+   "region": "us-east-1",
+   "stack": "AsynchronousLambdaFunctionsStack",
+   "appId": "3b8f6c8e-6329-4202-8ba3-4967a0cf7312",
+   "stage": "prod"
+  }
+ },
+ "Resources": {
+  "CognitoPreSignUpTriggerServiceRole9866AE7B": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+       ]
+      ]
+     }
+    ],
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "auth"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-AsynchronousLambdaFunctionsStack/CognitoPreSignUpTrigger/ServiceRole/Resource"
+   }
+  },
+  "CognitoPreSignUpTrigger3EC0646B": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Architectures": [
+     "arm64"
+    ],
+    "Code": {
+     "S3Bucket": "cdk-hnb659fds-assets-111111111111-us-east-1",
+     "S3Key": "567180e4d5b6a7afd50a8d5f4275c0bea6be4ec23a412b71afbb93acdeff6af0.zip"
+    },
+    "Environment": {
+     "Variables": {
+      "SKIP_EMAIL_VERIFICATION": "false"
+     }
+    },
+    "Handler": "index.lambdaHandler",
+    "LoggingConfig": {
+     "ApplicationLogLevel": "TRACE",
+     "LogFormat": "JSON"
+    },
+    "MemorySize": 128,
+    "Role": {
+     "Fn::GetAtt": [
+      "CognitoPreSignUpTriggerServiceRole9866AE7B",
+      "Arn"
+     ]
+    },
+    "Runtime": "nodejs24.x",
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "auth"
+     }
+    ],
+    "Timeout": 10,
+    "VpcConfig": {
+     "Ipv6AllowedForDualStack": false,
+     "SecurityGroupIds": [],
+     "SubnetIds": []
+    }
+   },
+   "DependsOn": [
+    "CognitoPreSignUpTriggerServiceRole9866AE7B"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-AsynchronousLambdaFunctionsStack/CognitoPreSignUpTrigger/Resource",
+    "aws:asset:path": "asset.567180e4d5b6a7afd50a8d5f4275c0bea6be4ec23a412b71afbb93acdeff6af0",
+    "aws:asset:is-bundled": true,
+    "aws:asset:property": "Code"
+   }
+  },
+  "CognitoPreSignUpTriggerLogGroup564BD156": {
+   "Type": "AWS::Logs::LogGroup",
+   "Properties": {
+    "LogGroupName": {
+     "Fn::Join": [
+      "",
+      [
+       "/aws/lambda/",
+       {
+        "Ref": "CognitoPreSignUpTrigger3EC0646B"
+       }
+      ]
+     ]
+    },
+    "RetentionInDays": 30,
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "auth"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Retain",
+   "DeletionPolicy": "Retain",
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-AsynchronousLambdaFunctionsStack/CognitoPreSignUpTrigger/LogGroup/Resource"
+   }
+  },
+  "CognitoCustomMessageServiceRoleA02AAEEC": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+       ]
+      ]
+     }
+    ],
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "auth"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-AsynchronousLambdaFunctionsStack/CognitoCustomMessage/ServiceRole/Resource"
+   }
+  },
+  "CognitoCustomMessageEA3E0410": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Architectures": [
+     "arm64"
+    ],
+    "Code": {
+     "S3Bucket": "cdk-hnb659fds-assets-111111111111-us-east-1",
+     "S3Key": "0c8972240c491fe5b0b48b3d14f7f06eae025a7f6e8c6c575ff2e4942922283d.zip"
+    },
+    "Environment": {
+     "Variables": {
+      "FRONTEND_URL": {
+       "Fn::Join": [
+        "",
+        [
+         "https://",
+         {
+          "Fn::ImportValue": "task-board-prod-FrontendWebsiteS3Stack:ExportsOutputFnGetAttFrontendDistributionDomainNameD96E5EF9"
+         }
+        ]
+       ]
+      }
+     }
+    },
+    "Handler": "index.lambdaHandler",
+    "LoggingConfig": {
+     "ApplicationLogLevel": "TRACE",
+     "LogFormat": "JSON"
+    },
+    "MemorySize": 128,
+    "Role": {
+     "Fn::GetAtt": [
+      "CognitoCustomMessageServiceRoleA02AAEEC",
+      "Arn"
+     ]
+    },
+    "Runtime": "nodejs24.x",
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "auth"
+     }
+    ],
+    "Timeout": 10,
+    "VpcConfig": {
+     "Ipv6AllowedForDualStack": false,
+     "SecurityGroupIds": [],
+     "SubnetIds": []
+    }
+   },
+   "DependsOn": [
+    "CognitoCustomMessageServiceRoleA02AAEEC"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-AsynchronousLambdaFunctionsStack/CognitoCustomMessage/Resource",
+    "aws:asset:path": "asset.0c8972240c491fe5b0b48b3d14f7f06eae025a7f6e8c6c575ff2e4942922283d",
+    "aws:asset:is-bundled": true,
+    "aws:asset:property": "Code"
+   }
+  },
+  "CognitoCustomMessageLogGroupB4DD6DD7": {
+   "Type": "AWS::Logs::LogGroup",
+   "Properties": {
+    "LogGroupName": {
+     "Fn::Join": [
+      "",
+      [
+       "/aws/lambda/",
+       {
+        "Ref": "CognitoCustomMessageEA3E0410"
+       }
+      ]
+     ]
+    },
+    "RetentionInDays": 30,
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "auth"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Retain",
+   "DeletionPolicy": "Retain",
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-AsynchronousLambdaFunctionsStack/CognitoCustomMessage/LogGroup/Resource"
+   }
+  },
+  "CognitoPreTokenGenerationServiceRole7AD682DE": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+       ]
+      ]
+     }
+    ],
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "auth"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-AsynchronousLambdaFunctionsStack/CognitoPreTokenGeneration/ServiceRole/Resource"
+   }
+  },
+  "CognitoPreTokenGeneration2C2A7838": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Architectures": [
+     "arm64"
+    ],
+    "Code": {
+     "S3Bucket": "cdk-hnb659fds-assets-111111111111-us-east-1",
+     "S3Key": "cabb44d8965a4661a6e9096ca59a562b6e092c3f17be5e0d8d1ea11d3ea08d1e.zip"
+    },
+    "Handler": "index.lambdaHandler",
+    "LoggingConfig": {
+     "ApplicationLogLevel": "TRACE",
+     "LogFormat": "JSON"
+    },
+    "MemorySize": 128,
+    "Role": {
+     "Fn::GetAtt": [
+      "CognitoPreTokenGenerationServiceRole7AD682DE",
+      "Arn"
+     ]
+    },
+    "Runtime": "nodejs24.x",
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "auth"
+     }
+    ],
+    "Timeout": 10,
+    "VpcConfig": {
+     "Ipv6AllowedForDualStack": false,
+     "SecurityGroupIds": [],
+     "SubnetIds": []
+    }
+   },
+   "DependsOn": [
+    "CognitoPreTokenGenerationServiceRole7AD682DE"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-AsynchronousLambdaFunctionsStack/CognitoPreTokenGeneration/Resource",
+    "aws:asset:path": "asset.cabb44d8965a4661a6e9096ca59a562b6e092c3f17be5e0d8d1ea11d3ea08d1e",
+    "aws:asset:is-bundled": true,
+    "aws:asset:property": "Code"
+   }
+  },
+  "CognitoPreTokenGenerationLogGroupC3E5E6CD": {
+   "Type": "AWS::Logs::LogGroup",
+   "Properties": {
+    "LogGroupName": {
+     "Fn::Join": [
+      "",
+      [
+       "/aws/lambda/",
+       {
+        "Ref": "CognitoPreTokenGeneration2C2A7838"
+       }
+      ]
+     ]
+    },
+    "RetentionInDays": 30,
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "auth"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Retain",
+   "DeletionPolicy": "Retain",
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-AsynchronousLambdaFunctionsStack/CognitoPreTokenGeneration/LogGroup/Resource"
+   }
+  },
+  "CognitoPostConfirmationTriggerServiceRole24A55050": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+       ]
+      ]
+     },
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"
+       ]
+      ]
+     }
+    ],
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "auth"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-AsynchronousLambdaFunctionsStack/CognitoPostConfirmationTrigger/ServiceRole/Resource"
+   }
+  },
+  "CognitoPostConfirmationTriggerServiceRoleDefaultPolicy2E394FBD": {
+   "Type": "AWS::IAM::Policy",
+   "Properties": {
+    "PolicyDocument": {
+     "Statement": [
+      {
+       "Action": "rds-db:connect",
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::Join": [
+         "",
+         [
+          "arn:aws:rds-db:us-east-1:111111111111:dbuser:",
+          {
+           "Fn::ImportValue": "task-board-prod-RdsStack:ExportsOutputFnGetAttPostgresDatabase0A8A7373DbiResourceId1A593EEF"
+          },
+          "/app_user"
+         ]
+        ]
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "PolicyName": "CognitoPostConfirmationTriggerServiceRoleDefaultPolicy2E394FBD",
+    "Roles": [
+     {
+      "Ref": "CognitoPostConfirmationTriggerServiceRole24A55050"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-AsynchronousLambdaFunctionsStack/CognitoPostConfirmationTrigger/ServiceRole/DefaultPolicy/Resource"
+   }
+  },
+  "CognitoPostConfirmationTrigger4D3D4648": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Architectures": [
+     "arm64"
+    ],
+    "Code": {
+     "S3Bucket": "cdk-hnb659fds-assets-111111111111-us-east-1",
+     "S3Key": "a6c33485590d24dbede5af382cd23a67b744da0e801f900f3196d88cc0fdbdb5.zip"
+    },
+    "Environment": {
+     "Variables": {
+      "PRIMARY_DATABASE_URL": {
+       "Fn::Join": [
+        "",
+        [
+         "postgresql://app_user@",
+         {
+          "Fn::ImportValue": "task-board-prod-RdsStack:ExportsOutputFnGetAttPostgresDatabase0A8A7373EndpointAddressFB9563CF"
+         },
+         ":",
+         {
+          "Fn::ImportValue": "task-board-prod-RdsStack:ExportsOutputFnGetAttPostgresDatabase0A8A7373EndpointPort78ADCB22"
+         },
+         "/app_db"
+        ]
+       ]
+      },
+      "PRIMARY_DATABASE_AUTH": "iam",
+      "PRIMARY_DATABASE_POOL_OPTIONS": "{\"maxConnections\":1,\"connectionTimeoutMs\":1000,\"idleTimeoutMs\":30000}",
+      "AWS_USE_DUALSTACK_ENDPOINT": "true"
+     }
+    },
+    "Handler": "index.lambdaHandler",
+    "LoggingConfig": {
+     "ApplicationLogLevel": "TRACE",
+     "LogFormat": "JSON"
+    },
+    "MemorySize": 512,
+    "Role": {
+     "Fn::GetAtt": [
+      "CognitoPostConfirmationTriggerServiceRole24A55050",
+      "Arn"
+     ]
+    },
+    "Runtime": "nodejs24.x",
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "auth"
+     }
+    ],
+    "Timeout": 30,
+    "VpcConfig": {
+     "Ipv6AllowedForDualStack": true,
+     "SecurityGroupIds": [
+      {
+       "Fn::ImportValue": "task-board-prod-NetworkStack:ExportsOutputFnGetAttDatabaseClientsD3CE02C8GroupId303DADFD"
+      }
+     ],
+     "SubnetIds": [
+      {
+       "Fn::ImportValue": "task-board-prod-NetworkStack:ExportsOutputRefVpcprivateSubnet1SubnetCEAD37168693D373"
+      },
+      {
+       "Fn::ImportValue": "task-board-prod-NetworkStack:ExportsOutputRefVpcprivateSubnet2Subnet2DE7549CDF5ACE3D"
+      }
+     ]
+    }
+   },
+   "DependsOn": [
+    "CognitoPostConfirmationTriggerServiceRoleDefaultPolicy2E394FBD",
+    "CognitoPostConfirmationTriggerServiceRole24A55050"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-AsynchronousLambdaFunctionsStack/CognitoPostConfirmationTrigger/Resource",
+    "aws:asset:path": "asset.a6c33485590d24dbede5af382cd23a67b744da0e801f900f3196d88cc0fdbdb5",
+    "aws:asset:is-bundled": true,
+    "aws:asset:property": "Code"
+   }
+  },
+  "CognitoPostConfirmationTriggerLogGroupF7D72C65": {
+   "Type": "AWS::Logs::LogGroup",
+   "Properties": {
+    "LogGroupName": {
+     "Fn::Join": [
+      "",
+      [
+       "/aws/lambda/",
+       {
+        "Ref": "CognitoPostConfirmationTrigger4D3D4648"
+       }
+      ]
+     ]
+    },
+    "RetentionInDays": 30,
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "auth"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Retain",
+   "DeletionPolicy": "Retain",
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-AsynchronousLambdaFunctionsStack/CognitoPostConfirmationTrigger/LogGroup/Resource"
+   }
+  },
+  "InvocationTestStepServiceRole0968F6B1": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+       ]
+      ]
+     }
+    ],
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "workflows"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-AsynchronousLambdaFunctionsStack/InvocationTestStep/ServiceRole/Resource"
+   }
+  },
+  "InvocationTestStepC053A73A": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Architectures": [
+     "arm64"
+    ],
+    "Code": {
+     "S3Bucket": "cdk-hnb659fds-assets-111111111111-us-east-1",
+     "S3Key": "9ac13a95f2befe786b1c2f4742f9d06e5ba96b8ccf90451a2f580ffb7742d4c6.zip"
+    },
+    "Handler": "index.lambdaHandler",
+    "LoggingConfig": {
+     "ApplicationLogLevel": "TRACE",
+     "LogFormat": "JSON"
+    },
+    "MemorySize": 128,
+    "Role": {
+     "Fn::GetAtt": [
+      "InvocationTestStepServiceRole0968F6B1",
+      "Arn"
+     ]
+    },
+    "Runtime": "nodejs24.x",
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "workflows"
+     }
+    ],
+    "Timeout": 10,
+    "VpcConfig": {
+     "Ipv6AllowedForDualStack": false,
+     "SecurityGroupIds": [],
+     "SubnetIds": []
+    }
+   },
+   "DependsOn": [
+    "InvocationTestStepServiceRole0968F6B1"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-AsynchronousLambdaFunctionsStack/InvocationTestStep/Resource",
+    "aws:asset:path": "asset.9ac13a95f2befe786b1c2f4742f9d06e5ba96b8ccf90451a2f580ffb7742d4c6",
+    "aws:asset:is-bundled": true,
+    "aws:asset:property": "Code"
+   }
+  },
+  "InvocationTestStepLogGroup98E3D3B1": {
+   "Type": "AWS::Logs::LogGroup",
+   "Properties": {
+    "LogGroupName": {
+     "Fn::Join": [
+      "",
+      [
+       "/aws/lambda/",
+       {
+        "Ref": "InvocationTestStepC053A73A"
+       }
+      ]
+     ]
+    },
+    "RetentionInDays": 30,
+    "Tags": [
+     {
+      "Key": "area",
+      "Value": "workflows"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Retain",
+   "DeletionPolicy": "Retain",
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-AsynchronousLambdaFunctionsStack/InvocationTestStep/LogGroup/Resource"
+   }
+  },
+  "CDKMetadata": {
+   "Type": "AWS::CDK::Metadata",
+   "Properties": {
+    "Analytics": "v2:deflate64:H4sIAAAAAAAA/+1XXWvbMBT9LdVjUbXhlg3ylnTL2MjakIS+hFBupBtHiSwJfbh4xv99yB8dW6GDse2hDdhIulc+995j+0jKWPb+ir09gwd/wcXxQsktq5cB+JHCg7+vFRRbAffaCDx4dtM206h5kEavawKO72VAHqJDMiLnhJICC+Oqpfw2GIIs0MTQj5TJc6nzqXEFJNuX5e0NoQSsVZJDgp2ZfIYlqruMjMhqMb7+SChxUSecHgR1cFXft84ckIeFMUMIgdbPDD9OpcI5hH1v3oMWCl0/2kYtlNQ5GdWkkFruKjIKLiIl3kTH8SvYwRDA5diBN5RwI7Dvv8L6G1q/yrpP7/303l9j/ano0vIepLR8Gbcag08wvu2uKpvSnDtZQsDEmEcenQzVJ2ei9WS0JudkQ4m05buxUuYBxdS4DxFUu84MUV84tTtQ/vlv60Tzv6G5k67H66UzcNKwJxq2oRIKVi+MwrRn9T4WKCZVgrFOai4tqDHnJuohnW5OemDcbnUHIgvQkKOYGyW5xPTT1T/ZqrHr525aqk+h/jgUfT4HIVZmPsTuZiSw3hsC8P1nraTGR1+Sx987/xONG3q90wmCdq6UwGNuK5M8T1J+ahZiGSBggTr4vvoWuMNsqL+8B+8xeDZODfWXbBL5EcMEPLYhf7k3tDvwseudHo55VJncs3pm8nalWddJD9ruDRQ/ZOWvG9tKhqhNQ9sSlgGSFCXXbQw2hoamsyk7+DdldsWyjF2eHbyUF734sEXXfge5xTGz6A4AAA=="
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-AsynchronousLambdaFunctionsStack/CDKMetadata/Default"
+   }
+  }
+ },
+ "Outputs": {
+  "FrameworkDeployment": {
+   "Description": "framework:deployment:v1",
+   "Value": "{\"version\":1,\"deployment\":\"task-board-prod\",\"mode\":\"prod\",\"account\":\"111111111111\",\"region\":\"us-east-1\"}"
+  },
+  "ExportsOutputFnGetAttCognitoPreSignUpTrigger3EC0646BArnF780BCCF": {
+   "Value": {
+    "Fn::GetAtt": [
+     "CognitoPreSignUpTrigger3EC0646B",
+     "Arn"
+    ]
+   },
+   "Export": {
+    "Name": "task-board-prod-AsynchronousLambdaFunctionsStack:ExportsOutputFnGetAttCognitoPreSignUpTrigger3EC0646BArnF780BCCF"
+   }
+  },
+  "ExportsOutputFnGetAttCognitoCustomMessageEA3E0410Arn004C8E3E": {
+   "Value": {
+    "Fn::GetAtt": [
+     "CognitoCustomMessageEA3E0410",
+     "Arn"
+    ]
+   },
+   "Export": {
+    "Name": "task-board-prod-AsynchronousLambdaFunctionsStack:ExportsOutputFnGetAttCognitoCustomMessageEA3E0410Arn004C8E3E"
+   }
+  },
+  "ExportsOutputFnGetAttCognitoPostConfirmationTrigger4D3D4648ArnE171DC9E": {
+   "Value": {
+    "Fn::GetAtt": [
+     "CognitoPostConfirmationTrigger4D3D4648",
+     "Arn"
+    ]
+   },
+   "Export": {
+    "Name": "task-board-prod-AsynchronousLambdaFunctionsStack:ExportsOutputFnGetAttCognitoPostConfirmationTrigger4D3D4648ArnE171DC9E"
+   }
+  },
+  "ExportsOutputFnGetAttCognitoPreTokenGeneration2C2A7838Arn7A52D1FB": {
+   "Value": {
+    "Fn::GetAtt": [
+     "CognitoPreTokenGeneration2C2A7838",
+     "Arn"
+    ]
+   },
+   "Export": {
+    "Name": "task-board-prod-AsynchronousLambdaFunctionsStack:ExportsOutputFnGetAttCognitoPreTokenGeneration2C2A7838Arn7A52D1FB"
+   }
+  },
+  "ExportsOutputRefCognitoPreSignUpTriggerServiceRole9866AE7B12ABB871": {
+   "Value": {
+    "Ref": "CognitoPreSignUpTriggerServiceRole9866AE7B"
+   },
+   "Export": {
+    "Name": "task-board-prod-AsynchronousLambdaFunctionsStack:ExportsOutputRefCognitoPreSignUpTriggerServiceRole9866AE7B12ABB871"
+   }
+  }
+ },
+ "Parameters": {
+  "BootstrapVersion": {
+   "Type": "AWS::SSM::Parameter::Value<String>",
+   "Default": "/cdk-bootstrap/hnb659fds/version",
+   "Description": "Version of the CDK Bootstrap resources in this environment, automatically retrieved from SSM Parameter Store. [cdk:skip]"
+  }
+ },
+ "Rules": {
+  "CheckBootstrapVersion": {
+   "Assertions": [
+    {
+     "Assert": {
+      "Fn::Not": [
+       {
+        "Fn::Contains": [
+         [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+         ],
+         {
+          "Ref": "BootstrapVersion"
+         }
+        ]
+       }
+      ]
+     },
+     "AssertDescription": "CDK bootstrap stack version 6 required. Please run 'cdk bootstrap' with a recent version of the CDK CLI."
+    }
+   ]
+  }
+ }
+}

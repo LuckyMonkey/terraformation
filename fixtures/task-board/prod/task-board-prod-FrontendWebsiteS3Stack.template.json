@@ -1,0 +1,723 @@
+{
+ "Metadata": {
+  "framework:deployment": {
+   "contract": 2,
+   "owner": "matts-aws-framework",
+   "deployment": "task-board-prod",
+   "mode": "prod",
+   "account": "111111111111",
+   "region": "us-east-1",
+   "stack": "FrontendWebsiteS3Stack",
+   "appId": "3b8f6c8e-6329-4202-8ba3-4967a0cf7312",
+   "stage": "prod"
+  }
+ },
+ "Resources": {
+  "FrontendWebsiteBucket00A62811": {
+   "Type": "AWS::S3::Bucket",
+   "Properties": {
+    "BucketEncryption": {
+     "ServerSideEncryptionConfiguration": [
+      {
+       "ServerSideEncryptionByDefault": {
+        "SSEAlgorithm": "AES256"
+       }
+      }
+     ]
+    },
+    "PublicAccessBlockConfiguration": {
+     "BlockPublicAcls": true,
+     "BlockPublicPolicy": true,
+     "IgnorePublicAcls": true,
+     "RestrictPublicBuckets": true
+    },
+    "Tags": [
+     {
+      "Key": "aws-cdk:auto-delete-objects",
+      "Value": "true"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-FrontendWebsiteS3Stack/FrontendWebsiteBucket/Resource"
+   }
+  },
+  "FrontendWebsiteBucketPolicy17CD737E": {
+   "Type": "AWS::S3::BucketPolicy",
+   "Properties": {
+    "Bucket": {
+     "Ref": "FrontendWebsiteBucket00A62811"
+    },
+    "PolicyDocument": {
+     "Statement": [
+      {
+       "Action": "s3:*",
+       "Condition": {
+        "Bool": {
+         "aws:SecureTransport": "false"
+        }
+       },
+       "Effect": "Deny",
+       "Principal": {
+        "AWS": "*"
+       },
+       "Resource": [
+        {
+         "Fn::GetAtt": [
+          "FrontendWebsiteBucket00A62811",
+          "Arn"
+         ]
+        },
+        {
+         "Fn::Join": [
+          "",
+          [
+           {
+            "Fn::GetAtt": [
+             "FrontendWebsiteBucket00A62811",
+             "Arn"
+            ]
+           },
+           "/*"
+          ]
+         ]
+        }
+       ]
+      },
+      {
+       "Action": [
+        "s3:DeleteObject*",
+        "s3:GetBucket*",
+        "s3:List*",
+        "s3:PutBucketPolicy"
+       ],
+       "Effect": "Allow",
+       "Principal": {
+        "AWS": {
+         "Fn::GetAtt": [
+          "CustomS3AutoDeleteObjectsCustomResourceProviderRole3B1BD092",
+          "Arn"
+         ]
+        }
+       },
+       "Resource": [
+        {
+         "Fn::GetAtt": [
+          "FrontendWebsiteBucket00A62811",
+          "Arn"
+         ]
+        },
+        {
+         "Fn::Join": [
+          "",
+          [
+           {
+            "Fn::GetAtt": [
+             "FrontendWebsiteBucket00A62811",
+             "Arn"
+            ]
+           },
+           "/*"
+          ]
+         ]
+        }
+       ]
+      },
+      {
+       "Action": "s3:GetObject",
+       "Condition": {
+        "StringEquals": {
+         "AWS:SourceArn": {
+          "Fn::Join": [
+           "",
+           [
+            "arn:aws:cloudfront::111111111111:distribution/",
+            {
+             "Ref": "FrontendDistribution"
+            }
+           ]
+          ]
+         }
+        }
+       },
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "cloudfront.amazonaws.com"
+       },
+       "Resource": {
+        "Fn::Join": [
+         "",
+         [
+          {
+           "Fn::GetAtt": [
+            "FrontendWebsiteBucket00A62811",
+            "Arn"
+           ]
+          },
+          "/*"
+         ]
+        ]
+       },
+       "Sid": "AllowCloudFrontOacReadFrontendWebsite"
+      }
+     ],
+     "Version": "2012-10-17"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-FrontendWebsiteS3Stack/FrontendWebsiteBucket/Policy/Resource"
+   }
+  },
+  "FrontendWebsiteBucketAutoDeleteObjectsCustomResourceC3411C2F": {
+   "Type": "Custom::S3AutoDeleteObjects",
+   "Properties": {
+    "ServiceToken": {
+     "Fn::GetAtt": [
+      "CustomS3AutoDeleteObjectsCustomResourceProviderHandler9D90184F",
+      "Arn"
+     ]
+    },
+    "BucketName": {
+     "Ref": "FrontendWebsiteBucket00A62811"
+    }
+   },
+   "DependsOn": [
+    "FrontendWebsiteBucketPolicy17CD737E"
+   ],
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-FrontendWebsiteS3Stack/FrontendWebsiteBucket/AutoDeleteObjectsCustomResource/Default"
+   }
+  },
+  "CustomS3AutoDeleteObjectsCustomResourceProviderRole3B1BD092": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Version": "2012-10-17",
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ]
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Sub": "arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-FrontendWebsiteS3Stack/Custom::S3AutoDeleteObjectsCustomResourceProvider/Role"
+   }
+  },
+  "CustomS3AutoDeleteObjectsCustomResourceProviderHandler9D90184F": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Code": {
+     "S3Bucket": "cdk-hnb659fds-assets-111111111111-us-east-1",
+     "S3Key": "faa95a81ae7d7373f3e1f242268f904eb748d8d0fdd306e8a6fe515a1905a7d6.zip"
+    },
+    "Timeout": 900,
+    "MemorySize": 128,
+    "Handler": "index.handler",
+    "Role": {
+     "Fn::GetAtt": [
+      "CustomS3AutoDeleteObjectsCustomResourceProviderRole3B1BD092",
+      "Arn"
+     ]
+    },
+    "Runtime": "nodejs24.x",
+    "Description": {
+     "Fn::Join": [
+      "",
+      [
+       "Lambda function for auto-deleting objects in ",
+       {
+        "Ref": "FrontendWebsiteBucket00A62811"
+       },
+       " S3 bucket."
+      ]
+     ]
+    }
+   },
+   "DependsOn": [
+    "CustomS3AutoDeleteObjectsCustomResourceProviderRole3B1BD092"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-FrontendWebsiteS3Stack/Custom::S3AutoDeleteObjectsCustomResourceProvider/Handler",
+    "aws:asset:path": "asset.faa95a81ae7d7373f3e1f242268f904eb748d8d0fdd306e8a6fe515a1905a7d6",
+    "aws:asset:property": "Code"
+   }
+  },
+  "FrontendRoutingStore": {
+   "Type": "AWS::CloudFront::KeyValueStore",
+   "Properties": {
+    "Comment": "Public API and agent destinations for the generated frontend hostname",
+    "Name": "taskboardprodFrontendWebsiteS3Stack-routing"
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-FrontendWebsiteS3Stack/FrontendRoutingStore"
+   }
+  },
+  "FrontendOriginAccessControl": {
+   "Type": "AWS::CloudFront::OriginAccessControl",
+   "Properties": {
+    "OriginAccessControlConfig": {
+     "Description": "OAC for the task-board-prod-FrontendWebsiteS3Stack frontend website bucket.",
+     "Name": "taskboardprodFrontendWebsiteS3Stack-oac",
+     "OriginAccessControlOriginType": "s3",
+     "SigningBehavior": "always",
+     "SigningProtocol": "sigv4"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-FrontendWebsiteS3Stack/FrontendOriginAccessControl"
+   }
+  },
+  "SpaRewriteFunction": {
+   "Type": "AWS::CloudFront::Function",
+   "Properties": {
+    "AutoPublish": true,
+    "FunctionCode": "function handler(event) {\n  var request = event.request;\n  var lastSegment = request.uri.split('/').pop();\n  if (!lastSegment || lastSegment.indexOf('.') === -1) {\n    request.uri = '/index.html';\n  }\n  return request;\n}",
+    "FunctionConfig": {
+     "Comment": "Rewrite extensionless SPA routes to index.html",
+     "Runtime": "cloudfront-js-2.0"
+    },
+    "Name": "task-board-prod-FrontendWebsiteS3Stack-spa-rewrite"
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-FrontendWebsiteS3Stack/SpaRewriteFunction"
+   }
+  },
+  "FrontendSecurityHeadersPolicy": {
+   "Type": "AWS::CloudFront::ResponseHeadersPolicy",
+   "Properties": {
+    "ResponseHeadersPolicyConfig": {
+     "Comment": "Browser security headers for the frontend application",
+     "CustomHeadersConfig": {
+      "Items": [
+       {
+        "Header": "Cross-Origin-Opener-Policy",
+        "Override": true,
+        "Value": "same-origin"
+       },
+       {
+        "Header": "Permissions-Policy",
+        "Override": true,
+        "Value": "camera=(), geolocation=(), microphone=()"
+       }
+      ]
+     },
+     "Name": "task-board-prod-FrontendWebsiteS3Stack-frontend-security-headers",
+     "SecurityHeadersConfig": {
+      "ContentSecurityPolicy": {
+       "ContentSecurityPolicy": "default-src 'self'; base-uri 'self'; connect-src 'self' https://cognito-idp.us-east-1.amazonaws.com wss://*.execute-api.us-east-1.amazonaws.com; font-src 'self' data:; form-action 'self'; frame-ancestors 'none'; img-src 'self' data: https:; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'",
+       "Override": true
+      },
+      "ContentTypeOptions": {
+       "Override": true
+      },
+      "FrameOptions": {
+       "FrameOption": "DENY",
+       "Override": true
+      },
+      "ReferrerPolicy": {
+       "Override": true,
+       "ReferrerPolicy": "strict-origin-when-cross-origin"
+      },
+      "StrictTransportSecurity": {
+       "AccessControlMaxAgeSec": 31536000,
+       "IncludeSubdomains": true,
+       "Override": true,
+       "Preload": false
+      },
+      "XSSProtection": {
+       "Override": true,
+       "Protection": false
+      }
+     }
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-FrontendWebsiteS3Stack/FrontendSecurityHeadersPolicy"
+   }
+  },
+  "FrontendDistribution": {
+   "Type": "AWS::CloudFront::Distribution",
+   "Properties": {
+    "DistributionConfig": {
+     "CacheBehaviors": [
+      {
+       "AllowedMethods": [
+        "DELETE",
+        "GET",
+        "HEAD",
+        "OPTIONS",
+        "PATCH",
+        "POST",
+        "PUT"
+       ],
+       "CachePolicyId": "4135ea2d-6df8-44a3-9df3-4b5a84be39ad",
+       "CachedMethods": [
+        "GET",
+        "HEAD"
+       ],
+       "Compress": false,
+       "FunctionAssociations": [
+        {
+         "EventType": "viewer-request",
+         "FunctionARN": {
+          "Fn::GetAtt": [
+           "AgentRouteFunction",
+           "FunctionARN"
+          ]
+         }
+        }
+       ],
+       "OriginRequestPolicyId": {
+        "Ref": "AgentOriginRequestPolicy"
+       },
+       "PathPattern": "/chat/example",
+       "ResponseHeadersPolicyId": {
+        "Ref": "FrontendSecurityHeadersPolicy"
+       },
+       "TargetOriginId": "AgentCoreRuntime",
+       "ViewerProtocolPolicy": "redirect-to-https"
+      },
+      {
+       "AllowedMethods": [
+        "DELETE",
+        "GET",
+        "HEAD",
+        "OPTIONS",
+        "PATCH",
+        "POST",
+        "PUT"
+       ],
+       "CachePolicyId": "4135ea2d-6df8-44a3-9df3-4b5a84be39ad",
+       "CachedMethods": [
+        "GET",
+        "HEAD"
+       ],
+       "Compress": true,
+       "FunctionAssociations": [
+        {
+         "EventType": "viewer-request",
+         "FunctionARN": {
+          "Fn::GetAtt": [
+           "StripApiPrefixFunction",
+           "FunctionARN"
+          ]
+         }
+        }
+       ],
+       "OriginRequestPolicyId": "b689b0a8-53d0-40ab-baf2-68738e2966ac",
+       "PathPattern": "/api/*",
+       "ResponseHeadersPolicyId": {
+        "Ref": "FrontendSecurityHeadersPolicy"
+       },
+       "TargetOriginId": "SameOriginHttpApi",
+       "ViewerProtocolPolicy": "redirect-to-https"
+      }
+     ],
+     "DefaultCacheBehavior": {
+      "AllowedMethods": [
+       "GET",
+       "HEAD",
+       "OPTIONS"
+      ],
+      "CachedMethods": [
+       "GET",
+       "HEAD",
+       "OPTIONS"
+      ],
+      "Compress": true,
+      "ForwardedValues": {
+       "Cookies": {
+        "Forward": "none"
+       },
+       "QueryString": false
+      },
+      "FunctionAssociations": [
+       {
+        "EventType": "viewer-request",
+        "FunctionARN": {
+         "Fn::GetAtt": [
+          "SpaRewriteFunction",
+          "FunctionARN"
+         ]
+        }
+       }
+      ],
+      "ResponseHeadersPolicyId": {
+       "Ref": "FrontendSecurityHeadersPolicy"
+      },
+      "TargetOriginId": "FrontendWebsiteS3Origin",
+      "ViewerProtocolPolicy": "redirect-to-https"
+     },
+     "DefaultRootObject": "index.html",
+     "Enabled": true,
+     "Origins": [
+      {
+       "DomainName": {
+        "Fn::GetAtt": [
+         "FrontendWebsiteBucket00A62811",
+         "RegionalDomainName"
+        ]
+       },
+       "Id": "FrontendWebsiteS3Origin",
+       "OriginAccessControlId": {
+        "Fn::GetAtt": [
+         "FrontendOriginAccessControl",
+         "Id"
+        ]
+       },
+       "S3OriginConfig": {
+        "OriginAccessIdentity": ""
+       }
+      },
+      {
+       "CustomOriginConfig": {
+        "OriginProtocolPolicy": "https-only",
+        "OriginSSLProtocols": [
+         "TLSv1.2"
+        ]
+       },
+       "DomainName": "unconfigured.invalid",
+       "Id": "SameOriginHttpApi"
+      },
+      {
+       "CustomOriginConfig": {
+        "OriginProtocolPolicy": "https-only",
+        "OriginReadTimeout": 60,
+        "OriginSSLProtocols": [
+         "TLSv1.2"
+        ]
+       },
+       "DomainName": "bedrock-agentcore.us-east-1.amazonaws.com",
+       "Id": "AgentCoreRuntime"
+      }
+     ]
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-FrontendWebsiteS3Stack/FrontendDistribution"
+   }
+  },
+  "StripApiPrefixFunction": {
+   "Type": "AWS::CloudFront::Function",
+   "Properties": {
+    "AutoPublish": true,
+    "FunctionCode": "import cf from 'cloudfront';\nconst store = cf.kvs();\nasync function handler(event) {\n  try {\n    var domain = await store.get('http-api');\n    cf.updateRequestOrigin({ domainName: domain, hostHeader: domain });\n  } catch (error) {\n    return { statusCode: 503, statusDescription: 'Service Unavailable' };\n  }\n  var request = event.request;\n  request.uri = request.uri.substring(4) || '/';\n  return request;\n}",
+    "FunctionConfig": {
+     "Comment": "Strip /api before forwarding requests to HTTP API Gateway",
+     "KeyValueStoreAssociations": [
+      {
+       "KeyValueStoreARN": {
+        "Fn::GetAtt": [
+         "FrontendRoutingStore",
+         "Arn"
+        ]
+       }
+      }
+     ],
+     "Runtime": "cloudfront-js-2.0"
+    },
+    "Name": "task-board-prod-FrontendWebsiteS3Stack-strip-api-prefix"
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-FrontendWebsiteS3Stack/StripApiPrefixFunction"
+   }
+  },
+  "AgentRouteFunction": {
+   "Type": "AWS::CloudFront::Function",
+   "Properties": {
+    "AutoPublish": true,
+    "FunctionCode": "import cf from 'cloudfront';\nconst store = cf.kvs();\nvar AGENTS = {\"/chat/example\":true};\nasync function handler(event) {\n  var request = event.request;\n  if (!Object.prototype.hasOwnProperty.call(AGENTS, request.uri)) {\n    return { statusCode: 404, statusDescription: 'Not Found' };\n  }\n  if (request.method !== 'POST') {\n    return { statusCode: 405, statusDescription: 'Method Not Allowed' };\n  }\n  try {\n    var runtimeArn = await store.get('agent:' + request.uri);\n  } catch (error) {\n    return { statusCode: 503, statusDescription: 'Service Unavailable' };\n  }\n  request.uri = '/runtimes/' + encodeURIComponent(runtimeArn) + '/invocations';\n  request.querystring = { qualifier: { value: 'DEFAULT' } };\n  return request;\n}",
+    "FunctionConfig": {
+     "Comment": "Route declared agent paths to their AgentCore Runtime",
+     "KeyValueStoreAssociations": [
+      {
+       "KeyValueStoreARN": {
+        "Fn::GetAtt": [
+         "FrontendRoutingStore",
+         "Arn"
+        ]
+       }
+      }
+     ],
+     "Runtime": "cloudfront-js-2.0"
+    },
+    "Name": "task-board-prod-FrontendWebsiteS3Stack-agent-route"
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-FrontendWebsiteS3Stack/AgentRouteFunction"
+   }
+  },
+  "AgentOriginRequestPolicy": {
+   "Type": "AWS::CloudFront::OriginRequestPolicy",
+   "Properties": {
+    "OriginRequestPolicyConfig": {
+     "Comment": "Token, session routing and content headers for AgentCore Runtime; no cookies",
+     "CookiesConfig": {
+      "CookieBehavior": "none"
+     },
+     "HeadersConfig": {
+      "HeaderBehavior": "whitelist",
+      "Headers": [
+       "Authorization",
+       "Content-Type",
+       "Accept",
+       "X-Amzn-Bedrock-AgentCore-Runtime-Session-Id"
+      ]
+     },
+     "Name": "task-board-prod-FrontendWebsiteS3Stack-agent-invocation",
+     "QueryStringsConfig": {
+      "QueryStringBehavior": "whitelist",
+      "QueryStrings": [
+       "qualifier"
+      ]
+     }
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-FrontendWebsiteS3Stack/AgentOriginRequestPolicy"
+   }
+  },
+  "CDKMetadata": {
+   "Type": "AWS::CDK::Metadata",
+   "Properties": {
+    "Analytics": "v2:deflate64:H4sIAAAAAAAA/42QTWvDMAyGf8t8LK430sGgt7TdB+yrNLBLKcNx1OLWsTpL7lZC/vtIvI2yXXayrFfS80qZyq4u1cWZfqehqXZDZ0vVFKzNTup3em1opJpJNDvgZSNKh2Y3j6WzJjcGiMRYDIQU4E047tmiF2NRjF4f86f89nrWK2sMBoriQYw5RJAiQI0H7eborDmKsaiAOOBRSKEj4wwcMDyXWzBMqaVdyena/3io7YftMKeGO6c0Ur1EKpXmf6a1K5mkxO726b/9EqeUH/2/rNRQsGaowfeoVhqHsVoH9Kya6drfw/FFuwgFY4CO9Rzsxvp0xyl6Dui69E30prtkFy+A9ugJ7kBXEChhOmFmiYMt43dhmrWAtwj05aZt5TQSY70AwhgMLMVArL6m9olf+jzgwVYQJppA5kTABeuN9ZseEHkfuZUeK1BbOj9klyrL1OhsS9YOQ/Rsa1CL9H4Cvrjvx1QCAAA="
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-FrontendWebsiteS3Stack/CDKMetadata/Default"
+   }
+  }
+ },
+ "Outputs": {
+  "CloudFrontUrl": {
+   "Value": {
+    "Fn::Join": [
+     "",
+     [
+      "https://",
+      {
+       "Fn::GetAtt": [
+        "FrontendDistribution",
+        "DomainName"
+       ]
+      }
+     ]
+    ]
+   },
+   "Export": {
+    "Name": "task-board-prod-FrontendWebsiteS3Stack:CloudFrontUrl"
+   }
+  },
+  "CloudFrontDomainName": {
+   "Value": {
+    "Fn::GetAtt": [
+     "FrontendDistribution",
+     "DomainName"
+    ]
+   },
+   "Export": {
+    "Name": "task-board-prod-FrontendWebsiteS3Stack:CloudFrontDomainName"
+   }
+  },
+  "CloudFrontId": {
+   "Value": {
+    "Ref": "FrontendDistribution"
+   },
+   "Export": {
+    "Name": "task-board-prod-FrontendWebsiteS3Stack:CloudFrontId"
+   }
+  },
+  "FrontendWebsiteBucketName": {
+   "Value": {
+    "Ref": "FrontendWebsiteBucket00A62811"
+   },
+   "Export": {
+    "Name": "task-board-prod-FrontendWebsiteS3Stack:FrontendWebsiteBucketName"
+   }
+  },
+  "FrontendWebsiteBucketArn": {
+   "Value": {
+    "Fn::GetAtt": [
+     "FrontendWebsiteBucket00A62811",
+     "Arn"
+    ]
+   },
+   "Export": {
+    "Name": "task-board-prod-FrontendWebsiteS3Stack:FrontendWebsiteBucketArn"
+   }
+  },
+  "FrameworkDeployment": {
+   "Description": "framework:deployment:v1",
+   "Value": "{\"version\":1,\"deployment\":\"task-board-prod\",\"mode\":\"prod\",\"account\":\"111111111111\",\"region\":\"us-east-1\"}"
+  },
+  "ExportsOutputFnGetAttFrontendDistributionDomainNameD96E5EF9": {
+   "Value": {
+    "Fn::GetAtt": [
+     "FrontendDistribution",
+     "DomainName"
+    ]
+   },
+   "Export": {
+    "Name": "task-board-prod-FrontendWebsiteS3Stack:ExportsOutputFnGetAttFrontendDistributionDomainNameD96E5EF9"
+   }
+  },
+  "ExportsOutputFnGetAttFrontendRoutingStoreArnC48AFE19": {
+   "Value": {
+    "Fn::GetAtt": [
+     "FrontendRoutingStore",
+     "Arn"
+    ]
+   },
+   "Export": {
+    "Name": "task-board-prod-FrontendWebsiteS3Stack:ExportsOutputFnGetAttFrontendRoutingStoreArnC48AFE19"
+   }
+  }
+ },
+ "Parameters": {
+  "BootstrapVersion": {
+   "Type": "AWS::SSM::Parameter::Value<String>",
+   "Default": "/cdk-bootstrap/hnb659fds/version",
+   "Description": "Version of the CDK Bootstrap resources in this environment, automatically retrieved from SSM Parameter Store. [cdk:skip]"
+  }
+ },
+ "Rules": {
+  "CheckBootstrapVersion": {
+   "Assertions": [
+    {
+     "Assert": {
+      "Fn::Not": [
+       {
+        "Fn::Contains": [
+         [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+         ],
+         {
+          "Ref": "BootstrapVersion"
+         }
+        ]
+       }
+      ]
+     },
+     "AssertDescription": "CDK bootstrap stack version 6 required. Please run 'cdk bootstrap' with a recent version of the CDK CLI."
+    }
+   ]
+  }
+ }
+}

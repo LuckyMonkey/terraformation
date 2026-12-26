@@ -1,0 +1,407 @@
+{
+ "Metadata": {
+  "framework:deployment": {
+   "contract": 2,
+   "owner": "matts-aws-framework",
+   "deployment": "task-board-prod",
+   "mode": "prod",
+   "account": "111111111111",
+   "region": "us-east-1",
+   "stack": "CognitoStack",
+   "appId": "3b8f6c8e-6329-4202-8ba3-4967a0cf7312",
+   "stage": "prod"
+  }
+ },
+ "Resources": {
+  "UserPoolPreSignUpCognito3AFF8F1F": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::ImportValue": "task-board-prod-AsynchronousLambdaFunctionsStack:ExportsOutputFnGetAttCognitoPreSignUpTrigger3EC0646BArnF780BCCF"
+    },
+    "Principal": "cognito-idp.amazonaws.com",
+    "SourceArn": {
+     "Fn::GetAtt": [
+      "UserPool6BA7E5F2",
+      "Arn"
+     ]
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-CognitoStack/UserPool/PreSignUpCognito"
+   }
+  },
+  "UserPoolCustomMessageCognitoF0A0255B": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::ImportValue": "task-board-prod-AsynchronousLambdaFunctionsStack:ExportsOutputFnGetAttCognitoCustomMessageEA3E0410Arn004C8E3E"
+    },
+    "Principal": "cognito-idp.amazonaws.com",
+    "SourceArn": {
+     "Fn::GetAtt": [
+      "UserPool6BA7E5F2",
+      "Arn"
+     ]
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-CognitoStack/UserPool/CustomMessageCognito"
+   }
+  },
+  "UserPoolPostConfirmationCognito0E6001F8": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::ImportValue": "task-board-prod-AsynchronousLambdaFunctionsStack:ExportsOutputFnGetAttCognitoPostConfirmationTrigger4D3D4648ArnE171DC9E"
+    },
+    "Principal": "cognito-idp.amazonaws.com",
+    "SourceArn": {
+     "Fn::GetAtt": [
+      "UserPool6BA7E5F2",
+      "Arn"
+     ]
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-CognitoStack/UserPool/PostConfirmationCognito"
+   }
+  },
+  "UserPoolPreTokenGenerationCognito84D0CADA": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::ImportValue": "task-board-prod-AsynchronousLambdaFunctionsStack:ExportsOutputFnGetAttCognitoPreTokenGeneration2C2A7838Arn7A52D1FB"
+    },
+    "Principal": "cognito-idp.amazonaws.com",
+    "SourceArn": {
+     "Fn::GetAtt": [
+      "UserPool6BA7E5F2",
+      "Arn"
+     ]
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-CognitoStack/UserPool/PreTokenGenerationCognito"
+   }
+  },
+  "UserPool6BA7E5F2": {
+   "Type": "AWS::Cognito::UserPool",
+   "Properties": {
+    "AccountRecoverySetting": {
+     "RecoveryMechanisms": [
+      {
+       "Name": "verified_email",
+       "Priority": 1
+      }
+     ]
+    },
+    "AdminCreateUserConfig": {
+     "AllowAdminCreateUserOnly": false
+    },
+    "AutoVerifiedAttributes": [
+     "email"
+    ],
+    "DeletionProtection": "INACTIVE",
+    "EmailConfiguration": {
+     "EmailSendingAccount": "COGNITO_DEFAULT"
+    },
+    "EmailVerificationMessage": "The verification code to your new account is {####}",
+    "EmailVerificationSubject": "Verify your new account",
+    "EnabledMfas": [
+     "SOFTWARE_TOKEN_MFA"
+    ],
+    "LambdaConfig": {
+     "CustomMessage": {
+      "Fn::ImportValue": "task-board-prod-AsynchronousLambdaFunctionsStack:ExportsOutputFnGetAttCognitoCustomMessageEA3E0410Arn004C8E3E"
+     },
+     "PostConfirmation": {
+      "Fn::ImportValue": "task-board-prod-AsynchronousLambdaFunctionsStack:ExportsOutputFnGetAttCognitoPostConfirmationTrigger4D3D4648ArnE171DC9E"
+     },
+     "PreSignUp": {
+      "Fn::ImportValue": "task-board-prod-AsynchronousLambdaFunctionsStack:ExportsOutputFnGetAttCognitoPreSignUpTrigger3EC0646BArnF780BCCF"
+     },
+     "PreTokenGeneration": {
+      "Fn::ImportValue": "task-board-prod-AsynchronousLambdaFunctionsStack:ExportsOutputFnGetAttCognitoPreTokenGeneration2C2A7838Arn7A52D1FB"
+     }
+    },
+    "MfaConfiguration": "OPTIONAL",
+    "Policies": {
+     "PasswordPolicy": {
+      "MinimumLength": 12,
+      "RequireLowercase": false,
+      "RequireNumbers": false,
+      "RequireSymbols": false,
+      "RequireUppercase": false
+     }
+    },
+    "Schema": [
+     {
+      "Mutable": true,
+      "Name": "email",
+      "Required": true
+     },
+     {
+      "Mutable": true,
+      "Name": "given_name",
+      "Required": true
+     },
+     {
+      "Mutable": true,
+      "Name": "family_name",
+      "Required": true
+     }
+    ],
+    "SmsVerificationMessage": "The verification code to your new account is {####}",
+    "UserAttributeUpdateSettings": {
+     "AttributesRequireVerificationBeforeUpdate": [
+      "email"
+     ]
+    },
+    "UserPoolName": "task-board-prod-CognitoStack-UserPool",
+    "UserPoolTags": {
+     "area": "auth"
+    },
+    "UsernameAttributes": [
+     "email"
+    ],
+    "UsernameConfiguration": {
+     "CaseSensitive": false
+    },
+    "VerificationMessageTemplate": {
+     "DefaultEmailOption": "CONFIRM_WITH_CODE",
+     "EmailMessage": "The verification code to your new account is {####}",
+     "EmailSubject": "Verify your new account",
+     "SmsMessage": "The verification code to your new account is {####}"
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-CognitoStack/UserPool/Resource"
+   }
+  },
+  "UserPoolUserPoolDomain9F01E991": {
+   "Type": "AWS::Cognito::UserPoolDomain",
+   "Properties": {
+    "Domain": "task-board-prod-111111111111-us-east-1",
+    "UserPoolId": {
+     "Ref": "UserPool6BA7E5F2"
+    }
+   },
+   "DependsOn": [
+    "UserPoolClient2F5918F7"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-CognitoStack/UserPool/UserPoolDomain/Resource"
+   }
+  },
+  "UserPoolClient2F5918F7": {
+   "Type": "AWS::Cognito::UserPoolClient",
+   "Properties": {
+    "AccessTokenValidity": 60,
+    "AllowedOAuthFlows": [
+     "code"
+    ],
+    "AllowedOAuthFlowsUserPoolClient": true,
+    "AllowedOAuthScopes": [
+     "openid",
+     "email",
+     "profile"
+    ],
+    "AuthSessionValidity": 5,
+    "CallbackURLs": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "https://",
+        {
+         "Fn::ImportValue": "task-board-prod-FrontendWebsiteS3Stack:ExportsOutputFnGetAttFrontendDistributionDomainNameD96E5EF9"
+        },
+        "/auth/callback"
+       ]
+      ]
+     }
+    ],
+    "EnableTokenRevocation": true,
+    "ExplicitAuthFlows": [
+     "ALLOW_USER_PASSWORD_AUTH",
+     "ALLOW_USER_SRP_AUTH"
+    ],
+    "GenerateSecret": false,
+    "IdTokenValidity": 60,
+    "LogoutURLs": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "https://",
+        {
+         "Fn::ImportValue": "task-board-prod-FrontendWebsiteS3Stack:ExportsOutputFnGetAttFrontendDistributionDomainNameD96E5EF9"
+        }
+       ]
+      ]
+     }
+    ],
+    "PreventUserExistenceErrors": "ENABLED",
+    "RefreshTokenRotation": {
+     "Feature": "ENABLED",
+     "RetryGracePeriodSeconds": 10
+    },
+    "RefreshTokenValidity": 43200,
+    "SupportedIdentityProviders": [
+     "COGNITO"
+    ],
+    "TokenValidityUnits": {
+     "AccessToken": "minutes",
+     "IdToken": "minutes",
+     "RefreshToken": "minutes"
+    },
+    "UserPoolId": {
+     "Ref": "UserPool6BA7E5F2"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-CognitoStack/UserPoolClient/Resource"
+   }
+  },
+  "CDKMetadata": {
+   "Type": "AWS::CDK::Metadata",
+   "Properties": {
+    "Analytics": "v2:deflate64:H4sIAAAAAAAA/4VT227bMAz9lupxcL0hKzAgb0F6QYGiMZqmL0UxMBLtspFFj6KTZoH/ffAlSW/AnkzzHIpHh9QoHf06S3+cwCaeWrc69bRMd3MFu0pgE3/vLBeBlNPdIqJkzP5xZ+ohvIUSzdh8M4mJ6PM5FWFRXQRYenRmrFJjYiIV4TpMIeIcQySlNZpxDj4esIkniBjNeGewBPJ9ZZMYqJUfUCjffsaiQnAgbqIqtKy1q28SU0GMGxaXsSfb1ZUUbjAU+jwoFfxTk+ANb1AsxKOaAVhU1dfAORWk8WN2vi2X7PfpJjErxGomVFAA/1n38Ncp8VAuHdwLFQXKoB+s5TroHVpeo2zNeJSYMgczNrPs/np2O7kxXWKOloO7BKssbRfW6uB4+UaNQ49KHDJhRdtGby5Q8hr83injMKrw1jRPyTQP+3En++CcS6DwZvrDLYYF6eFWiuuiTDCn147TNMnOLCHiQrwZPz69b9AXHtpMPWHQz20KDCigOEcrqMcVqquKRdFdOwxKus2E1+Q6P7u6SnCNQdvjL14pKgaLFyLcEnq/oNbnS8+bbgPbrnM5eNmJGFbqwHcl9eoPwCDG1lG5PJrfnjzHGInDA3hypNtBFViLMd7zCj8i5L7KCuaC8fl/0B0rtDO+ErCYoRC7gYXdq+xJuGYL/Sr0N+JJ3T6Pncn3NrTKWehvR5uywyuBoMfXZ7nCvcMWvF+CXS3E71OeC671kGjeT7wfcZP0+59O85ChlNT51LTEWa1VrU0S2GH6Er+vR2fpaJT+PHmJRKdSB6US07v++w/O53AtwQQAAA=="
+   },
+   "Metadata": {
+    "aws:cdk:path": "task-board-prod-CognitoStack/CDKMetadata/Default"
+   }
+  }
+ },
+ "Outputs": {
+  "UserPoolId": {
+   "Value": {
+    "Ref": "UserPool6BA7E5F2"
+   }
+  },
+  "UserPoolClientId": {
+   "Value": {
+    "Ref": "UserPoolClient2F5918F7"
+   }
+  },
+  "UserPoolDomainUrl": {
+   "Value": {
+    "Fn::Join": [
+     "",
+     [
+      "https://",
+      {
+       "Ref": "UserPoolUserPoolDomain9F01E991"
+      },
+      ".auth.us-east-1.amazoncognito.com"
+     ]
+    ]
+   },
+   "Export": {
+    "Name": "task-board-prod-CognitoStack:UserPoolDomainUrl"
+   }
+  },
+  "OAuthProviderRedirectUri": {
+   "Description": "Redirect URI to register with each external sign-in provider (Google, Microsoft, Meta).",
+   "Value": {
+    "Fn::Join": [
+     "",
+     [
+      "https://",
+      {
+       "Ref": "UserPoolUserPoolDomain9F01E991"
+      },
+      ".auth.us-east-1.amazoncognito.com/oauth2/idpresponse"
+     ]
+    ]
+   },
+   "Export": {
+    "Name": "task-board-prod-CognitoStack:OAuthProviderRedirectUri"
+   }
+  },
+  "SignInProviders": {
+   "Description": "Federated sign-in providers this pool accepts: google, microsoft and meta, comma-separated, or none.",
+   "Value": "none"
+  },
+  "FrameworkDeployment": {
+   "Description": "framework:deployment:v1",
+   "Value": "{\"version\":1,\"deployment\":\"task-board-prod\",\"mode\":\"prod\",\"account\":\"111111111111\",\"region\":\"us-east-1\"}"
+  },
+  "ExportsOutputRefUserPool6BA7E5F296FD7236": {
+   "Value": {
+    "Ref": "UserPool6BA7E5F2"
+   },
+   "Export": {
+    "Name": "task-board-prod-CognitoStack:ExportsOutputRefUserPool6BA7E5F296FD7236"
+   }
+  },
+  "ExportsOutputRefUserPoolClient2F5918F753847A55": {
+   "Value": {
+    "Ref": "UserPoolClient2F5918F7"
+   },
+   "Export": {
+    "Name": "task-board-prod-CognitoStack:ExportsOutputRefUserPoolClient2F5918F753847A55"
+   }
+  },
+  "ExportsOutputRefUserPoolUserPoolDomain9F01E991C1F75B8B": {
+   "Value": {
+    "Ref": "UserPoolUserPoolDomain9F01E991"
+   },
+   "Export": {
+    "Name": "task-board-prod-CognitoStack:ExportsOutputRefUserPoolUserPoolDomain9F01E991C1F75B8B"
+   }
+  },
+  "ExportsOutputFnGetAttUserPool6BA7E5F2Arn686ACC00": {
+   "Value": {
+    "Fn::GetAtt": [
+     "UserPool6BA7E5F2",
+     "Arn"
+    ]
+   },
+   "Export": {
+    "Name": "task-board-prod-CognitoStack:ExportsOutputFnGetAttUserPool6BA7E5F2Arn686ACC00"
+   }
+  }
+ },
+ "Parameters": {
+  "BootstrapVersion": {
+   "Type": "AWS::SSM::Parameter::Value<String>",
+   "Default": "/cdk-bootstrap/hnb659fds/version",
+   "Description": "Version of the CDK Bootstrap resources in this environment, automatically retrieved from SSM Parameter Store. [cdk:skip]"
+  }
+ },
+ "Rules": {
+  "CheckBootstrapVersion": {
+   "Assertions": [
+    {
+     "Assert": {
+      "Fn::Not": [
+       {
+        "Fn::Contains": [
+         [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+         ],
+         {
+          "Ref": "BootstrapVersion"
+         }
+        ]
+       }
+      ]
+     },
+     "AssertDescription": "CDK bootstrap stack version 6 required. Please run 'cdk bootstrap' with a recent version of the CDK CLI."
+    }
+   ]
+  }
+ }
+}

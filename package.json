@@ -1,0 +1,10 @@
+{
+  "name": "terraformation",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Reads CDK's synthesized CloudFormation and writes Terraform for a self-hosted platform",
+  "type": "module",
+  "bin": { "terraformation": "src/cli.mjs" },
+  "engines": { "node": ">=24" },
+  "scripts": { "test": "node --test test/" }
+}
