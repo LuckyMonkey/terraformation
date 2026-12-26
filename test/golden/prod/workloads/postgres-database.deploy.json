@@ -1,0 +1,60 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "labels": {
+      "app": "postgres-database"
+    },
+    "name": "postgres-database"
+  },
+  "spec": {
+    "replicas": 1,
+    "selector": {
+      "matchLabels": {
+        "app": "postgres-database"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "postgres-database"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "env": [
+              {
+                "name": "POSTGRES_DB",
+                "value": "app_db"
+              },
+              {
+                "name": "POSTGRES_PASSWORD",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "key": "password",
+                    "name": "postgres-database-password"
+                  }
+                }
+              },
+              {
+                "name": "POSTGRES_USER",
+                "value": "postgres"
+              }
+            ],
+            "image": "postgres:16",
+            "name": "postgres-database"
+          }
+        ],
+        "volumes": [
+          {
+            "name": "postgres-database-data",
+            "persistentVolumeClaim": {
+              "claimName": "postgres-database-data"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

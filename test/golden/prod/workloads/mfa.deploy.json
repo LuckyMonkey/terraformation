@@ -1,0 +1,93 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "labels": {
+      "app": "mfa",
+      "fridge.run/asset": "f9d6e37de0981a8232acb9a9b6e23eadc783e3718f6b1e9b5a6e89add3db47c0",
+      "fridge.run/handler": "index.lambdaHandler",
+      "fridge.run/runtime": "nodejs24.x"
+    },
+    "name": "mfa"
+  },
+  "spec": {
+    "replicas": 0,
+    "selector": {
+      "matchLabels": {
+        "app": "mfa"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "mfa",
+          "fridge.run/asset": "f9d6e37de0981a8232acb9a9b6e23eadc783e3718f6b1e9b5a6e89add3db47c0",
+          "fridge.run/handler": "index.lambdaHandler",
+          "fridge.run/runtime": "nodejs24.x",
+          "fridge.run/scale-to-zero": "true"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "command": [
+              "node",
+              "/tfm/lambda-runner.mjs"
+            ],
+            "env": [
+              {
+                "name": "MFA_ISSUER",
+                "value": "AWS Studio"
+              },
+              {
+                "name": "TFM_ASSET",
+                "value": "f9d6e37de0981a8232acb9a9b6e23eadc783e3718f6b1e9b5a6e89add3db47c0"
+              },
+              {
+                "name": "TFM_HANDLER",
+                "value": "index.lambdaHandler"
+              },
+              {
+                "name": "TFM_RUNTIME",
+                "value": "nodejs24.x"
+              },
+              {
+                "name": "TRUSTED_FRONTEND_ORIGINS",
+                "value": "https://${tfm:task-board-prod-FrontendWebsiteS3Stack/FrontendDistribution.DomainName}"
+              },
+              {
+                "name": "USER_POOL_CLIENT_ID",
+                "value": "${tfm:task-board-prod-CognitoStack/UserPoolClient2F5918F7}"
+              },
+              {
+                "name": "USER_POOL_ID",
+                "value": "${tfm:task-board-prod-CognitoStack/UserPool6BA7E5F2}"
+              }
+            ],
+            "image": "fridge-node:24",
+            "name": "mfa",
+            "resources": {
+              "requests": {
+                "memory": "128Mi"
+              }
+            },
+            "volumeMounts": [
+              {
+                "mountPath": "/var/task",
+                "name": "f9d6e37de0981a8232acb9a9b6e23eadc783e3718f6b1e9b5a6e89add3db47c0"
+              }
+            ]
+          }
+        ],
+        "volumes": [
+          {
+            "name": "f9d6e37de0981a8232acb9a9b6e23eadc783e3718f6b1e9b5a6e89add3db47c0",
+            "persistentVolumeClaim": {
+              "claimName": "f9d6e37de0981a8232acb9a9b6e23eadc783e3718f6b1e9b5a6e89add3db47c0"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

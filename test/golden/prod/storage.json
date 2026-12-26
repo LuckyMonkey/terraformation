@@ -1,0 +1,9 @@
+{
+  "buckets": [
+    {
+      "adapter": "s3",
+      "bucket": "${tfm:task-board-prod-FrontendWebsiteS3Stack/FrontendWebsiteBucket00A62811}",
+      "name": "frontend-website-bucket"
+    }
+  ]
+}

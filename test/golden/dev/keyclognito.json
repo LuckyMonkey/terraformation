@@ -1,0 +1,21 @@
+{
+  "callbackUrls": [
+    "http://localhost:3000/auth/callback"
+  ],
+  "clientId": "${tfm:task-board-dev-CognitoStack/UserPoolClient2F5918F7}",
+  "issuer": "https://${tfm:task-board-dev-CognitoStack/UserPool6BA7E5F2.domain}/",
+  "logoutUrls": [
+    "http://localhost:3000"
+  ],
+  "oauthFlows": [
+    "code"
+  ],
+  "oauthScopes": [
+    "openid",
+    "email",
+    "profile"
+  ],
+  "supportedIdentityProviders": [
+    "COGNITO"
+  ]
+}

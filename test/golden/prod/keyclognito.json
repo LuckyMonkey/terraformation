@@ -1,0 +1,21 @@
+{
+  "callbackUrls": [
+    "https://${tfm:task-board-prod-FrontendWebsiteS3Stack/FrontendDistribution.DomainName}/auth/callback"
+  ],
+  "clientId": "${tfm:task-board-prod-CognitoStack/UserPoolClient2F5918F7}",
+  "issuer": "https://${tfm:task-board-prod-CognitoStack/UserPool6BA7E5F2.domain}/",
+  "logoutUrls": [
+    "https://${tfm:task-board-prod-FrontendWebsiteS3Stack/FrontendDistribution.DomainName}"
+  ],
+  "oauthFlows": [
+    "code"
+  ],
+  "oauthScopes": [
+    "openid",
+    "email",
+    "profile"
+  ],
+  "supportedIdentityProviders": [
+    "COGNITO"
+  ]
+}

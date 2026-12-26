@@ -1,0 +1,13 @@
+{
+  "apiVersion": "v1",
+  "kind": "Service",
+  "metadata": {
+    "name": "verify-session"
+  },
+  "spec": {
+    "ports": [],
+    "selector": {
+      "app": "verify-session"
+    }
+  }
+}

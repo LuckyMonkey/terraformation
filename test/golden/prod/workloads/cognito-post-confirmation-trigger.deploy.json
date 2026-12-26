@@ -1,0 +1,93 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "labels": {
+      "app": "cognito-post-confirmation-trigger",
+      "fridge.run/asset": "a6c33485590d24dbede5af382cd23a67b744da0e801f900f3196d88cc0fdbdb5",
+      "fridge.run/handler": "index.lambdaHandler",
+      "fridge.run/runtime": "nodejs24.x"
+    },
+    "name": "cognito-post-confirmation-trigger"
+  },
+  "spec": {
+    "replicas": 0,
+    "selector": {
+      "matchLabels": {
+        "app": "cognito-post-confirmation-trigger"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "cognito-post-confirmation-trigger",
+          "fridge.run/asset": "a6c33485590d24dbede5af382cd23a67b744da0e801f900f3196d88cc0fdbdb5",
+          "fridge.run/handler": "index.lambdaHandler",
+          "fridge.run/runtime": "nodejs24.x",
+          "fridge.run/scale-to-zero": "true"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "command": [
+              "node",
+              "/tfm/lambda-runner.mjs"
+            ],
+            "env": [
+              {
+                "name": "AWS_USE_DUALSTACK_ENDPOINT",
+                "value": "true"
+              },
+              {
+                "name": "PRIMARY_DATABASE_AUTH",
+                "value": "iam"
+              },
+              {
+                "name": "PRIMARY_DATABASE_POOL_OPTIONS",
+                "value": "{\"maxConnections\":1,\"connectionTimeoutMs\":1000,\"idleTimeoutMs\":30000}"
+              },
+              {
+                "name": "PRIMARY_DATABASE_URL",
+                "value": "postgresql://app_user@${tfm:task-board-prod-RdsStack/PostgresDatabase0A8A7373.Endpoint.Address}:${tfm:task-board-prod-RdsStack/PostgresDatabase0A8A7373.Endpoint.Port}/app_db"
+              },
+              {
+                "name": "TFM_ASSET",
+                "value": "a6c33485590d24dbede5af382cd23a67b744da0e801f900f3196d88cc0fdbdb5"
+              },
+              {
+                "name": "TFM_HANDLER",
+                "value": "index.lambdaHandler"
+              },
+              {
+                "name": "TFM_RUNTIME",
+                "value": "nodejs24.x"
+              }
+            ],
+            "image": "fridge-node:24",
+            "name": "cognito-post-confirmation-trigger",
+            "resources": {
+              "requests": {
+                "memory": "512Mi"
+              }
+            },
+            "volumeMounts": [
+              {
+                "mountPath": "/var/task",
+                "name": "a6c33485590d24dbede5af382cd23a67b744da0e801f900f3196d88cc0fdbdb5"
+              }
+            ]
+          }
+        ],
+        "volumes": [
+          {
+            "name": "a6c33485590d24dbede5af382cd23a67b744da0e801f900f3196d88cc0fdbdb5",
+            "persistentVolumeClaim": {
+              "claimName": "a6c33485590d24dbede5af382cd23a67b744da0e801f900f3196d88cc0fdbdb5"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

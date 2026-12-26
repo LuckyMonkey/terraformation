@@ -1,0 +1,93 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "labels": {
+      "app": "test-run-task",
+      "fridge.run/asset": "a93526f51f3347b6b301f85eb5fcf582a7f668b6c5ce2a2970042eecb6ddb9e2",
+      "fridge.run/handler": "index.lambdaHandler",
+      "fridge.run/runtime": "nodejs24.x"
+    },
+    "name": "test-run-task"
+  },
+  "spec": {
+    "replicas": 0,
+    "selector": {
+      "matchLabels": {
+        "app": "test-run-task"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "test-run-task",
+          "fridge.run/asset": "a93526f51f3347b6b301f85eb5fcf582a7f668b6c5ce2a2970042eecb6ddb9e2",
+          "fridge.run/handler": "index.lambdaHandler",
+          "fridge.run/runtime": "nodejs24.x",
+          "fridge.run/scale-to-zero": "true"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "command": [
+              "node",
+              "/tfm/lambda-runner.mjs"
+            ],
+            "env": [
+              {
+                "name": "FRAMEWORK_TASK_INVOCATION_TEST_TASK",
+                "value": "{\"version\":1,\"kind\":\"task\",\"transport\":\"aws\",\"target\":\"invocation-test-task\",\"launch\":{\"region\":\"us-east-1\",\"cluster\":\"${tfm:task-board-prod-EcsTasksStack/EcsTasksCluster54AF56DF.Arn}\",\"taskDefinitionFamily\":\"taskboardprodEcsTasksStackInvocationTestTaskC123CCB9\",\"containerName\":\"Main\",\"launchType\":\"FARGATE\",\"platformVersion\":\"LATEST\",\"subnets\":[\"${tfm:task-board-prod-NetworkStack/VpcpublicSubnet1Subnet2BB74ED7}\",\"${tfm:task-board-prod-NetworkStack/VpcpublicSubnet2SubnetE34B022A}\"],\"securityGroups\":[\"${tfm:task-board-prod-EcsTasksStack/TaskSecurityGroup2D2EA438.GroupId}\"],\"assignPublicIp\":true}}"
+              },
+              {
+                "name": "TFM_ASSET",
+                "value": "a93526f51f3347b6b301f85eb5fcf582a7f668b6c5ce2a2970042eecb6ddb9e2"
+              },
+              {
+                "name": "TFM_HANDLER",
+                "value": "index.lambdaHandler"
+              },
+              {
+                "name": "TFM_RUNTIME",
+                "value": "nodejs24.x"
+              },
+              {
+                "name": "TRUSTED_FRONTEND_ORIGINS",
+                "value": "https://${tfm:task-board-prod-FrontendWebsiteS3Stack/FrontendDistribution.DomainName}"
+              },
+              {
+                "name": "USER_POOL_CLIENT_ID",
+                "value": "${tfm:task-board-prod-CognitoStack/UserPoolClient2F5918F7}"
+              },
+              {
+                "name": "USER_POOL_ID",
+                "value": "${tfm:task-board-prod-CognitoStack/UserPool6BA7E5F2}"
+              }
+            ],
+            "image": "fridge-node:24",
+            "name": "test-run-task",
+            "resources": {
+              "requests": {
+                "memory": "256Mi"
+              }
+            },
+            "volumeMounts": [
+              {
+                "mountPath": "/var/task",
+                "name": "a93526f51f3347b6b301f85eb5fcf582a7f668b6c5ce2a2970042eecb6ddb9e2"
+              }
+            ]
+          }
+        ],
+        "volumes": [
+          {
+            "name": "a93526f51f3347b6b301f85eb5fcf582a7f668b6c5ce2a2970042eecb6ddb9e2",
+            "persistentVolumeClaim": {
+              "claimName": "a93526f51f3347b6b301f85eb5fcf582a7f668b6c5ce2a2970042eecb6ddb9e2"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

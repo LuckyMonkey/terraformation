@@ -1,0 +1,77 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "labels": {
+      "app": "default-route-function",
+      "fridge.run/asset": "e99dd45baf380a65ce808737f64316a240f142dd5edc5d7ce0d00ca670f91a19",
+      "fridge.run/handler": "index.lambdaHandler",
+      "fridge.run/runtime": "nodejs24.x"
+    },
+    "name": "default-route-function"
+  },
+  "spec": {
+    "replicas": 0,
+    "selector": {
+      "matchLabels": {
+        "app": "default-route-function"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "default-route-function",
+          "fridge.run/asset": "e99dd45baf380a65ce808737f64316a240f142dd5edc5d7ce0d00ca670f91a19",
+          "fridge.run/handler": "index.lambdaHandler",
+          "fridge.run/runtime": "nodejs24.x",
+          "fridge.run/scale-to-zero": "true"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "command": [
+              "node",
+              "/tfm/lambda-runner.mjs"
+            ],
+            "env": [
+              {
+                "name": "TFM_ASSET",
+                "value": "e99dd45baf380a65ce808737f64316a240f142dd5edc5d7ce0d00ca670f91a19"
+              },
+              {
+                "name": "TFM_HANDLER",
+                "value": "index.lambdaHandler"
+              },
+              {
+                "name": "TFM_RUNTIME",
+                "value": "nodejs24.x"
+              }
+            ],
+            "image": "fridge-node:24",
+            "name": "default-route-function",
+            "resources": {
+              "requests": {
+                "memory": "128Mi"
+              }
+            },
+            "volumeMounts": [
+              {
+                "mountPath": "/var/task",
+                "name": "e99dd45baf380a65ce808737f64316a240f142dd5edc5d7ce0d00ca670f91a19"
+              }
+            ]
+          }
+        ],
+        "volumes": [
+          {
+            "name": "e99dd45baf380a65ce808737f64316a240f142dd5edc5d7ce0d00ca670f91a19",
+            "persistentVolumeClaim": {
+              "claimName": "e99dd45baf380a65ce808737f64316a240f142dd5edc5d7ce0d00ca670f91a19"
+            }
+          }
+        ]
+      }
+    }
+  }
+}
