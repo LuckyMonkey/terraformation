@@ -93,6 +93,7 @@ export async function writePlan(plan, outDir, deploymentName = 'default', option
   await fs.writeFile(path.join(root, 'keyclognito.json'), dump(plan.cognito));
   await fs.writeFile(path.join(root, 'storage.json'), dump({ buckets: plan.storage ?? [] }));
   await fs.writeFile(path.join(root, 'secrets.json'), dump({ secrets: plan.secrets ?? [] }));
+  if (options.record) await fs.writeFile(path.join(root, 'stacks.json'), dump(options.record));
   await fs.writeFile(path.join(root, 'REPORT.md'), report(plan));
   return root;
 }
