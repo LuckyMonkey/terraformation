@@ -131,7 +131,9 @@ export function deploymentRecord(assembly, options = {}) {
       Outputs: outputs,
       Tags: Array.isArray(tags) ? tags : Object.entries(tags ?? {}).map(([Key, Value]) => ({ Key, Value: String(Value) })),
       DriftInformation: { StackDriftStatus: 'NOT_CHECKED' },
-      templateFile: stack.properties.templateFile
+      templateFile: stack.properties.templateFile,
+      Resources: Object.entries(stack.template.Resources ?? {}).filter(([, r]) => r.Type !== 'AWS::CDK::Metadata')
+        .map(([id, r]) => ({ LogicalResourceId: id, PhysicalResourceId: physical.get(`${stack.name}/${id}`), ResourceType: r.Type }))
     });
 
     for (const [id, r] of Object.entries(stack.template.Resources ?? {})) {
