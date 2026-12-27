@@ -29,3 +29,16 @@ test('a given client id flows into outputs that reference the client', async () 
   const r = deploymentRecord(assembly, { cognitoClientIds: { [clients[0]]: 'fridgeclient0000000000000' } });
   assert.equal(r.cognito.clients[clients[0]], 'fridgeclient0000000000000');
 });
+
+test('an endpoint mapping rewrites outputs that point at the mapped AWS URL, and only those', async () => {
+  const assembly = await readAssembly('fixtures/task-board/dev');
+  const plain = deploymentRecord(assembly);
+  const urlOutput = plain.stacks.flatMap(s => s.Outputs).find(o => /^https:\/\/[^/]+\.amazoncognito\.com/.test(o.OutputValue));
+  if (!urlOutput) return;
+  const base = urlOutput.OutputValue.match(/^https:\/\/[^/]+/)[0];
+  const mapped = deploymentRecord(assembly, { endpoints: { [base]: 'https://signin.example.test/' } });
+  const after = mapped.stacks.flatMap(s => s.Outputs).find(o => o.OutputKey === urlOutput.OutputKey);
+  assert.equal(after.OutputValue, 'https://signin.example.test' + urlOutput.OutputValue.slice(base.length));
+  const others = (r) => r.stacks.flatMap(s => s.Outputs).filter(o => !o.OutputValue.startsWith(base) && !o.OutputValue.startsWith('https://signin.example.test'));
+  assert.deepEqual(others(mapped), others(plain));
+});

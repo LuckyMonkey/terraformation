@@ -106,6 +106,10 @@ export function deploymentRecord(assembly, options = {}) {
     return value;
   };
 
+  // Endpoints: an AWS URL a stand-in really serves elsewhere (Cognito's hosted UI at the app's public sign-in origin).
+  // Each output value starting with a mapped prefix is rewritten to the fridge URL, so the app reads where to go.
+  const endpoints = Object.entries(options.endpoints ?? {}).sort((a, b) => b[0].length - a[0].length);
+  const endpoint = v => { for (const [from, to] of endpoints) if (v === from || v.startsWith(from.replace(/\/$/, '') + '/')) return to.replace(/\/$/, '') + v.slice(from.replace(/\/$/, '').length); return v; };
   // Second pass: stacks as describe-stacks returns them, and what the adaptors must create.
   const stacks = [];
   for (const stack of assembly.stacks) {
@@ -116,7 +120,7 @@ export function deploymentRecord(assembly, options = {}) {
       if (o.Condition && !resolver.condition(o.Condition, ctx)) continue;
       const value = fill(resolver.resolve(o.Value, ctx));
       if (value === NO_VALUE) continue;
-      const out = { OutputKey: key, OutputValue: Array.isArray(value) ? value.join(',') : String(value) };
+      const out = { OutputKey: key, OutputValue: endpoint(Array.isArray(value) ? value.join(',') : String(value)) };
       if (o.Description) out.Description = o.Description;
       if (o.Export?.Name !== undefined) out.ExportName = String(fill(resolver.resolve(o.Export.Name, ctx)));
       outputs.push(out);
