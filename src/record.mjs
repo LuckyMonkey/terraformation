@@ -83,11 +83,21 @@ export function deploymentRecord(assembly, options = {}) {
       attributes.set(`${stack.name}/${id}`, attrs);
     }
   }
+  // Attributes no stand-in defines (an ECS cluster's Arn, a security group's GroupId) get a stable placeholder in the
+  // right shape, listed as synthetic so the report shows what no adaptor backs yet.
+  const synthetic = new Set();
+  const typeOf = key => { const st = assembly.stacks.find(x => key.startsWith(x.name + '/')); return st?.template.Resources?.[key.slice(st.name.length + 1)]?.Type; };
   const lookup = token => {
     const [key, attr] = token.split(/\.(?=[^/]+$)/);
     if (!attr) return physical.get(token);
     const a = attributes.get(key);
-    return a && a[attr] !== undefined ? a[attr] : undefined;
+    if (a && a[attr] !== undefined) return a[attr];
+    if (!physical.has(key)) return undefined;
+    synthetic.add(token);
+    const st = assembly.stacks.find(x => key.startsWith(x.name + '/')), { account, region } = stackEnv(st);
+    const [, service = 'unknown', kind = 'resource'] = String(typeOf(key)).split('::');
+    if (attr === 'Arn' || attr.endsWith('Arn')) return `arn:aws:${service.toLowerCase()}:${region}:${account}:${kind.toLowerCase()}/${physical.get(key)}`;
+    return `${attr.replace(/[^A-Za-z0-9]/g, '').toLowerCase()}-${hash(token, 17)}`;
   };
   const fill = value => {
     if (typeof value === 'string') return value.replace(TOKEN, (m, token) => { const v = lookup(token); if (v === undefined) { unresolved.add(token); return ''; } return String(v); });
@@ -149,5 +159,5 @@ export function deploymentRecord(assembly, options = {}) {
     if (type === 'AWS::Cognito::UserPoolClient') (cognito.clients ??= {})[key] = value;
     if (type === 'AWS::Cognito::UserPool') (cognito.pools ??= {})[key] = value;
   }
-  return { version: 1, stacks, provision, cognito, unresolved: [...unresolved].sort(), missingParameters: missing, fill };
+  return { version: 1, stacks, provision, cognito, unresolved: [...unresolved].sort(), synthetic: [...synthetic].sort(), missingParameters: missing, fill };
 }
