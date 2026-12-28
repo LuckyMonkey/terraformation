@@ -1,0 +1,81 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "labels": {
+      "app": "framework-database-login-handler",
+      "fridge.run/asset": "0033ea4439a2563cd1189ab1d021c524b1c7f57aa841b2b691b08300d9bf3145",
+      "fridge.run/handler": "index.handler",
+      "fridge.run/runtime": "nodejs24.x"
+    },
+    "name": "framework-database-login-handler"
+  },
+  "spec": {
+    "replicas": 0,
+    "selector": {
+      "matchLabels": {
+        "app": "framework-database-login-handler"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "framework-database-login-handler",
+          "fridge.run/asset": "0033ea4439a2563cd1189ab1d021c524b1c7f57aa841b2b691b08300d9bf3145",
+          "fridge.run/handler": "index.handler",
+          "fridge.run/runtime": "nodejs24.x",
+          "fridge.run/scale-to-zero": "true"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "command": [
+              "node",
+              "/tfm/lambda-runner.mjs"
+            ],
+            "env": [
+              {
+                "name": "AWS_USE_DUALSTACK_ENDPOINT",
+                "value": "true"
+              },
+              {
+                "name": "TFM_ASSET",
+                "value": "0033ea4439a2563cd1189ab1d021c524b1c7f57aa841b2b691b08300d9bf3145"
+              },
+              {
+                "name": "TFM_HANDLER",
+                "value": "index.handler"
+              },
+              {
+                "name": "TFM_RUNTIME",
+                "value": "nodejs24.x"
+              }
+            ],
+            "image": "fridge-node:24",
+            "name": "framework-database-login-handler",
+            "resources": {
+              "requests": {
+                "memory": "128Mi"
+              }
+            },
+            "volumeMounts": [
+              {
+                "mountPath": "/var/task",
+                "name": "0033ea4439a2563cd1189ab1d021c524b1c7f57aa841b2b691b08300d9bf3145"
+              }
+            ]
+          }
+        ],
+        "volumes": [
+          {
+            "name": "0033ea4439a2563cd1189ab1d021c524b1c7f57aa841b2b691b08300d9bf3145",
+            "persistentVolumeClaim": {
+              "claimName": "0033ea4439a2563cd1189ab1d021c524b1c7f57aa841b2b691b08300d9bf3145"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

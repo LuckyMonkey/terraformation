@@ -1,0 +1,75 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "labels": {
+      "app": "python-example",
+      "fridge.run/asset": "3ab928335e6b28ca966caacd68f1e304d53a70fa667571386958833471ad517c",
+      "fridge.run/handler": "index.handler"
+    },
+    "name": "python-example"
+  },
+  "spec": {
+    "replicas": 0,
+    "selector": {
+      "matchLabels": {
+        "app": "python-example"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "python-example",
+          "fridge.run/asset": "3ab928335e6b28ca966caacd68f1e304d53a70fa667571386958833471ad517c",
+          "fridge.run/handler": "index.handler",
+          "fridge.run/scale-to-zero": "true"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "command": [
+              "node",
+              "/tfm/lambda-runner.mjs"
+            ],
+            "env": [
+              {
+                "name": "TFM_ASSET",
+                "value": "3ab928335e6b28ca966caacd68f1e304d53a70fa667571386958833471ad517c"
+              },
+              {
+                "name": "TFM_HANDLER",
+                "value": "index.handler"
+              },
+              {
+                "name": "TFM_RUNTIME",
+                "value": ""
+              }
+            ],
+            "image": "fridge-node:24",
+            "name": "python-example",
+            "resources": {
+              "requests": {
+                "memory": "128Mi"
+              }
+            },
+            "volumeMounts": [
+              {
+                "mountPath": "/var/task",
+                "name": "3ab928335e6b28ca966caacd68f1e304d53a70fa667571386958833471ad517c"
+              }
+            ]
+          }
+        ],
+        "volumes": [
+          {
+            "name": "3ab928335e6b28ca966caacd68f1e304d53a70fa667571386958833471ad517c",
+            "persistentVolumeClaim": {
+              "claimName": "3ab928335e6b28ca966caacd68f1e304d53a70fa667571386958833471ad517c"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

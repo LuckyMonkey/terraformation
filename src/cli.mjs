@@ -11,7 +11,7 @@ if (!['plan', 'report'].includes(command) || !assemblyDir) { console.error('usag
 else {
   try {
     const assembly = await readAssembly(assemblyDir); const plan = mapFridge(assembly);
-    if (command === 'report') process.stdout.write(report(plan));
+    if (command === 'report') { phase2(plan, deploymentRecord(assembly)); process.stdout.write(report(plan)); }
     else { if (option('--target', 'fridge') !== 'fridge') throw new Error('only --target fridge is supported'); const clients = assembly.stacks.flatMap(st => Object.entries(st.template.Resources ?? {}).filter(([, r]) => r.Type === 'AWS::Cognito::UserPoolClient').map(([id]) => `${st.name}/${id}`));
       const endpoints = Object.fromEntries(args.flatMap((a, i) => a === '--endpoint' && args[i + 1]?.includes('=') ? [[args[i + 1].slice(0, args[i + 1].indexOf('=')), args[i + 1].slice(args[i + 1].indexOf('=') + 1)]] : []));
       const record = deploymentRecord(assembly, { endpoints, cognitoClientIds: clients.length === 1 && plan.cognito?.clientId ? { [clients[0]]: plan.cognito.clientId } : {} });

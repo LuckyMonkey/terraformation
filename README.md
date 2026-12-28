@@ -63,7 +63,9 @@ module that takes a Deployment and a Service, Keycloak for identity, and plain c
 | `AWS::ApiGatewayV2::*` HTTP API (routes, integrations, JWT authorizers) | router routes to workloads; JWT checks against Keyclognito's JWKS | 2 |
 | `AWS::ApiGatewayV2::*` WebSocket API | a WebSocket gateway workload | 2 |
 | `AWS::CloudFront::*` (distribution, functions, key-value store, policies) | static site served by the router, with routing rules | 2 |
-| `AWS::SQS::Queue` | a queue on the platform's Redis | 2 |
+| `AWS::SQS::Queue` (+ policy, redrive) | a queue on the platform's Redis-compatible adapter | 2 |
+| `AWS::DynamoDB::Table` / `GlobalTable` | a DynamoDB-compatible adapter table description | 2 |
+| `Custom::S3BucketNotifications` / `Custom::S3AutoDeleteObjects` | storage notifications / development no-op | 2 |
 | `AWS::StepFunctions::StateMachine` | listed; a small state-machine runner later | 3 |
 | `Custom::*` and `AWS::CloudFormation::CustomResource` | deploy-time hooks run once by the target, if their handler is a mapped function | 3 |
 | `AWS::BedrockAgentCore::*` and other AWS-only services | not mapped (reported) | — |
@@ -77,4 +79,4 @@ tests run against them.
 
 ## Status
 
-Phase 1 is in progress. See `docs/` for reports.
+Phase 2 adapter descriptions are in progress; see `docs/REPORT-0.2.md` for coverage and remaining limitations.

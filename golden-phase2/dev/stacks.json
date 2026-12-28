@@ -1,0 +1,695 @@
+{
+  "cognito": {
+    "clients": {
+      "task-board-dev-CognitoStack/UserPoolClient2F5918F7": "600ec32736b363523992a94970"
+    },
+    "pools": {
+      "task-board-dev-CognitoStack/UserPool6BA7E5F2": "us-east-1_BDDCefdHA"
+    }
+  },
+  "missingParameters": [],
+  "provision": {
+    "buckets": [
+      {
+        "cors": [],
+        "logicalId": "DevLambdaReplayBucketB5032F6F",
+        "name": "task-board-dev-devlambdareplaystack-devlambdarepla-130ceb51bb33",
+        "stack": "task-board-dev-DevLambdaReplayStack",
+        "versioning": false
+      }
+    ],
+    "notifications": [
+      {
+        "arn": "arn:aws:sqs:us-east-1:111111111111:task-board-dev-DevLambdaReplayStack-DevLambdaReplayQueue864CD58E-cec3a5eb61f5",
+        "bucket": "task-board-dev-devlambdareplaystack-devlambdarepla-130ceb51bb33",
+        "events": [
+          "s3:ObjectCreated:*"
+        ],
+        "filter": null,
+        "logicalId": "DevLambdaReplayBucketNotificationsA3126C92",
+        "stack": "task-board-dev-DevLambdaReplayStack",
+        "target": "sqs"
+      }
+    ],
+    "queues": [
+      {
+        "arn": "arn:aws:sqs:us-east-1:111111111111:task-board-dev-DevLambdaReplayStack-DevLambdaReplayDeadLetterQueueD-90aedda74718",
+        "fifo": false,
+        "logicalId": "DevLambdaReplayDeadLetterQueueD687A55C",
+        "messageRetentionPeriod": 1209600,
+        "name": "task-board-dev-DevLambdaReplayStack-DevLambdaReplayDeadLetterQueueD-90aedda74718",
+        "redrive": null,
+        "stack": "task-board-dev-DevLambdaReplayStack",
+        "url": "https://sqs.us-east-1.amazonaws.com/111111111111/task-board-dev-DevLambdaReplayStack-DevLambdaReplayDeadLetterQueueD-90aedda74718",
+        "visibilityTimeout": 30
+      },
+      {
+        "arn": "arn:aws:sqs:us-east-1:111111111111:task-board-dev-DevLambdaReplayStack-DevLambdaReplayQueue864CD58E-cec3a5eb61f5",
+        "fifo": false,
+        "logicalId": "DevLambdaReplayQueue864CD58E",
+        "messageRetentionPeriod": 345600,
+        "name": "task-board-dev-DevLambdaReplayStack-DevLambdaReplayQueue864CD58E-cec3a5eb61f5",
+        "redrive": {
+          "deadLetterTargetArn": "arn:aws:sqs:us-east-1:111111111111:task-board-dev-DevLambdaReplayStack-DevLambdaReplayDeadLetterQueueD-90aedda74718",
+          "maxReceiveCount": 5
+        },
+        "stack": "task-board-dev-DevLambdaReplayStack",
+        "url": "https://sqs.us-east-1.amazonaws.com/111111111111/task-board-dev-DevLambdaReplayStack-DevLambdaReplayQueue864CD58E-cec3a5eb61f5",
+        "visibilityTimeout": 300
+      }
+    ],
+    "secrets": [],
+    "tables": []
+  },
+  "stacks": [
+    {
+      "CreationTime": "2026-01-01T00:00:00.000Z",
+      "DisableRollback": false,
+      "DriftInformation": {
+        "StackDriftStatus": "NOT_CHECKED"
+      },
+      "LastUpdatedTime": "2026-01-01T00:00:00.000Z",
+      "Outputs": [
+        {
+          "ExportName": "task-board-dev-DevLambdaReplayStack:ReplayBucketName",
+          "OutputKey": "ReplayBucketName",
+          "OutputValue": "task-board-dev-devlambdareplaystack-devlambdarepla-130ceb51bb33"
+        },
+        {
+          "ExportName": "task-board-dev-DevLambdaReplayStack:ReplayQueueUrl",
+          "OutputKey": "ReplayQueueUrl",
+          "OutputValue": "https://sqs.us-east-1.amazonaws.com/111111111111/task-board-dev-DevLambdaReplayStack-DevLambdaReplayQueue864CD58E-cec3a5eb61f5"
+        },
+        {
+          "ExportName": "task-board-dev-DevLambdaReplayStack:ReplayQueueArn",
+          "OutputKey": "ReplayQueueArn",
+          "OutputValue": "arn:aws:sqs:us-east-1:111111111111:task-board-dev-DevLambdaReplayStack-DevLambdaReplayQueue864CD58E-cec3a5eb61f5"
+        },
+        {
+          "ExportName": "task-board-dev-DevLambdaReplayStack:ReplayDeadLetterQueueUrl",
+          "OutputKey": "ReplayDeadLetterQueueUrl",
+          "OutputValue": "https://sqs.us-east-1.amazonaws.com/111111111111/task-board-dev-DevLambdaReplayStack-DevLambdaReplayDeadLetterQueueD-90aedda74718"
+        },
+        {
+          "Description": "framework:deployment:v1",
+          "OutputKey": "FrameworkDeployment",
+          "OutputValue": "{\"version\":1,\"deployment\":\"task-board-dev\",\"mode\":\"dev\",\"account\":\"111111111111\",\"region\":\"us-east-1\"}"
+        },
+        {
+          "ExportName": "task-board-dev-DevLambdaReplayStack:ExportsOutputFnGetAttDevLambdaReplayBucketB5032F6FArn2B56535C",
+          "OutputKey": "ExportsOutputFnGetAttDevLambdaReplayBucketB5032F6FArn2B56535C",
+          "OutputValue": "arn:aws:s3:::task-board-dev-devlambdareplaystack-devlambdarepla-130ceb51bb33"
+        },
+        {
+          "ExportName": "task-board-dev-DevLambdaReplayStack:ExportsOutputRefDevLambdaReplayBucketB5032F6F1F454CC4",
+          "OutputKey": "ExportsOutputRefDevLambdaReplayBucketB5032F6F1F454CC4",
+          "OutputValue": "task-board-dev-devlambdareplaystack-devlambdarepla-130ceb51bb33"
+        },
+        {
+          "ExportName": "task-board-dev-DevLambdaReplayStack:ExportsOutputRefDevLambdaReplayQueue864CD58EDC43BF92",
+          "OutputKey": "ExportsOutputRefDevLambdaReplayQueue864CD58EDC43BF92",
+          "OutputValue": "https://sqs.us-east-1.amazonaws.com/111111111111/task-board-dev-DevLambdaReplayStack-DevLambdaReplayQueue864CD58E-cec3a5eb61f5"
+        }
+      ],
+      "Parameters": [
+        {
+          "ParameterKey": "BootstrapVersion",
+          "ParameterValue": "/cdk-bootstrap/hnb659fds/version"
+        }
+      ],
+      "Resources": [
+        {
+          "Attributes": {
+            "Arn": "arn:aws:sqs:us-east-1:111111111111:task-board-dev-DevLambdaReplayStack-DevLambdaReplayDeadLetterQueueD-90aedda74718",
+            "QueueName": "task-board-dev-DevLambdaReplayStack-DevLambdaReplayDeadLetterQueueD-90aedda74718",
+            "QueueUrl": "https://sqs.us-east-1.amazonaws.com/111111111111/task-board-dev-DevLambdaReplayStack-DevLambdaReplayDeadLetterQueueD-90aedda74718"
+          },
+          "LogicalResourceId": "DevLambdaReplayDeadLetterQueueD687A55C",
+          "PhysicalResourceId": "https://sqs.us-east-1.amazonaws.com/111111111111/task-board-dev-DevLambdaReplayStack-DevLambdaReplayDeadLetterQueueD-90aedda74718",
+          "ResourceType": "AWS::SQS::Queue"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "DevLambdaReplayDeadLetterQueuePolicy13AAF15C",
+          "PhysicalResourceId": "DevLambdaReplayDeadLetterQueuePolicy13AAF15C-f4bf6e311c61",
+          "ResourceType": "AWS::SQS::QueuePolicy"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:sqs:us-east-1:111111111111:task-board-dev-DevLambdaReplayStack-DevLambdaReplayQueue864CD58E-cec3a5eb61f5",
+            "QueueName": "task-board-dev-DevLambdaReplayStack-DevLambdaReplayQueue864CD58E-cec3a5eb61f5",
+            "QueueUrl": "https://sqs.us-east-1.amazonaws.com/111111111111/task-board-dev-DevLambdaReplayStack-DevLambdaReplayQueue864CD58E-cec3a5eb61f5"
+          },
+          "LogicalResourceId": "DevLambdaReplayQueue864CD58E",
+          "PhysicalResourceId": "https://sqs.us-east-1.amazonaws.com/111111111111/task-board-dev-DevLambdaReplayStack-DevLambdaReplayQueue864CD58E-cec3a5eb61f5",
+          "ResourceType": "AWS::SQS::Queue"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "DevLambdaReplayQueuePolicyDDD764F9",
+          "PhysicalResourceId": "DevLambdaReplayQueuePolicyDDD764F9-2dfaa4aef9b9",
+          "ResourceType": "AWS::SQS::QueuePolicy"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:s3:::task-board-dev-devlambdareplaystack-devlambdarepla-130ceb51bb33",
+            "DomainName": "task-board-dev-devlambdareplaystack-devlambdarepla-130ceb51bb33.s3.amazonaws.com",
+            "DualStackDomainName": "task-board-dev-devlambdareplaystack-devlambdarepla-130ceb51bb33.s3.dualstack.us-east-1.amazonaws.com",
+            "RegionalDomainName": "task-board-dev-devlambdareplaystack-devlambdarepla-130ceb51bb33.s3.us-east-1.amazonaws.com",
+            "WebsiteURL": "http://task-board-dev-devlambdareplaystack-devlambdarepla-130ceb51bb33.s3-website-us-east-1.amazonaws.com"
+          },
+          "LogicalResourceId": "DevLambdaReplayBucketB5032F6F",
+          "PhysicalResourceId": "task-board-dev-devlambdareplaystack-devlambdarepla-130ceb51bb33",
+          "ResourceType": "AWS::S3::Bucket"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "DevLambdaReplayBucketPolicyA553270A",
+          "PhysicalResourceId": "DevLambdaReplayBucketPolicyA553270A-919e0cbdfacd",
+          "ResourceType": "AWS::S3::BucketPolicy"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "DevLambdaReplayBucketAutoDeleteObjectsCustomResource44BB420B",
+          "PhysicalResourceId": "DevLambdaReplayBucketAutoDeleteObjectsCustomResource44BB420B-8117068e2c7d",
+          "ResourceType": "Custom::S3AutoDeleteObjects"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "DevLambdaReplayBucketNotificationsHandlerPolicyA841486C",
+          "PhysicalResourceId": "DevLambdaReplayBucketNotificationsHandlerPolicyA841486C-dc791f0a4aee",
+          "ResourceType": "AWS::IAM::Policy"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "DevLambdaReplayBucketNotificationsA3126C92",
+          "PhysicalResourceId": "DevLambdaReplayBucketNotificationsA3126C92-6abf9daffe30",
+          "ResourceType": "Custom::S3BucketNotifications"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-dev-DevLambdaReplayStack-CustomS3AutoDel-19c584c22409",
+            "RoleId": "AROA054C7D9EE48A8D8B1"
+          },
+          "LogicalResourceId": "CustomS3AutoDeleteObjectsCustomResourceProviderRole3B1BD092",
+          "PhysicalResourceId": "task-board-dev-DevLambdaReplayStack-CustomS3AutoDel-19c584c22409",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-dev-DevLambdaReplayStack-CustomS3AutoDel-7dfc8216237e"
+          },
+          "LogicalResourceId": "CustomS3AutoDeleteObjectsCustomResourceProviderHandler9D90184F",
+          "PhysicalResourceId": "task-board-dev-DevLambdaReplayStack-CustomS3AutoDel-7dfc8216237e",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-dev-DevLambdaReplayStack-BucketNotificat-a37d77948b0e",
+            "RoleId": "AROAC3C9C6533928F4A9C"
+          },
+          "LogicalResourceId": "BucketNotificationsHandler050a0587b7544547bf325f094a3db834RoleB6FB88EC",
+          "PhysicalResourceId": "task-board-dev-DevLambdaReplayStack-BucketNotificat-a37d77948b0e",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-dev-DevLambdaReplayStack-BucketNotificat-946669f0a7a8"
+          },
+          "LogicalResourceId": "BucketNotificationsHandler050a0587b7544547bf325f094a3db8347ECC3691",
+          "PhysicalResourceId": "task-board-dev-DevLambdaReplayStack-BucketNotificat-946669f0a7a8",
+          "ResourceType": "AWS::Lambda::Function"
+        }
+      ],
+      "StackId": "arn:aws:cloudformation:us-east-1:111111111111:stack/task-board-dev-DevLambdaReplayStack/6321535b-f91b-2a4b-643c-8269a91b767e",
+      "StackName": "task-board-dev-DevLambdaReplayStack",
+      "StackStatus": "CREATE_COMPLETE",
+      "Tags": [
+        {
+          "Key": "framework:app-id",
+          "Value": "3b8f6c8e-6329-4202-8ba3-4967a0cf7312"
+        },
+        {
+          "Key": "framework:contract",
+          "Value": "2"
+        },
+        {
+          "Key": "framework:deployment",
+          "Value": "task-board-dev"
+        },
+        {
+          "Key": "framework:mode",
+          "Value": "dev"
+        },
+        {
+          "Key": "framework:owner",
+          "Value": "matts-aws-framework"
+        },
+        {
+          "Key": "framework:stage",
+          "Value": "dev"
+        }
+      ],
+      "templateFile": "task-board-dev-DevLambdaReplayStack.template.json"
+    },
+    {
+      "CreationTime": "2026-01-01T00:00:00.000Z",
+      "DisableRollback": false,
+      "DriftInformation": {
+        "StackDriftStatus": "NOT_CHECKED"
+      },
+      "LastUpdatedTime": "2026-01-01T00:00:00.000Z",
+      "Outputs": [
+        {
+          "Description": "framework:deployment:v1",
+          "OutputKey": "FrameworkDeployment",
+          "OutputValue": "{\"version\":1,\"deployment\":\"task-board-dev\",\"mode\":\"dev\",\"account\":\"111111111111\",\"region\":\"us-east-1\"}"
+        },
+        {
+          "ExportName": "task-board-dev-AsynchronousLambdaFunctionsStack:ExportsOutputFnGetAttCognitoPreSignUpTrigger3EC0646BArnF780BCCF",
+          "OutputKey": "ExportsOutputFnGetAttCognitoPreSignUpTrigger3EC0646BArnF780BCCF",
+          "OutputValue": "arn:aws:lambda:us-east-1:111111111111:function:task-board-dev-AsynchronousLambdaFunctionsStack-Cog-8c9d947a0fef"
+        },
+        {
+          "ExportName": "task-board-dev-AsynchronousLambdaFunctionsStack:ExportsOutputFnGetAttCognitoCustomMessageEA3E0410Arn004C8E3E",
+          "OutputKey": "ExportsOutputFnGetAttCognitoCustomMessageEA3E0410Arn004C8E3E",
+          "OutputValue": "arn:aws:lambda:us-east-1:111111111111:function:task-board-dev-AsynchronousLambdaFunctionsStack-Cog-809b76658d6a"
+        },
+        {
+          "ExportName": "task-board-dev-AsynchronousLambdaFunctionsStack:ExportsOutputFnGetAttCognitoPostConfirmationTrigger4D3D4648ArnE171DC9E",
+          "OutputKey": "ExportsOutputFnGetAttCognitoPostConfirmationTrigger4D3D4648ArnE171DC9E",
+          "OutputValue": "arn:aws:lambda:us-east-1:111111111111:function:task-board-dev-AsynchronousLambdaFunctionsStack-Cog-94712e926911"
+        },
+        {
+          "ExportName": "task-board-dev-AsynchronousLambdaFunctionsStack:ExportsOutputFnGetAttCognitoPreTokenGeneration2C2A7838Arn7A52D1FB",
+          "OutputKey": "ExportsOutputFnGetAttCognitoPreTokenGeneration2C2A7838Arn7A52D1FB",
+          "OutputValue": "arn:aws:lambda:us-east-1:111111111111:function:task-board-dev-AsynchronousLambdaFunctionsStack-Cog-2fc5b2b30bf3"
+        },
+        {
+          "ExportName": "task-board-dev-AsynchronousLambdaFunctionsStack:ExportsOutputRefCognitoPreSignUpTriggerServiceRole9866AE7B12ABB871",
+          "OutputKey": "ExportsOutputRefCognitoPreSignUpTriggerServiceRole9866AE7B12ABB871",
+          "OutputValue": "task-board-dev-AsynchronousLambdaFunctionsStack-Cog-7ce852911445"
+        }
+      ],
+      "Parameters": [
+        {
+          "ParameterKey": "BootstrapVersion",
+          "ParameterValue": "/cdk-bootstrap/hnb659fds/version"
+        }
+      ],
+      "Resources": [
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-dev-AsynchronousLambdaFunctionsStack-Cog-7ce852911445",
+            "RoleId": "AROA1CAD7CE5725518C8D"
+          },
+          "LogicalResourceId": "CognitoPreSignUpTriggerServiceRole9866AE7B",
+          "PhysicalResourceId": "task-board-dev-AsynchronousLambdaFunctionsStack-Cog-7ce852911445",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-dev-AsynchronousLambdaFunctionsStack-Cog-8c9d947a0fef"
+          },
+          "LogicalResourceId": "CognitoPreSignUpTrigger3EC0646B",
+          "PhysicalResourceId": "task-board-dev-AsynchronousLambdaFunctionsStack-Cog-8c9d947a0fef",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:logs:us-east-1:111111111111:log-group:task-board-dev-AsynchronousLambdaFunctionsStack-CognitoPreSignUpTriggerLogGroup564BD156-b94de0ab0480:*"
+          },
+          "LogicalResourceId": "CognitoPreSignUpTriggerLogGroup564BD156",
+          "PhysicalResourceId": "task-board-dev-AsynchronousLambdaFunctionsStack-CognitoPreSignUpTriggerLogGroup564BD156-b94de0ab0480",
+          "ResourceType": "AWS::Logs::LogGroup"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-dev-AsynchronousLambdaFunctionsStack-Cog-280f4c70ae16",
+            "RoleId": "AROAD096648E549CE27FF"
+          },
+          "LogicalResourceId": "CognitoCustomMessageServiceRoleA02AAEEC",
+          "PhysicalResourceId": "task-board-dev-AsynchronousLambdaFunctionsStack-Cog-280f4c70ae16",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-dev-AsynchronousLambdaFunctionsStack-Cog-809b76658d6a"
+          },
+          "LogicalResourceId": "CognitoCustomMessageEA3E0410",
+          "PhysicalResourceId": "task-board-dev-AsynchronousLambdaFunctionsStack-Cog-809b76658d6a",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:logs:us-east-1:111111111111:log-group:task-board-dev-AsynchronousLambdaFunctionsStack-CognitoCustomMessageLogGroupB4DD6DD7-6e3ee9a2d572:*"
+          },
+          "LogicalResourceId": "CognitoCustomMessageLogGroupB4DD6DD7",
+          "PhysicalResourceId": "task-board-dev-AsynchronousLambdaFunctionsStack-CognitoCustomMessageLogGroupB4DD6DD7-6e3ee9a2d572",
+          "ResourceType": "AWS::Logs::LogGroup"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-dev-AsynchronousLambdaFunctionsStack-Cog-6d56562444e4",
+            "RoleId": "AROAC1C01000A8CD0AFE3"
+          },
+          "LogicalResourceId": "CognitoPreTokenGenerationServiceRole7AD682DE",
+          "PhysicalResourceId": "task-board-dev-AsynchronousLambdaFunctionsStack-Cog-6d56562444e4",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-dev-AsynchronousLambdaFunctionsStack-Cog-2fc5b2b30bf3"
+          },
+          "LogicalResourceId": "CognitoPreTokenGeneration2C2A7838",
+          "PhysicalResourceId": "task-board-dev-AsynchronousLambdaFunctionsStack-Cog-2fc5b2b30bf3",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:logs:us-east-1:111111111111:log-group:task-board-dev-AsynchronousLambdaFunctionsStack-CognitoPreTokenGenerationLogGroupC3E5E6CD-56ba68f523b8:*"
+          },
+          "LogicalResourceId": "CognitoPreTokenGenerationLogGroupC3E5E6CD",
+          "PhysicalResourceId": "task-board-dev-AsynchronousLambdaFunctionsStack-CognitoPreTokenGenerationLogGroupC3E5E6CD-56ba68f523b8",
+          "ResourceType": "AWS::Logs::LogGroup"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-dev-AsynchronousLambdaFunctionsStack-Cog-93162ab3b3d3",
+            "RoleId": "AROA71F8BE130D0A2CDCE"
+          },
+          "LogicalResourceId": "CognitoPostConfirmationTriggerServiceRole24A55050",
+          "PhysicalResourceId": "task-board-dev-AsynchronousLambdaFunctionsStack-Cog-93162ab3b3d3",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "CognitoPostConfirmationTriggerServiceRoleDefaultPolicy2E394FBD",
+          "PhysicalResourceId": "CognitoPostConfirmationTriggerServiceRoleDefaultPolicy2E394FBD-37283fdef157",
+          "ResourceType": "AWS::IAM::Policy"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-dev-AsynchronousLambdaFunctionsStack-Cog-94712e926911"
+          },
+          "LogicalResourceId": "CognitoPostConfirmationTrigger4D3D4648",
+          "PhysicalResourceId": "task-board-dev-AsynchronousLambdaFunctionsStack-Cog-94712e926911",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:logs:us-east-1:111111111111:log-group:task-board-dev-AsynchronousLambdaFunctionsStack-CognitoPostConfirmationTriggerLogGroupF7D72C65-c5a8f7dd43a6:*"
+          },
+          "LogicalResourceId": "CognitoPostConfirmationTriggerLogGroupF7D72C65",
+          "PhysicalResourceId": "task-board-dev-AsynchronousLambdaFunctionsStack-CognitoPostConfirmationTriggerLogGroupF7D72C65-c5a8f7dd43a6",
+          "ResourceType": "AWS::Logs::LogGroup"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-dev-AsynchronousLambdaFunctionsStack-Inv-f7d352db16fa",
+            "RoleId": "AROAACE0524EB7D72A2D4"
+          },
+          "LogicalResourceId": "InvocationTestStepServiceRole0968F6B1",
+          "PhysicalResourceId": "task-board-dev-AsynchronousLambdaFunctionsStack-Inv-f7d352db16fa",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-dev-AsynchronousLambdaFunctionsStack-Inv-c2bcf70130b3"
+          },
+          "LogicalResourceId": "InvocationTestStepC053A73A",
+          "PhysicalResourceId": "task-board-dev-AsynchronousLambdaFunctionsStack-Inv-c2bcf70130b3",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:logs:us-east-1:111111111111:log-group:task-board-dev-AsynchronousLambdaFunctionsStack-InvocationTestStepLogGroup98E3D3B1-b2dbbc1bed4d:*"
+          },
+          "LogicalResourceId": "InvocationTestStepLogGroup98E3D3B1",
+          "PhysicalResourceId": "task-board-dev-AsynchronousLambdaFunctionsStack-InvocationTestStepLogGroup98E3D3B1-b2dbbc1bed4d",
+          "ResourceType": "AWS::Logs::LogGroup"
+        }
+      ],
+      "StackId": "arn:aws:cloudformation:us-east-1:111111111111:stack/task-board-dev-AsynchronousLambdaFunctionsStack/7849c327-ef2f-d9fd-d91a-b76e73b282b2",
+      "StackName": "task-board-dev-AsynchronousLambdaFunctionsStack",
+      "StackStatus": "CREATE_COMPLETE",
+      "Tags": [
+        {
+          "Key": "framework:app-id",
+          "Value": "3b8f6c8e-6329-4202-8ba3-4967a0cf7312"
+        },
+        {
+          "Key": "framework:contract",
+          "Value": "2"
+        },
+        {
+          "Key": "framework:deployment",
+          "Value": "task-board-dev"
+        },
+        {
+          "Key": "framework:mode",
+          "Value": "dev"
+        },
+        {
+          "Key": "framework:owner",
+          "Value": "matts-aws-framework"
+        },
+        {
+          "Key": "framework:stage",
+          "Value": "dev"
+        }
+      ],
+      "templateFile": "task-board-dev-AsynchronousLambdaFunctionsStack.template.json"
+    },
+    {
+      "CreationTime": "2026-01-01T00:00:00.000Z",
+      "DisableRollback": false,
+      "DriftInformation": {
+        "StackDriftStatus": "NOT_CHECKED"
+      },
+      "LastUpdatedTime": "2026-01-01T00:00:00.000Z",
+      "Outputs": [
+        {
+          "OutputKey": "UserPoolId",
+          "OutputValue": "us-east-1_BDDCefdHA"
+        },
+        {
+          "OutputKey": "UserPoolClientId",
+          "OutputValue": "600ec32736b363523992a94970"
+        },
+        {
+          "ExportName": "task-board-dev-CognitoStack:UserPoolDomainUrl",
+          "OutputKey": "UserPoolDomainUrl",
+          "OutputValue": "https://task-board-dev-111111111111-us-east-1.auth.us-east-1.amazoncognito.com"
+        },
+        {
+          "Description": "Redirect URI to register with each external sign-in provider (Google, Microsoft, Meta).",
+          "ExportName": "task-board-dev-CognitoStack:OAuthProviderRedirectUri",
+          "OutputKey": "OAuthProviderRedirectUri",
+          "OutputValue": "https://task-board-dev-111111111111-us-east-1.auth.us-east-1.amazoncognito.com/oauth2/idpresponse"
+        },
+        {
+          "Description": "Federated sign-in providers this pool accepts: google, microsoft and meta, comma-separated, or none.",
+          "OutputKey": "SignInProviders",
+          "OutputValue": "none"
+        },
+        {
+          "Description": "framework:resource:v1:[[\"cognito\",\"userPool\"],\"userPoolId\"]",
+          "OutputKey": "FrameworkResourcea4cd06ce6893830c53a2",
+          "OutputValue": "us-east-1_BDDCefdHA"
+        },
+        {
+          "Description": "framework:resource:v1:[[\"cognito\",\"userPoolClient\"],\"userPoolClientId\"]",
+          "OutputKey": "FrameworkResourcee30185f3723411afbc0c",
+          "OutputValue": "600ec32736b363523992a94970"
+        },
+        {
+          "Description": "framework:resource:v1:[[\"cognito\",\"trustedOriginsCsv\"],\"value\"]",
+          "OutputKey": "FrameworkResourcefc41cb0eece6453fa6f5",
+          "OutputValue": "http://localhost:3000"
+        },
+        {
+          "Description": "framework:resource:v1:[[\"cognito\",\"userPoolDomainUrl\"],\"value\"]",
+          "OutputKey": "FrameworkResource4dd7f52a4467bcaf1269",
+          "OutputValue": "https://task-board-dev-111111111111-us-east-1.auth.us-east-1.amazoncognito.com"
+        },
+        {
+          "Description": "framework:resource:v1:[[\"cognito\",\"skipEmailVerification\"],\"value\"]",
+          "OutputKey": "FrameworkResource8cccc34ad55ee6019f26",
+          "OutputValue": "false"
+        },
+        {
+          "Description": "framework:resource:v1:[[\"cognito\",\"frontendUrl\"],\"value\"]",
+          "OutputKey": "FrameworkResource4571f070967bc3884a56",
+          "OutputValue": ""
+        },
+        {
+          "Description": "framework:deployment:v1",
+          "OutputKey": "FrameworkDeployment",
+          "OutputValue": "{\"version\":1,\"deployment\":\"task-board-dev\",\"mode\":\"dev\",\"account\":\"111111111111\",\"region\":\"us-east-1\"}"
+        },
+        {
+          "ExportName": "task-board-dev-CognitoStack:ExportsOutputFnGetAttUserPool6BA7E5F2Arn686ACC00",
+          "OutputKey": "ExportsOutputFnGetAttUserPool6BA7E5F2Arn686ACC00",
+          "OutputValue": "arn:aws:cognito-idp:us-east-1:111111111111:userpool/us-east-1_BDDCefdHA"
+        }
+      ],
+      "Parameters": [
+        {
+          "ParameterKey": "BootstrapVersion",
+          "ParameterValue": "/cdk-bootstrap/hnb659fds/version"
+        }
+      ],
+      "Resources": [
+        {
+          "Attributes": {},
+          "LogicalResourceId": "UserPoolPreSignUpCognito3AFF8F1F",
+          "PhysicalResourceId": "UserPoolPreSignUpCognito3AFF8F1F-024e56f6c113",
+          "ResourceType": "AWS::Lambda::Permission"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "UserPoolCustomMessageCognitoF0A0255B",
+          "PhysicalResourceId": "UserPoolCustomMessageCognitoF0A0255B-22ca658225a1",
+          "ResourceType": "AWS::Lambda::Permission"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "UserPoolPostConfirmationCognito0E6001F8",
+          "PhysicalResourceId": "UserPoolPostConfirmationCognito0E6001F8-f378f0201aa8",
+          "ResourceType": "AWS::Lambda::Permission"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "UserPoolPreTokenGenerationCognito84D0CADA",
+          "PhysicalResourceId": "UserPoolPreTokenGenerationCognito84D0CADA-a435f37f1852",
+          "ResourceType": "AWS::Lambda::Permission"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:cognito-idp:us-east-1:111111111111:userpool/us-east-1_BDDCefdHA",
+            "ProviderName": "cognito-idp.us-east-1.amazonaws.com/us-east-1_BDDCefdHA",
+            "ProviderURL": "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_BDDCefdHA",
+            "UserPoolId": "us-east-1_BDDCefdHA"
+          },
+          "LogicalResourceId": "UserPool6BA7E5F2",
+          "PhysicalResourceId": "us-east-1_BDDCefdHA",
+          "ResourceType": "AWS::Cognito::UserPool"
+        },
+        {
+          "Attributes": {
+            "CloudFrontDistribution": "8e9e4a4a9029d7.cloudfront.net"
+          },
+          "LogicalResourceId": "UserPoolUserPoolDomain9F01E991",
+          "PhysicalResourceId": "task-board-dev-111111111111-us-east-1",
+          "ResourceType": "AWS::Cognito::UserPoolDomain"
+        },
+        {
+          "Attributes": {
+            "ClientId": "600ec32736b363523992a94970",
+            "Name": "UserPoolClient2F5918F7"
+          },
+          "LogicalResourceId": "UserPoolClient2F5918F7",
+          "PhysicalResourceId": "600ec32736b363523992a94970",
+          "ResourceType": "AWS::Cognito::UserPoolClient"
+        }
+      ],
+      "StackId": "arn:aws:cloudformation:us-east-1:111111111111:stack/task-board-dev-CognitoStack/d860eff5-4ede-96f2-b04b-65edf38d6eaf",
+      "StackName": "task-board-dev-CognitoStack",
+      "StackStatus": "CREATE_COMPLETE",
+      "Tags": [
+        {
+          "Key": "area",
+          "Value": "auth"
+        },
+        {
+          "Key": "framework:app-id",
+          "Value": "3b8f6c8e-6329-4202-8ba3-4967a0cf7312"
+        },
+        {
+          "Key": "framework:contract",
+          "Value": "2"
+        },
+        {
+          "Key": "framework:deployment",
+          "Value": "task-board-dev"
+        },
+        {
+          "Key": "framework:mode",
+          "Value": "dev"
+        },
+        {
+          "Key": "framework:owner",
+          "Value": "matts-aws-framework"
+        },
+        {
+          "Key": "framework:stage",
+          "Value": "dev"
+        }
+      ],
+      "templateFile": "task-board-dev-CognitoStack.template.json"
+    },
+    {
+      "CreationTime": "2026-01-01T00:00:00.000Z",
+      "DisableRollback": false,
+      "DriftInformation": {
+        "StackDriftStatus": "NOT_CHECKED"
+      },
+      "LastUpdatedTime": "2026-01-01T00:00:00.000Z",
+      "Outputs": [
+        {
+          "Description": "framework:deployment:v1",
+          "OutputKey": "FrameworkDeployment",
+          "OutputValue": "{\"version\":1,\"deployment\":\"task-board-dev\",\"mode\":\"dev\",\"account\":\"111111111111\",\"region\":\"us-east-1\"}"
+        }
+      ],
+      "Parameters": [
+        {
+          "ParameterKey": "BootstrapVersion",
+          "ParameterValue": "/cdk-bootstrap/hnb659fds/version"
+        }
+      ],
+      "Resources": [
+        {
+          "Attributes": {},
+          "LogicalResourceId": "Principal18295434e7e0530ab7e9FrameworkAccess18295434e7e0530ab7e9BEE93D4A",
+          "PhysicalResourceId": "Principal18295434e7e0530ab7e9FrameworkAccess18295434e7e0530ab7e9BEE93D4A-07f822c7b299",
+          "ResourceType": "AWS::IAM::Policy"
+        }
+      ],
+      "StackId": "arn:aws:cloudformation:us-east-1:111111111111:stack/task-board-dev-PermissionAttachmentsStack/dc496a31-b50c-4f9a-d90e-270e52abb5ff",
+      "StackName": "task-board-dev-PermissionAttachmentsStack",
+      "StackStatus": "CREATE_COMPLETE",
+      "Tags": [
+        {
+          "Key": "framework:app-id",
+          "Value": "3b8f6c8e-6329-4202-8ba3-4967a0cf7312"
+        },
+        {
+          "Key": "framework:contract",
+          "Value": "2"
+        },
+        {
+          "Key": "framework:deployment",
+          "Value": "task-board-dev"
+        },
+        {
+          "Key": "framework:mode",
+          "Value": "dev"
+        },
+        {
+          "Key": "framework:owner",
+          "Value": "matts-aws-framework"
+        },
+        {
+          "Key": "framework:stage",
+          "Value": "dev"
+        }
+      ],
+      "templateFile": "task-board-dev-PermissionAttachmentsStack.template.json"
+    }
+  ],
+  "synthetic": [],
+  "unresolved": [],
+  "version": 1
+}

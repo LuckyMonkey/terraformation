@@ -73,7 +73,8 @@ export function mapFridge(assembly, options = {}) {
     if (item.r.Type !== 'AWS::ECS::TaskDefinition') continue;
     const p = resolver.resolve(item.r.Properties ?? {}, ctx(resolver, item));
     for (const [index, container] of (p.ContainerDefinitions ?? []).entries()) {
-      const child = { ...item, id: `${item.id.replace(/[A-Fa-f0-9]{8}$/, '')}-${container.Name ?? index + 1}` };
+      const suffix = String(container.Name ?? '').toLowerCase() === 'main' ? '' : `-${container.Name ?? index + 1}`;
+      const child = { ...item, id: `${item.id.replace(/[A-Fa-f0-9]{8}$/, '')}${suffix}` };
       addWorkload(child, { kind: 'ecs', image: container.Image, command: container.EntryPoint ?? null, args: container.Command ?? null, handler: null, runtime: null, asset: null, environment: Object.fromEntries((container.Environment ?? []).map(e => [e.Name, e.Value])), memory: container.Memory ?? container.MemoryReservation ?? p.Memory ?? null, cpu: container.Cpu ?? p.Cpu ?? null, service: { ports: (container.PortMappings ?? []).map(port => ({ port: port.ContainerPort, protocol: port.Protocol ?? 'tcp' })) }, volumes: [], scaleToZero: false });
     }
     row(item, 'mapped', `ECS workload(s) from ${kebab(item.id)}; containers without EntryPoint use the image entrypoint`);

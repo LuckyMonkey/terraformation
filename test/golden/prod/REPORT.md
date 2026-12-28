@@ -32,7 +32,7 @@
 | task-board-prod-CustomResourceLambdaFunctionsStack | StackHookExampleLogGroup67E96FC4 | AWS::Logs::LogGroup | folded | workload or platform target |
 | task-board-prod-CustomResourceLambdaFunctionsStack | StackHookExampleServiceRole595C0381 | AWS::IAM::Role | folded | workload or platform target |
 | task-board-prod-EcsTasksStack | CDKMetadata | AWS::CDK::Metadata | folded | workload or platform target |
-| task-board-prod-EcsTasksStack | DbMigrate5AD6F72D | AWS::ECS::TaskDefinition | mapped | ECS workload(s) from db-migrate |
+| task-board-prod-EcsTasksStack | DbMigrate5AD6F72D | AWS::ECS::TaskDefinition | mapped | ECS workload(s) from db-migrate; containers without EntryPoint use the image entrypoint |
 | task-board-prod-EcsTasksStack | DbMigrateExecutionRole6FB19874 | AWS::IAM::Role | folded | workload or platform target |
 | task-board-prod-EcsTasksStack | DbMigrateExecutionRoleDefaultPolicy5B37F5D9 | AWS::IAM::Policy | folded | workload or platform target |
 | task-board-prod-EcsTasksStack | DbMigrateMainLogGroupB1586944 | AWS::Logs::LogGroup | folded | workload or platform target |
@@ -41,7 +41,7 @@
 | task-board-prod-EcsTasksStack | EcsTasksCluster54AF56DF | AWS::ECS::Cluster | folded | ECS task workloads |
 | task-board-prod-EcsTasksStack | InvocationTestTaskExecutionRole9533D4D7 | AWS::IAM::Role | folded | workload or platform target |
 | task-board-prod-EcsTasksStack | InvocationTestTaskExecutionRoleDefaultPolicy08E7E533 | AWS::IAM::Policy | folded | workload or platform target |
-| task-board-prod-EcsTasksStack | InvocationTestTaskF562C16D | AWS::ECS::TaskDefinition | mapped | ECS workload(s) from invocation-test-task |
+| task-board-prod-EcsTasksStack | InvocationTestTaskF562C16D | AWS::ECS::TaskDefinition | mapped | ECS workload(s) from invocation-test-task; containers without EntryPoint use the image entrypoint |
 | task-board-prod-EcsTasksStack | InvocationTestTaskMainLogGroup400DC8DB | AWS::Logs::LogGroup | folded | workload or platform target |
 | task-board-prod-EcsTasksStack | InvocationTestTaskTaskRole7DD24666 | AWS::IAM::Role | folded | workload or platform target |
 | task-board-prod-EcsTasksStack | TaskSecurityGroup2D2EA438 | AWS::EC2::SecurityGroup | folded | network note |

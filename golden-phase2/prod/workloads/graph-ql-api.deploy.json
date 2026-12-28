@@ -1,0 +1,109 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "labels": {
+      "app": "graph-ql-api",
+      "fridge.run/asset": "d1e122f1ac3b8d4c9ebeea85ec65b8515d667105e0e4923302097f3a323b276f",
+      "fridge.run/handler": "index.lambdaHandler",
+      "fridge.run/runtime": "nodejs24.x"
+    },
+    "name": "graph-ql-api"
+  },
+  "spec": {
+    "replicas": 0,
+    "selector": {
+      "matchLabels": {
+        "app": "graph-ql-api"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "graph-ql-api",
+          "fridge.run/asset": "d1e122f1ac3b8d4c9ebeea85ec65b8515d667105e0e4923302097f3a323b276f",
+          "fridge.run/handler": "index.lambdaHandler",
+          "fridge.run/runtime": "nodejs24.x",
+          "fridge.run/scale-to-zero": "true"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "command": [
+              "node",
+              "/tfm/lambda-runner.mjs"
+            ],
+            "env": [
+              {
+                "name": "AWS_USE_DUALSTACK_ENDPOINT",
+                "value": "true"
+              },
+              {
+                "name": "GRAPHQL_GRAPHIQL_ENABLED",
+                "value": "false"
+              },
+              {
+                "name": "GRAPHQL_PERSISTED_DOCUMENTS_ONLY",
+                "value": "false"
+              },
+              {
+                "name": "PRIMARY_DATABASE_AUTH",
+                "value": "iam"
+              },
+              {
+                "name": "PRIMARY_DATABASE_POOL_OPTIONS",
+                "value": "{\"maxConnections\":2,\"connectionTimeoutMs\":3000,\"idleTimeoutMs\":30000}"
+              },
+              {
+                "name": "PRIMARY_DATABASE_URL",
+                "value": "postgresql://app_user@endpoint-2244356b6ca33ea60:endpoint-60cc94cd4af5a01de/app_db"
+              },
+              {
+                "name": "TFM_ASSET",
+                "value": "d1e122f1ac3b8d4c9ebeea85ec65b8515d667105e0e4923302097f3a323b276f"
+              },
+              {
+                "name": "TFM_HANDLER",
+                "value": "index.lambdaHandler"
+              },
+              {
+                "name": "TFM_RUNTIME",
+                "value": "nodejs24.x"
+              },
+              {
+                "name": "USER_POOL_CLIENT_ID",
+                "value": "554a1be51a6828bba2ec7a0dca"
+              },
+              {
+                "name": "USER_POOL_ID",
+                "value": "us-east-1_bDHfJJBfB"
+              }
+            ],
+            "image": "fridge-node:24",
+            "name": "graph-ql-api",
+            "resources": {
+              "requests": {
+                "memory": "512Mi"
+              }
+            },
+            "volumeMounts": [
+              {
+                "mountPath": "/var/task",
+                "name": "d1e122f1ac3b8d4c9ebeea85ec65b8515d667105e0e4923302097f3a323b276f"
+              }
+            ]
+          }
+        ],
+        "volumes": [
+          {
+            "name": "d1e122f1ac3b8d4c9ebeea85ec65b8515d667105e0e4923302097f3a323b276f",
+            "persistentVolumeClaim": {
+              "claimName": "d1e122f1ac3b8d4c9ebeea85ec65b8515d667105e0e4923302097f3a323b276f"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

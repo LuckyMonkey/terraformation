@@ -2,12 +2,12 @@
   "apiVersion": "v1",
   "kind": "Service",
   "metadata": {
-    "name": "db-migrate5-ad6-f72-d-main"
+    "name": "cognito-pre-token-generation"
   },
   "spec": {
     "ports": [],
     "selector": {
-      "app": "db-migrate5-ad6-f72-d-main"
+      "app": "cognito-pre-token-generation"
     }
   }
 }

@@ -1,0 +1,22 @@
+{
+  "callbackUrls": [
+    "http://localhost:3000/auth/callback"
+  ],
+  "clientId": "600ec32736b363523992a94970",
+  "issuer": "https://domain-1a0946e069288477a/",
+  "logoutUrls": [
+    "http://localhost:3000"
+  ],
+  "oauthFlows": [
+    "code"
+  ],
+  "oauthScopes": [
+    "openid",
+    "email",
+    "profile"
+  ],
+  "supportedIdentityProviders": [
+    "COGNITO"
+  ],
+  "userPoolId": "us-east-1_BDDCefdHA"
+}

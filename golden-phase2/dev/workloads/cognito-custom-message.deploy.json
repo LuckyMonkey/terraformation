@@ -1,0 +1,81 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "labels": {
+      "app": "cognito-custom-message",
+      "fridge.run/asset": "0c8972240c491fe5b0b48b3d14f7f06eae025a7f6e8c6c575ff2e4942922283d",
+      "fridge.run/handler": "index.lambdaHandler",
+      "fridge.run/runtime": "nodejs24.x"
+    },
+    "name": "cognito-custom-message"
+  },
+  "spec": {
+    "replicas": 0,
+    "selector": {
+      "matchLabels": {
+        "app": "cognito-custom-message"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "cognito-custom-message",
+          "fridge.run/asset": "0c8972240c491fe5b0b48b3d14f7f06eae025a7f6e8c6c575ff2e4942922283d",
+          "fridge.run/handler": "index.lambdaHandler",
+          "fridge.run/runtime": "nodejs24.x",
+          "fridge.run/scale-to-zero": "true"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "command": [
+              "node",
+              "/tfm/lambda-runner.mjs"
+            ],
+            "env": [
+              {
+                "name": "FRONTEND_URL",
+                "value": ""
+              },
+              {
+                "name": "TFM_ASSET",
+                "value": "0c8972240c491fe5b0b48b3d14f7f06eae025a7f6e8c6c575ff2e4942922283d"
+              },
+              {
+                "name": "TFM_HANDLER",
+                "value": "index.lambdaHandler"
+              },
+              {
+                "name": "TFM_RUNTIME",
+                "value": "nodejs24.x"
+              }
+            ],
+            "image": "fridge-node:24",
+            "name": "cognito-custom-message",
+            "resources": {
+              "requests": {
+                "memory": "128Mi"
+              }
+            },
+            "volumeMounts": [
+              {
+                "mountPath": "/var/task",
+                "name": "0c8972240c491fe5b0b48b3d14f7f06eae025a7f6e8c6c575ff2e4942922283d"
+              }
+            ]
+          }
+        ],
+        "volumes": [
+          {
+            "name": "0c8972240c491fe5b0b48b3d14f7f06eae025a7f6e8c6c575ff2e4942922283d",
+            "persistentVolumeClaim": {
+              "claimName": "0c8972240c491fe5b0b48b3d14f7f06eae025a7f6e8c6c575ff2e4942922283d"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

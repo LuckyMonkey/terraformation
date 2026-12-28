@@ -3,21 +3,21 @@
   "kind": "Deployment",
   "metadata": {
     "labels": {
-      "app": "db-migrate5-ad6-f72-d-main"
+      "app": "db-migrate"
     },
-    "name": "db-migrate5-ad6-f72-d-main"
+    "name": "db-migrate"
   },
   "spec": {
     "replicas": 1,
     "selector": {
       "matchLabels": {
-        "app": "db-migrate5-ad6-f72-d-main"
+        "app": "db-migrate"
       }
     },
     "template": {
       "metadata": {
         "labels": {
-          "app": "db-migrate5-ad6-f72-d-main"
+          "app": "db-migrate"
         }
       },
       "spec": {
@@ -54,7 +54,7 @@
               }
             ],
             "image": "111111111111.dkr.ecr.us-east-1.amazonaws.com/cdk-hnb659fds-container-assets-111111111111-us-east-1:34fb34e565480991329293071dc10c8770e2baed61b7db572cb6d343bc155c57",
-            "name": "db-migrate5-ad6-f72-d-main",
+            "name": "db-migrate",
             "resources": {
               "requests": {
                 "cpu": "256",

@@ -1,0 +1,9 @@
+{
+  "buckets": [
+    {
+      "adapter": "s3",
+      "bucket": "task-board-dev-devlambdareplaystack-devlambdarepla-130ceb51bb33",
+      "name": "dev-lambda-replay-bucket"
+    }
+  ]
+}

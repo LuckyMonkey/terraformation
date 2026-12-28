@@ -1,0 +1,13 @@
+{
+  "apiVersion": "v1",
+  "kind": "Service",
+  "metadata": {
+    "name": "invocation-test-step"
+  },
+  "spec": {
+    "ports": [],
+    "selector": {
+      "app": "invocation-test-step"
+    }
+  }
+}

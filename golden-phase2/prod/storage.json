@@ -1,0 +1,9 @@
+{
+  "buckets": [
+    {
+      "adapter": "s3",
+      "bucket": "task-board-prod-frontendwebsites3stack-frontendweb-7c0632b22c98",
+      "name": "frontend-website-bucket"
+    }
+  ]
+}
