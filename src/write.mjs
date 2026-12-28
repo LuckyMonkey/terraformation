@@ -62,6 +62,7 @@ function deployment(workload) {
   if (workload.handler) labels['fridge.run/handler'] = workload.handler;
   const container = { name: workload.name, image: workload.image, env: envEntries(workload) };
   if (workload.command) container.command = workload.command;
+  if (workload.args) container.args = workload.args;
   if (workload.kind === 'lambda') { container.command = ['node', '/tfm/lambda-runner.mjs']; container.volumeMounts = [{ name: workload.asset, mountPath: '/var/task' }]; }
   const resources = {};
   if (workload.memory) resources.requests = { ...(resources.requests ?? {}), memory: `${workload.memory}Mi` };

@@ -73,10 +73,10 @@ export function mapFridge(assembly, options = {}) {
     if (item.r.Type !== 'AWS::ECS::TaskDefinition') continue;
     const p = resolver.resolve(item.r.Properties ?? {}, ctx(resolver, item));
     for (const [index, container] of (p.ContainerDefinitions ?? []).entries()) {
-      const child = { ...item, id: `${item.id}-${container.Name ?? index + 1}` };
-      addWorkload(child, { kind: 'ecs', image: container.Image, command: container.Command ?? null, handler: null, runtime: null, asset: null, environment: Object.fromEntries((container.Environment ?? []).map(e => [e.Name, e.Value])), memory: container.Memory ?? container.MemoryReservation ?? p.Memory ?? null, cpu: container.Cpu ?? p.Cpu ?? null, service: { ports: (container.PortMappings ?? []).map(port => ({ port: port.ContainerPort, protocol: port.Protocol ?? 'tcp' })) }, volumes: [], scaleToZero: false });
+      const child = { ...item, id: `${item.id.replace(/[A-Fa-f0-9]{8}$/, '')}-${container.Name ?? index + 1}` };
+      addWorkload(child, { kind: 'ecs', image: container.Image, command: container.EntryPoint ?? null, args: container.Command ?? null, handler: null, runtime: null, asset: null, environment: Object.fromEntries((container.Environment ?? []).map(e => [e.Name, e.Value])), memory: container.Memory ?? container.MemoryReservation ?? p.Memory ?? null, cpu: container.Cpu ?? p.Cpu ?? null, service: { ports: (container.PortMappings ?? []).map(port => ({ port: port.ContainerPort, protocol: port.Protocol ?? 'tcp' })) }, volumes: [], scaleToZero: false });
     }
-    row(item, 'mapped', `ECS workload(s) from ${kebab(item.id)}`);
+    row(item, 'mapped', `ECS workload(s) from ${kebab(item.id)}; containers without EntryPoint use the image entrypoint`);
   }
   for (const item of resources.values()) {
     if (item.r.Type !== 'AWS::RDS::DBInstance') continue;
