@@ -93,6 +93,17 @@ export async function writePlan(plan, outDir, deploymentName = 'default', option
   }
   await fs.writeFile(path.join(root, 'keyclognito.json'), dump(plan.cognito));
   await fs.writeFile(path.join(root, 'storage.json'), dump({ buckets: plan.storage ?? [] }));
+  if (plan.queues) {
+    await fs.writeFile(path.join(root, 'adapters.json'), dump({ queues: plan.queues, tables: plan.tables, notifications: plan.notifications }));
+    const functions = [];
+    await fs.mkdir(path.join(root, 'functions'), { recursive: true });
+    for (const [index, fn] of plan.functions.entries()) {
+      const file = `functions/${index}-${fn.name.replace(/[^a-zA-Z0-9_-]/g, '-')}.js`;
+      await fs.writeFile(path.join(root, file), fn.code ?? '');
+      const { code, ...metadata } = fn; functions.push({ ...metadata, file });
+    }
+    await fs.writeFile(path.join(root, 'router.json'), dump({ apis: plan.apis, sites: plan.sites, functions, keyValueStores: plan.keyValueStores, policies: plan.sitePolicies }));
+  }
   await fs.writeFile(path.join(root, 'secrets.json'), dump({ secrets: plan.secrets ?? [] }));
   if (options.record) await fs.writeFile(path.join(root, 'stacks.json'), dump(options.record));
   await fs.writeFile(path.join(root, 'REPORT.md'), report(plan));

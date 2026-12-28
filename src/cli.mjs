@@ -3,6 +3,7 @@ import { readAssembly } from './assembly.mjs';
 import { mapFridge } from './targets/fridge.mjs';
 import { writePlan, report } from './write.mjs';
 import { deploymentRecord } from './record.mjs';
+import { phase2 } from './targets/phase2.mjs';
 
 const [, , command, assemblyDir, ...args] = process.argv;
 function option(name, fallback) { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : fallback; }
@@ -25,6 +26,8 @@ else {
         const pool = plan.cognito.userPoolId, region = (record.stacks[0]?.StackId ?? '').split(':')[3] || 'us-east-1';
         if (pool && (!plan.cognito.issuer || /^https:\/\/\/?$/.test(plan.cognito.issuer))) plan.cognito.issuer = `https://cognito-idp.${region}.amazonaws.com/${pool}`;
       }
+      phase2(plan, record);
+      for (const field of ['workloads', 'storage', 'allowedConnections']) plan[field] = record.fill(plan[field]);
       delete record.fill;
       const root = await writePlan(plan, option('--out', 'out'), option('--deployment', 'default'), { environment: option('--environment', 'dev'), record }); process.stdout.write(`${root}\n`); }
   } catch (error) { console.error(error.message); process.exitCode = 1; }

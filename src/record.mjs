@@ -72,6 +72,10 @@ export function deploymentRecord(assembly, options = {}) {
       else if (type === 'AWS::Logs::LogGroup') attrs = { Arn: `arn:aws:logs:${region}:${account}:log-group:${ref}:*` };
       else if (type === 'AWS::DynamoDB::Table' || type === 'AWS::DynamoDB::GlobalTable')
         attrs = { Arn: `arn:aws:dynamodb:${region}:${account}:table/${ref}`, StreamArn: `arn:aws:dynamodb:${region}:${account}:table/${ref}/stream/${created.slice(0, 23)}`, TableId: hash(ref, 32) };
+      else if (type === 'AWS::ApiGatewayV2::Api') { ref = hash(`${stack.name}/${id}`, 10); attrs = { ApiEndpoint: `${props.ProtocolType === 'WEBSOCKET' ? 'wss' : 'https'}://${ref}.execute-api.${region}.amazonaws.com` }; }
+      else if (type === 'AWS::CloudFront::Distribution') { ref = hash(`${stack.name}/${id}`, 14).toUpperCase(); attrs = { DomainName: `${ref.toLowerCase()}.cloudfront.net` }; }
+      else if (type === 'AWS::CloudFront::Function') attrs = { FunctionARN: `arn:aws:cloudfront::${account}:function/${ref}` };
+      else if (type === 'AWS::CloudFront::KeyValueStore') attrs = { Arn: `arn:aws:cloudfront::${account}:key-value-store/${ref}` };
       else if (type === 'AWS::Cognito::UserPool') { ref = `${region}_${hash(`${stack.name}/${id}`, 9).replace(/[0-9]/g, d => 'ABCDEFGHIJ'[d])}`;
         attrs = { Arn: `arn:aws:cognito-idp:${region}:${account}:userpool/${ref}`, ProviderName: `cognito-idp.${region}.amazonaws.com/${ref}`,
           ProviderURL: `https://cognito-idp.${region}.amazonaws.com/${ref}`, UserPoolId: ref }; }
@@ -99,8 +103,10 @@ export function deploymentRecord(assembly, options = {}) {
     if (attr === 'Arn' || attr.endsWith('Arn')) return `arn:aws:${service.toLowerCase()}:${region}:${account}:${kind.toLowerCase()}/${physical.get(key)}`;
     return `${attr.replace(/[^A-Za-z0-9]/g, '').toLowerCase()}-${hash(token, 17)}`;
   };
+  const endpoints = Object.entries(options.endpoints ?? {}).sort((a, b) => b[0].length - a[0].length);
+  const endpoint = v => { for (const [from, to] of endpoints) if (v === from || v.startsWith(from.replace(/\/$/, '') + '/')) return to.replace(/\/$/, '') + v.slice(from.replace(/\/$/, '').length); return v; };
   const fill = value => {
-    if (typeof value === 'string') return value.replace(TOKEN, (m, token) => { const v = lookup(token); if (v === undefined) { unresolved.add(token); return ''; } return String(v); });
+    if (typeof value === 'string') return endpoint(value.replace(TOKEN, (m, token) => { const v = lookup(token); if (v === undefined) { unresolved.add(token); return ''; } return String(v); }));
     if (Array.isArray(value)) return value.map(fill);
     if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, fill(v)]));
     return value;
@@ -108,8 +114,6 @@ export function deploymentRecord(assembly, options = {}) {
 
   // Endpoints: an AWS URL a stand-in really serves elsewhere (Cognito's hosted UI at the app's public sign-in origin).
   // Each output value starting with a mapped prefix is rewritten to the fridge URL, so the app reads where to go.
-  const endpoints = Object.entries(options.endpoints ?? {}).sort((a, b) => b[0].length - a[0].length);
-  const endpoint = v => { for (const [from, to] of endpoints) if (v === from || v.startsWith(from.replace(/\/$/, '') + '/')) return to.replace(/\/$/, '') + v.slice(from.replace(/\/$/, '').length); return v; };
   // Second pass: stacks as describe-stacks returns them, and what the adaptors must create.
   const stacks = [];
   for (const stack of assembly.stacks) {
@@ -137,7 +141,7 @@ export function deploymentRecord(assembly, options = {}) {
       DriftInformation: { StackDriftStatus: 'NOT_CHECKED' },
       templateFile: stack.properties.templateFile,
       Resources: Object.entries(stack.template.Resources ?? {}).filter(([, r]) => r.Type !== 'AWS::CDK::Metadata')
-        .map(([id, r]) => ({ LogicalResourceId: id, PhysicalResourceId: physical.get(`${stack.name}/${id}`), ResourceType: r.Type }))
+        .map(([id, r]) => ({ LogicalResourceId: id, PhysicalResourceId: endpoint(physical.get(`${stack.name}/${id}`)), ResourceType: r.Type, Attributes: Object.fromEntries(Object.entries(attributes.get(`${stack.name}/${id}`)).map(([k, v]) => [k, endpoint(v)])) }))
     });
 
     for (const [id, r] of Object.entries(stack.template.Resources ?? {})) {
@@ -145,11 +149,11 @@ export function deploymentRecord(assembly, options = {}) {
       const name = physical.get(`${stack.name}/${id}`), a = attributes.get(`${stack.name}/${id}`);
       const base = { stack: stack.name, logicalId: id };
       if (r.Type === 'AWS::S3::Bucket') provision.buckets.push({ ...base, name, cors: p.CorsConfiguration?.CorsRules ?? [], versioning: p.VersioningConfiguration?.Status === 'Enabled' });
-      if (r.Type === 'AWS::SQS::Queue') provision.queues.push({ ...base, name: a.QueueName, url: a.QueueUrl, arn: a.Arn, fifo: p.FifoQueue === true,
+      if (r.Type === 'AWS::SQS::Queue') provision.queues.push({ ...base, name: a.QueueName, url: endpoint(a.QueueUrl), arn: a.Arn, fifo: p.FifoQueue === true,
         visibilityTimeout: p.VisibilityTimeout ?? 30, messageRetentionPeriod: p.MessageRetentionPeriod ?? 345600,
         redrive: p.RedrivePolicy ? { deadLetterTargetArn: p.RedrivePolicy.deadLetterTargetArn, maxReceiveCount: p.RedrivePolicy.maxReceiveCount } : null });
       if (r.Type === 'AWS::DynamoDB::Table' || r.Type === 'AWS::DynamoDB::GlobalTable') provision.tables.push({ ...base, name,
-        keySchema: p.KeySchema ?? [], attributeDefinitions: p.AttributeDefinitions ?? [], globalSecondaryIndexes: p.GlobalSecondaryIndexes ?? [],
+        keySchema: p.KeySchema ?? [], attributeDefinitions: p.AttributeDefinitions ?? [], globalSecondaryIndexes: p.GlobalSecondaryIndexes ?? [], localSecondaryIndexes: p.LocalSecondaryIndexes ?? [], billingMode: p.BillingMode ?? 'PROVISIONED',
         ttlAttribute: p.TimeToLiveSpecification?.Enabled ? p.TimeToLiveSpecification.AttributeName : null, stream: p.StreamSpecification?.StreamViewType ?? null });
       if (r.Type === 'Custom::S3BucketNotifications') {
         const cfg = p.NotificationConfiguration ?? {};
