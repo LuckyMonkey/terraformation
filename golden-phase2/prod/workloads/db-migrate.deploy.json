@@ -1,0 +1,69 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "labels": {
+      "app": "db-migrate"
+    },
+    "name": "db-migrate"
+  },
+  "spec": {
+    "replicas": 1,
+    "selector": {
+      "matchLabels": {
+        "app": "db-migrate"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "db-migrate"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "env": [
+              {
+                "name": "AWS_REGION",
+                "value": "us-east-1"
+              },
+              {
+                "name": "DATABASE_REVIEW_PROTOCOL",
+                "value": "1"
+              },
+              {
+                "name": "DATABASE_REVIEW_WRITER_IDENTITY",
+                "value": "1"
+              },
+              {
+                "name": "PRIMARY_DATABASE_AUTH",
+                "value": "iam"
+              },
+              {
+                "name": "PRIMARY_DATABASE_POOL_OPTIONS",
+                "value": "{\"maxConnections\":2,\"connectionTimeoutMs\":3000,\"idleTimeoutMs\":30000}"
+              },
+              {
+                "name": "PRIMARY_DATABASE_RESOURCE_ID",
+                "value": "dbiresourceid-2429b846d05213cf2"
+              },
+              {
+                "name": "PRIMARY_DATABASE_URL",
+                "value": "postgresql://app_user@endpoint-2244356b6ca33ea60:endpoint-60cc94cd4af5a01de/app_db"
+              }
+            ],
+            "image": "111111111111.dkr.ecr.us-east-1.amazonaws.com/cdk-hnb659fds-container-assets-111111111111-us-east-1:34fb34e565480991329293071dc10c8770e2baed61b7db572cb6d343bc155c57",
+            "name": "db-migrate",
+            "resources": {
+              "requests": {
+                "cpu": "256",
+                "memory": "512Mi"
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

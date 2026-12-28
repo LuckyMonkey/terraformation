@@ -330,26 +330,26 @@ module "custom-action-route-function" {
   volumes = jsondecode(file("workloads/custom-action-route-function.deploy.json")).spec.template.spec.volumes
 }
 
-module "invocation-test-task-f562-c16-d-main" {
+module "invocation-test-task" {
   source = "../../modules/fridge-app"
-  name = "invocation-test-task-f562-c16-d-main"
+  name = "invocation-test-task"
   namespace = var.namespace
   environment = var.environment
   image = "111111111111.dkr.ecr.us-east-1.amazonaws.com/cdk-hnb659fds-container-assets-111111111111-us-east-1:c1a7dc73cbe0d9b4715751ee11116899cba4dcb65c0b8654e16fca4e70de310b"
-  deployment = jsondecode(file("workloads/invocation-test-task-f562-c16-d-main.deploy.json"))
-  service = jsondecode(file("workloads/invocation-test-task-f562-c16-d-main.svc.json"))
-  volumes = jsondecode(file("workloads/invocation-test-task-f562-c16-d-main.deploy.json")).spec.template.spec.volumes
+  deployment = jsondecode(file("workloads/invocation-test-task.deploy.json"))
+  service = jsondecode(file("workloads/invocation-test-task.svc.json"))
+  volumes = jsondecode(file("workloads/invocation-test-task.deploy.json")).spec.template.spec.volumes
 }
 
-module "db-migrate5-ad6-f72-d-main" {
+module "db-migrate" {
   source = "../../modules/fridge-app"
-  name = "db-migrate5-ad6-f72-d-main"
+  name = "db-migrate"
   namespace = var.namespace
   environment = var.environment
   image = "111111111111.dkr.ecr.us-east-1.amazonaws.com/cdk-hnb659fds-container-assets-111111111111-us-east-1:34fb34e565480991329293071dc10c8770e2baed61b7db572cb6d343bc155c57"
-  deployment = jsondecode(file("workloads/db-migrate5-ad6-f72-d-main.deploy.json"))
-  service = jsondecode(file("workloads/db-migrate5-ad6-f72-d-main.svc.json"))
-  volumes = jsondecode(file("workloads/db-migrate5-ad6-f72-d-main.deploy.json")).spec.template.spec.volumes
+  deployment = jsondecode(file("workloads/db-migrate.deploy.json"))
+  service = jsondecode(file("workloads/db-migrate.svc.json"))
+  volumes = jsondecode(file("workloads/db-migrate.deploy.json")).spec.template.spec.volumes
 }
 
 module "postgres-database" {

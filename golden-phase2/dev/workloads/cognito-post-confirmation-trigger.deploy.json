@@ -1,0 +1,93 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "labels": {
+      "app": "cognito-post-confirmation-trigger",
+      "fridge.run/asset": "a6c33485590d24dbede5af382cd23a67b744da0e801f900f3196d88cc0fdbdb5",
+      "fridge.run/handler": "index.lambdaHandler",
+      "fridge.run/runtime": "nodejs24.x"
+    },
+    "name": "cognito-post-confirmation-trigger"
+  },
+  "spec": {
+    "replicas": 0,
+    "selector": {
+      "matchLabels": {
+        "app": "cognito-post-confirmation-trigger"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "cognito-post-confirmation-trigger",
+          "fridge.run/asset": "a6c33485590d24dbede5af382cd23a67b744da0e801f900f3196d88cc0fdbdb5",
+          "fridge.run/handler": "index.lambdaHandler",
+          "fridge.run/runtime": "nodejs24.x",
+          "fridge.run/scale-to-zero": "true"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "command": [
+              "node",
+              "/tfm/lambda-runner.mjs"
+            ],
+            "env": [
+              {
+                "name": "DEV_LAMBDA_REPLAY_BUCKET_NAME",
+                "value": "task-board-dev-devlambdareplaystack-devlambdarepla-130ceb51bb33"
+              },
+              {
+                "name": "DEV_LAMBDA_REPLAY_QUEUE_URL",
+                "value": "https://sqs.us-east-1.amazonaws.com/111111111111/task-board-dev-DevLambdaReplayStack-DevLambdaReplayQueue864CD58E-cec3a5eb61f5"
+              },
+              {
+                "name": "FRAMEWORK_REPLAY_ID",
+                "value": "cognito-post-confirmation-trigger"
+              },
+              {
+                "name": "TFM_ASSET",
+                "value": "a6c33485590d24dbede5af382cd23a67b744da0e801f900f3196d88cc0fdbdb5"
+              },
+              {
+                "name": "TFM_HANDLER",
+                "value": "index.lambdaHandler"
+              },
+              {
+                "name": "TFM_RUNTIME",
+                "value": "nodejs24.x"
+              },
+              {
+                "name": "USE_LOCAL_DEV_STACK",
+                "value": "true"
+              }
+            ],
+            "image": "fridge-node:24",
+            "name": "cognito-post-confirmation-trigger",
+            "resources": {
+              "requests": {
+                "memory": "512Mi"
+              }
+            },
+            "volumeMounts": [
+              {
+                "mountPath": "/var/task",
+                "name": "a6c33485590d24dbede5af382cd23a67b744da0e801f900f3196d88cc0fdbdb5"
+              }
+            ]
+          }
+        ],
+        "volumes": [
+          {
+            "name": "a6c33485590d24dbede5af382cd23a67b744da0e801f900f3196d88cc0fdbdb5",
+            "persistentVolumeClaim": {
+              "claimName": "a6c33485590d24dbede5af382cd23a67b744da0e801f900f3196d88cc0fdbdb5"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

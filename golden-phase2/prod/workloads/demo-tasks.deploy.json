@@ -1,0 +1,101 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "labels": {
+      "app": "demo-tasks",
+      "fridge.run/asset": "ca093efb129ab03054f25ca4514ec711724b27fa0f1ba79e1ac4ad91e50e6b8f",
+      "fridge.run/handler": "index.lambdaHandler",
+      "fridge.run/runtime": "nodejs24.x"
+    },
+    "name": "demo-tasks"
+  },
+  "spec": {
+    "replicas": 0,
+    "selector": {
+      "matchLabels": {
+        "app": "demo-tasks"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "demo-tasks",
+          "fridge.run/asset": "ca093efb129ab03054f25ca4514ec711724b27fa0f1ba79e1ac4ad91e50e6b8f",
+          "fridge.run/handler": "index.lambdaHandler",
+          "fridge.run/runtime": "nodejs24.x",
+          "fridge.run/scale-to-zero": "true"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "command": [
+              "node",
+              "/tfm/lambda-runner.mjs"
+            ],
+            "env": [
+              {
+                "name": "AWS_USE_DUALSTACK_ENDPOINT",
+                "value": "true"
+              },
+              {
+                "name": "PRIMARY_DATABASE_AUTH",
+                "value": "iam"
+              },
+              {
+                "name": "PRIMARY_DATABASE_POOL_OPTIONS",
+                "value": "{\"maxConnections\":2,\"connectionTimeoutMs\":3000,\"idleTimeoutMs\":30000}"
+              },
+              {
+                "name": "PRIMARY_DATABASE_URL",
+                "value": "postgresql://app_user@endpoint-2244356b6ca33ea60:endpoint-60cc94cd4af5a01de/app_db"
+              },
+              {
+                "name": "TFM_ASSET",
+                "value": "ca093efb129ab03054f25ca4514ec711724b27fa0f1ba79e1ac4ad91e50e6b8f"
+              },
+              {
+                "name": "TFM_HANDLER",
+                "value": "index.lambdaHandler"
+              },
+              {
+                "name": "TFM_RUNTIME",
+                "value": "nodejs24.x"
+              },
+              {
+                "name": "USER_POOL_CLIENT_ID",
+                "value": "554a1be51a6828bba2ec7a0dca"
+              },
+              {
+                "name": "USER_POOL_ID",
+                "value": "us-east-1_bDHfJJBfB"
+              }
+            ],
+            "image": "fridge-node:24",
+            "name": "demo-tasks",
+            "resources": {
+              "requests": {
+                "memory": "512Mi"
+              }
+            },
+            "volumeMounts": [
+              {
+                "mountPath": "/var/task",
+                "name": "ca093efb129ab03054f25ca4514ec711724b27fa0f1ba79e1ac4ad91e50e6b8f"
+              }
+            ]
+          }
+        ],
+        "volumes": [
+          {
+            "name": "ca093efb129ab03054f25ca4514ec711724b27fa0f1ba79e1ac4ad91e50e6b8f",
+            "persistentVolumeClaim": {
+              "claimName": "ca093efb129ab03054f25ca4514ec711724b27fa0f1ba79e1ac4ad91e50e6b8f"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

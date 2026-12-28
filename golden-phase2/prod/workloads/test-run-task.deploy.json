@@ -1,0 +1,93 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "labels": {
+      "app": "test-run-task",
+      "fridge.run/asset": "a93526f51f3347b6b301f85eb5fcf582a7f668b6c5ce2a2970042eecb6ddb9e2",
+      "fridge.run/handler": "index.lambdaHandler",
+      "fridge.run/runtime": "nodejs24.x"
+    },
+    "name": "test-run-task"
+  },
+  "spec": {
+    "replicas": 0,
+    "selector": {
+      "matchLabels": {
+        "app": "test-run-task"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "test-run-task",
+          "fridge.run/asset": "a93526f51f3347b6b301f85eb5fcf582a7f668b6c5ce2a2970042eecb6ddb9e2",
+          "fridge.run/handler": "index.lambdaHandler",
+          "fridge.run/runtime": "nodejs24.x",
+          "fridge.run/scale-to-zero": "true"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "command": [
+              "node",
+              "/tfm/lambda-runner.mjs"
+            ],
+            "env": [
+              {
+                "name": "FRAMEWORK_TASK_INVOCATION_TEST_TASK",
+                "value": "{\"version\":1,\"kind\":\"task\",\"transport\":\"aws\",\"target\":\"invocation-test-task\",\"launch\":{\"region\":\"us-east-1\",\"cluster\":\"arn:aws:ecs:us-east-1:111111111111:cluster/EcsTasksCluster54AF56DF-b89390a81fbd\",\"taskDefinitionFamily\":\"taskboardprodEcsTasksStackInvocationTestTaskC123CCB9\",\"containerName\":\"Main\",\"launchType\":\"FARGATE\",\"platformVersion\":\"LATEST\",\"subnets\":[\"VpcpublicSubnet1Subnet2BB74ED7-702343630fbc\",\"VpcpublicSubnet2SubnetE34B022A-1a15451563cc\"],\"securityGroups\":[\"groupid-a9fcb1bf9fc8dc5e2\"],\"assignPublicIp\":true}}"
+              },
+              {
+                "name": "TFM_ASSET",
+                "value": "a93526f51f3347b6b301f85eb5fcf582a7f668b6c5ce2a2970042eecb6ddb9e2"
+              },
+              {
+                "name": "TFM_HANDLER",
+                "value": "index.lambdaHandler"
+              },
+              {
+                "name": "TFM_RUNTIME",
+                "value": "nodejs24.x"
+              },
+              {
+                "name": "TRUSTED_FRONTEND_ORIGINS",
+                "value": "https://908b243de55d00.cloudfront.net"
+              },
+              {
+                "name": "USER_POOL_CLIENT_ID",
+                "value": "554a1be51a6828bba2ec7a0dca"
+              },
+              {
+                "name": "USER_POOL_ID",
+                "value": "us-east-1_bDHfJJBfB"
+              }
+            ],
+            "image": "fridge-node:24",
+            "name": "test-run-task",
+            "resources": {
+              "requests": {
+                "memory": "256Mi"
+              }
+            },
+            "volumeMounts": [
+              {
+                "mountPath": "/var/task",
+                "name": "a93526f51f3347b6b301f85eb5fcf582a7f668b6c5ce2a2970042eecb6ddb9e2"
+              }
+            ]
+          }
+        ],
+        "volumes": [
+          {
+            "name": "a93526f51f3347b6b301f85eb5fcf582a7f668b6c5ce2a2970042eecb6ddb9e2",
+            "persistentVolumeClaim": {
+              "claimName": "a93526f51f3347b6b301f85eb5fcf582a7f668b6c5ce2a2970042eecb6ddb9e2"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "notifications": [
+    {
+      "arn": "arn:aws:sqs:us-east-1:111111111111:task-board-dev-DevLambdaReplayStack-DevLambdaReplayQueue864CD58E-cec3a5eb61f5",
+      "bucket": "task-board-dev-devlambdareplaystack-devlambdarepla-130ceb51bb33",
+      "events": [
+        "s3:ObjectCreated:*"
+      ],
+      "filter": null,
+      "logicalId": "DevLambdaReplayBucketNotificationsA3126C92",
+      "stack": "task-board-dev-DevLambdaReplayStack",
+      "target": "sqs"
+    }
+  ],
+  "queues": [
+    {
+      "arn": "arn:aws:sqs:us-east-1:111111111111:task-board-dev-DevLambdaReplayStack-DevLambdaReplayDeadLetterQueueD-90aedda74718",
+      "fifo": false,
+      "logicalId": "DevLambdaReplayDeadLetterQueueD687A55C",
+      "messageRetentionPeriod": 1209600,
+      "name": "task-board-dev-DevLambdaReplayStack-DevLambdaReplayDeadLetterQueueD-90aedda74718",
+      "redrive": null,
+      "stack": "task-board-dev-DevLambdaReplayStack",
+      "url": "https://sqs.us-east-1.amazonaws.com/111111111111/task-board-dev-DevLambdaReplayStack-DevLambdaReplayDeadLetterQueueD-90aedda74718",
+      "visibilityTimeout": 30
+    },
+    {
+      "arn": "arn:aws:sqs:us-east-1:111111111111:task-board-dev-DevLambdaReplayStack-DevLambdaReplayQueue864CD58E-cec3a5eb61f5",
+      "fifo": false,
+      "logicalId": "DevLambdaReplayQueue864CD58E",
+      "messageRetentionPeriod": 345600,
+      "name": "task-board-dev-DevLambdaReplayStack-DevLambdaReplayQueue864CD58E-cec3a5eb61f5",
+      "redrive": {
+        "deadLetterTargetArn": "arn:aws:sqs:us-east-1:111111111111:task-board-dev-DevLambdaReplayStack-DevLambdaReplayDeadLetterQueueD-90aedda74718",
+        "maxReceiveCount": 5
+      },
+      "stack": "task-board-dev-DevLambdaReplayStack",
+      "url": "https://sqs.us-east-1.amazonaws.com/111111111111/task-board-dev-DevLambdaReplayStack-DevLambdaReplayQueue864CD58E-cec3a5eb61f5",
+      "visibilityTimeout": 300
+    }
+  ],
+  "tables": []
+}

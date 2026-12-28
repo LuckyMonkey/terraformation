@@ -1,0 +1,13 @@
+{
+  "apiVersion": "v1",
+  "kind": "Service",
+  "metadata": {
+    "name": "custom-action-route-function"
+  },
+  "spec": {
+    "ports": [],
+    "selector": {
+      "app": "custom-action-route-function"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "apiVersion": "v1",
+  "kind": "Service",
+  "metadata": {
+    "name": "invocation-test-task"
+  },
+  "spec": {
+    "ports": [],
+    "selector": {
+      "app": "invocation-test-task"
+    }
+  }
+}

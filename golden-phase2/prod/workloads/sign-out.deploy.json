@@ -1,0 +1,89 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "labels": {
+      "app": "sign-out",
+      "fridge.run/asset": "85e962af85401399f80f664c6b5f38178bfa0f7fd7faeb47e3c7265306994eb2",
+      "fridge.run/handler": "index.lambdaHandler",
+      "fridge.run/runtime": "nodejs24.x"
+    },
+    "name": "sign-out"
+  },
+  "spec": {
+    "replicas": 0,
+    "selector": {
+      "matchLabels": {
+        "app": "sign-out"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "sign-out",
+          "fridge.run/asset": "85e962af85401399f80f664c6b5f38178bfa0f7fd7faeb47e3c7265306994eb2",
+          "fridge.run/handler": "index.lambdaHandler",
+          "fridge.run/runtime": "nodejs24.x",
+          "fridge.run/scale-to-zero": "true"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "command": [
+              "node",
+              "/tfm/lambda-runner.mjs"
+            ],
+            "env": [
+              {
+                "name": "TFM_ASSET",
+                "value": "85e962af85401399f80f664c6b5f38178bfa0f7fd7faeb47e3c7265306994eb2"
+              },
+              {
+                "name": "TFM_HANDLER",
+                "value": "index.lambdaHandler"
+              },
+              {
+                "name": "TFM_RUNTIME",
+                "value": "nodejs24.x"
+              },
+              {
+                "name": "TRUSTED_FRONTEND_ORIGINS",
+                "value": "https://908b243de55d00.cloudfront.net"
+              },
+              {
+                "name": "USER_POOL_CLIENT_ID",
+                "value": "554a1be51a6828bba2ec7a0dca"
+              },
+              {
+                "name": "USER_POOL_ID",
+                "value": "us-east-1_bDHfJJBfB"
+              }
+            ],
+            "image": "fridge-node:24",
+            "name": "sign-out",
+            "resources": {
+              "requests": {
+                "memory": "128Mi"
+              }
+            },
+            "volumeMounts": [
+              {
+                "mountPath": "/var/task",
+                "name": "85e962af85401399f80f664c6b5f38178bfa0f7fd7faeb47e3c7265306994eb2"
+              }
+            ]
+          }
+        ],
+        "volumes": [
+          {
+            "name": "85e962af85401399f80f664c6b5f38178bfa0f7fd7faeb47e3c7265306994eb2",
+            "persistentVolumeClaim": {
+              "claimName": "85e962af85401399f80f664c6b5f38178bfa0f7fd7faeb47e3c7265306994eb2"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

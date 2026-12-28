@@ -1,0 +1,109 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "labels": {
+      "app": "o-auth-callback",
+      "fridge.run/asset": "f678eb7b9354f6136333590c5ccd6fac4efd902047c7e004bc68c8aa937a5343",
+      "fridge.run/handler": "index.lambdaHandler",
+      "fridge.run/runtime": "nodejs24.x"
+    },
+    "name": "o-auth-callback"
+  },
+  "spec": {
+    "replicas": 0,
+    "selector": {
+      "matchLabels": {
+        "app": "o-auth-callback"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "o-auth-callback",
+          "fridge.run/asset": "f678eb7b9354f6136333590c5ccd6fac4efd902047c7e004bc68c8aa937a5343",
+          "fridge.run/handler": "index.lambdaHandler",
+          "fridge.run/runtime": "nodejs24.x",
+          "fridge.run/scale-to-zero": "true"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "command": [
+              "node",
+              "/tfm/lambda-runner.mjs"
+            ],
+            "env": [
+              {
+                "name": "AWS_USE_DUALSTACK_ENDPOINT",
+                "value": "true"
+              },
+              {
+                "name": "COGNITO_DOMAIN_URL",
+                "value": "https://task-board-prod-111111111111-us-east-1.auth.us-east-1.amazoncognito.com"
+              },
+              {
+                "name": "PRIMARY_DATABASE_AUTH",
+                "value": "iam"
+              },
+              {
+                "name": "PRIMARY_DATABASE_POOL_OPTIONS",
+                "value": "{\"maxConnections\":2,\"connectionTimeoutMs\":3000,\"idleTimeoutMs\":30000}"
+              },
+              {
+                "name": "PRIMARY_DATABASE_URL",
+                "value": "postgresql://app_user@endpoint-2244356b6ca33ea60:endpoint-60cc94cd4af5a01de/app_db"
+              },
+              {
+                "name": "TFM_ASSET",
+                "value": "f678eb7b9354f6136333590c5ccd6fac4efd902047c7e004bc68c8aa937a5343"
+              },
+              {
+                "name": "TFM_HANDLER",
+                "value": "index.lambdaHandler"
+              },
+              {
+                "name": "TFM_RUNTIME",
+                "value": "nodejs24.x"
+              },
+              {
+                "name": "TRUSTED_FRONTEND_ORIGINS",
+                "value": "https://908b243de55d00.cloudfront.net"
+              },
+              {
+                "name": "USER_POOL_CLIENT_ID",
+                "value": "554a1be51a6828bba2ec7a0dca"
+              },
+              {
+                "name": "USER_POOL_ID",
+                "value": "us-east-1_bDHfJJBfB"
+              }
+            ],
+            "image": "fridge-node:24",
+            "name": "o-auth-callback",
+            "resources": {
+              "requests": {
+                "memory": "512Mi"
+              }
+            },
+            "volumeMounts": [
+              {
+                "mountPath": "/var/task",
+                "name": "f678eb7b9354f6136333590c5ccd6fac4efd902047c7e004bc68c8aa937a5343"
+              }
+            ]
+          }
+        ],
+        "volumes": [
+          {
+            "name": "f678eb7b9354f6136333590c5ccd6fac4efd902047c7e004bc68c8aa937a5343",
+            "persistentVolumeClaim": {
+              "claimName": "f678eb7b9354f6136333590c5ccd6fac4efd902047c7e004bc68c8aa937a5343"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

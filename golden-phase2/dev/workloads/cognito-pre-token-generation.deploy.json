@@ -1,0 +1,77 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "labels": {
+      "app": "cognito-pre-token-generation",
+      "fridge.run/asset": "cabb44d8965a4661a6e9096ca59a562b6e092c3f17be5e0d8d1ea11d3ea08d1e",
+      "fridge.run/handler": "index.lambdaHandler",
+      "fridge.run/runtime": "nodejs24.x"
+    },
+    "name": "cognito-pre-token-generation"
+  },
+  "spec": {
+    "replicas": 0,
+    "selector": {
+      "matchLabels": {
+        "app": "cognito-pre-token-generation"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "cognito-pre-token-generation",
+          "fridge.run/asset": "cabb44d8965a4661a6e9096ca59a562b6e092c3f17be5e0d8d1ea11d3ea08d1e",
+          "fridge.run/handler": "index.lambdaHandler",
+          "fridge.run/runtime": "nodejs24.x",
+          "fridge.run/scale-to-zero": "true"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "command": [
+              "node",
+              "/tfm/lambda-runner.mjs"
+            ],
+            "env": [
+              {
+                "name": "TFM_ASSET",
+                "value": "cabb44d8965a4661a6e9096ca59a562b6e092c3f17be5e0d8d1ea11d3ea08d1e"
+              },
+              {
+                "name": "TFM_HANDLER",
+                "value": "index.lambdaHandler"
+              },
+              {
+                "name": "TFM_RUNTIME",
+                "value": "nodejs24.x"
+              }
+            ],
+            "image": "fridge-node:24",
+            "name": "cognito-pre-token-generation",
+            "resources": {
+              "requests": {
+                "memory": "128Mi"
+              }
+            },
+            "volumeMounts": [
+              {
+                "mountPath": "/var/task",
+                "name": "cabb44d8965a4661a6e9096ca59a562b6e092c3f17be5e0d8d1ea11d3ea08d1e"
+              }
+            ]
+          }
+        ],
+        "volumes": [
+          {
+            "name": "cabb44d8965a4661a6e9096ca59a562b6e092c3f17be5e0d8d1ea11d3ea08d1e",
+            "persistentVolumeClaim": {
+              "claimName": "cabb44d8965a4661a6e9096ca59a562b6e092c3f17be5e0d8d1ea11d3ea08d1e"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

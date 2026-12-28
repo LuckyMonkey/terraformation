@@ -3,21 +3,21 @@
   "kind": "Deployment",
   "metadata": {
     "labels": {
-      "app": "invocation-test-task-f562-c16-d-main"
+      "app": "invocation-test-task"
     },
-    "name": "invocation-test-task-f562-c16-d-main"
+    "name": "invocation-test-task"
   },
   "spec": {
     "replicas": 1,
     "selector": {
       "matchLabels": {
-        "app": "invocation-test-task-f562-c16-d-main"
+        "app": "invocation-test-task"
       }
     },
     "template": {
       "metadata": {
         "labels": {
-          "app": "invocation-test-task-f562-c16-d-main"
+          "app": "invocation-test-task"
         }
       },
       "spec": {
@@ -30,7 +30,7 @@
               }
             ],
             "image": "111111111111.dkr.ecr.us-east-1.amazonaws.com/cdk-hnb659fds-container-assets-111111111111-us-east-1:c1a7dc73cbe0d9b4715751ee11116899cba4dcb65c0b8654e16fca4e70de310b",
-            "name": "invocation-test-task-f562-c16-d-main",
+            "name": "invocation-test-task",
             "resources": {
               "requests": {
                 "cpu": "256",

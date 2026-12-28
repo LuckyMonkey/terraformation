@@ -1,0 +1,510 @@
+{
+  "apis": [
+    {
+      "cors": {
+        "AllowCredentials": true,
+        "AllowHeaders": [
+          "Content-Type",
+          "Authorization"
+        ],
+        "AllowMethods": [
+          "DELETE",
+          "GET",
+          "HEAD",
+          "OPTIONS",
+          "PATCH",
+          "POST",
+          "PUT"
+        ],
+        "AllowOrigins": [
+          "https://908b243de55d00.cloudfront.net"
+        ]
+      },
+      "endpoint": "https://ce1442b085.execute-api.us-east-1.amazonaws.com",
+      "name": "task-board-prod-HttpApiGatewayStack-HttpApi",
+      "protocol": "HTTP",
+      "routes": [
+        {
+          "authorization": null,
+          "routeKey": "ANY /sign-in",
+          "workload": "sign-in"
+        },
+        {
+          "authorization": null,
+          "routeKey": "ANY /sign-out",
+          "workload": "sign-out"
+        },
+        {
+          "authorization": null,
+          "routeKey": "ANY /oauth/callback",
+          "workload": "o-auth-callback"
+        },
+        {
+          "authorization": {
+            "audience": [
+              "554a1be51a6828bba2ec7a0dca"
+            ],
+            "identitySource": [
+              "$request.header.Authorization"
+            ],
+            "issuer": "https://domain-9359933d0aaa47a6a/",
+            "jwks": "https://domain-9359933d0aaa47a6a/.well-known/jwks.json",
+            "scopes": [],
+            "type": "jwt"
+          },
+          "routeKey": "GET /verify-session",
+          "workload": "verify-session"
+        },
+        {
+          "authorization": {
+            "audience": [
+              "554a1be51a6828bba2ec7a0dca"
+            ],
+            "identitySource": [
+              "$request.header.Authorization"
+            ],
+            "issuer": "https://domain-9359933d0aaa47a6a/",
+            "jwks": "https://domain-9359933d0aaa47a6a/.well-known/jwks.json",
+            "scopes": [],
+            "type": "jwt"
+          },
+          "routeKey": "POST /verify-session",
+          "workload": "verify-session"
+        },
+        {
+          "authorization": null,
+          "routeKey": "ANY /refresh",
+          "workload": "refresh"
+        },
+        {
+          "authorization": {
+            "audience": [
+              "554a1be51a6828bba2ec7a0dca"
+            ],
+            "identitySource": [
+              "$request.header.Authorization"
+            ],
+            "issuer": "https://domain-9359933d0aaa47a6a/",
+            "jwks": "https://domain-9359933d0aaa47a6a/.well-known/jwks.json",
+            "scopes": [],
+            "type": "jwt"
+          },
+          "routeKey": "POST /mfa",
+          "workload": "mfa"
+        },
+        {
+          "authorization": {
+            "audience": [
+              "554a1be51a6828bba2ec7a0dca"
+            ],
+            "identitySource": [
+              "$request.header.Authorization"
+            ],
+            "issuer": "https://domain-9359933d0aaa47a6a/",
+            "jwks": "https://domain-9359933d0aaa47a6a/.well-known/jwks.json",
+            "scopes": [],
+            "type": "jwt"
+          },
+          "routeKey": "GET /graphql",
+          "workload": "graph-ql-api"
+        },
+        {
+          "authorization": {
+            "audience": [
+              "554a1be51a6828bba2ec7a0dca"
+            ],
+            "identitySource": [
+              "$request.header.Authorization"
+            ],
+            "issuer": "https://domain-9359933d0aaa47a6a/",
+            "jwks": "https://domain-9359933d0aaa47a6a/.well-known/jwks.json",
+            "scopes": [],
+            "type": "jwt"
+          },
+          "routeKey": "POST /graphql",
+          "workload": "graph-ql-api"
+        },
+        {
+          "authorization": {
+            "audience": [
+              "554a1be51a6828bba2ec7a0dca"
+            ],
+            "identitySource": [
+              "$request.header.Authorization"
+            ],
+            "issuer": "https://domain-9359933d0aaa47a6a/",
+            "jwks": "https://domain-9359933d0aaa47a6a/.well-known/jwks.json",
+            "scopes": [],
+            "type": "jwt"
+          },
+          "routeKey": "POST /examples/python",
+          "workload": "python-example"
+        },
+        {
+          "authorization": {
+            "audience": [
+              "554a1be51a6828bba2ec7a0dca"
+            ],
+            "identitySource": [
+              "$request.header.Authorization"
+            ],
+            "issuer": "https://domain-9359933d0aaa47a6a/",
+            "jwks": "https://domain-9359933d0aaa47a6a/.well-known/jwks.json",
+            "scopes": [],
+            "type": "jwt"
+          },
+          "routeKey": "GET /demo/board",
+          "workload": "demo-board"
+        },
+        {
+          "authorization": {
+            "audience": [
+              "554a1be51a6828bba2ec7a0dca"
+            ],
+            "identitySource": [
+              "$request.header.Authorization"
+            ],
+            "issuer": "https://domain-9359933d0aaa47a6a/",
+            "jwks": "https://domain-9359933d0aaa47a6a/.well-known/jwks.json",
+            "scopes": [],
+            "type": "jwt"
+          },
+          "routeKey": "POST /demo/board",
+          "workload": "demo-board"
+        },
+        {
+          "authorization": {
+            "audience": [
+              "554a1be51a6828bba2ec7a0dca"
+            ],
+            "identitySource": [
+              "$request.header.Authorization"
+            ],
+            "issuer": "https://domain-9359933d0aaa47a6a/",
+            "jwks": "https://domain-9359933d0aaa47a6a/.well-known/jwks.json",
+            "scopes": [],
+            "type": "jwt"
+          },
+          "routeKey": "POST /demo/tasks",
+          "workload": "demo-tasks"
+        },
+        {
+          "authorization": {
+            "audience": [
+              "554a1be51a6828bba2ec7a0dca"
+            ],
+            "identitySource": [
+              "$request.header.Authorization"
+            ],
+            "issuer": "https://domain-9359933d0aaa47a6a/",
+            "jwks": "https://domain-9359933d0aaa47a6a/.well-known/jwks.json",
+            "scopes": [],
+            "type": "jwt"
+          },
+          "routeKey": "POST /test/run-task",
+          "workload": "test-run-task"
+        }
+      ],
+      "stages": [
+        "$default"
+      ]
+    },
+    {
+      "callbackUrl": "https://ca2ff9115b.execute-api.us-east-1.amazonaws.com/prod/@connections",
+      "cors": null,
+      "endpoint": "wss://ca2ff9115b.execute-api.us-east-1.amazonaws.com",
+      "name": "MyWebSocketAPI",
+      "protocol": "WEBSOCKET",
+      "routeSelectionExpression": "$request.body.action",
+      "routes": [
+        {
+          "authorization": {
+            "identitySource": [
+              "route.request.querystring.token"
+            ],
+            "type": "request",
+            "workload": "authorizer-function"
+          },
+          "routeKey": "$connect",
+          "workload": "connect-route-function"
+        },
+        {
+          "authorization": null,
+          "routeKey": "$default",
+          "workload": "default-route-function"
+        },
+        {
+          "authorization": null,
+          "routeKey": "$disconnect",
+          "workload": "disconnect-route-function"
+        },
+        {
+          "authorization": null,
+          "routeKey": "customAction",
+          "workload": "custom-action-route-function"
+        }
+      ],
+      "stages": [
+        "prod"
+      ]
+    }
+  ],
+  "functions": [
+    {
+      "arn": "arn:aws:cloudfront::111111111111:function/task-board-prod-FrontendWebsiteS3Stack-SpaRewriteFunction-14126d2dd221",
+      "file": "functions/0-task-board-prod-FrontendWebsiteS3Stack-spa-rewrite.js",
+      "keyValueStores": [],
+      "name": "task-board-prod-FrontendWebsiteS3Stack-spa-rewrite",
+      "runtime": "cloudfront-js-2.0"
+    },
+    {
+      "arn": "arn:aws:cloudfront::111111111111:function/task-board-prod-FrontendWebsiteS3Stack-StripApiPrefixFunction-254fa6b7f673",
+      "file": "functions/1-task-board-prod-FrontendWebsiteS3Stack-strip-api-prefix.js",
+      "keyValueStores": [
+        {
+          "KeyValueStoreARN": "arn:aws:cloudfront::111111111111:key-value-store/task-board-prod-FrontendWebsiteS3Stack-FrontendRoutingStore-3d24d77761a4"
+        }
+      ],
+      "name": "task-board-prod-FrontendWebsiteS3Stack-strip-api-prefix",
+      "runtime": "cloudfront-js-2.0"
+    },
+    {
+      "arn": "arn:aws:cloudfront::111111111111:function/task-board-prod-FrontendWebsiteS3Stack-AgentRouteFunction-b27065fb97ac",
+      "file": "functions/2-task-board-prod-FrontendWebsiteS3Stack-agent-route.js",
+      "keyValueStores": [
+        {
+          "KeyValueStoreARN": "arn:aws:cloudfront::111111111111:key-value-store/task-board-prod-FrontendWebsiteS3Stack-FrontendRoutingStore-3d24d77761a4"
+        }
+      ],
+      "name": "task-board-prod-FrontendWebsiteS3Stack-agent-route",
+      "runtime": "cloudfront-js-2.0"
+    }
+  ],
+  "keyValueStores": [
+    {
+      "arn": "arn:aws:cloudfront::111111111111:key-value-store/task-board-prod-FrontendWebsiteS3Stack-FrontendRoutingStore-3d24d77761a4",
+      "name": "taskboardprodFrontendWebsiteS3Stack-routing"
+    }
+  ],
+  "policies": [
+    {
+      "configuration": {
+        "OriginAccessControlConfig": {
+          "Description": "OAC for the task-board-prod-FrontendWebsiteS3Stack frontend website bucket.",
+          "Name": "taskboardprodFrontendWebsiteS3Stack-oac",
+          "OriginAccessControlOriginType": "s3",
+          "SigningBehavior": "always",
+          "SigningProtocol": "sigv4"
+        }
+      },
+      "id": "FrontendOriginAccessControl-f8c9d465e1e0",
+      "kind": "OriginAccessControl"
+    },
+    {
+      "configuration": {
+        "ResponseHeadersPolicyConfig": {
+          "Comment": "Browser security headers for the frontend application",
+          "CustomHeadersConfig": {
+            "Items": [
+              {
+                "Header": "Cross-Origin-Opener-Policy",
+                "Override": true,
+                "Value": "same-origin"
+              },
+              {
+                "Header": "Permissions-Policy",
+                "Override": true,
+                "Value": "camera=(), geolocation=(), microphone=()"
+              }
+            ]
+          },
+          "Name": "task-board-prod-FrontendWebsiteS3Stack-frontend-security-headers",
+          "SecurityHeadersConfig": {
+            "ContentSecurityPolicy": {
+              "ContentSecurityPolicy": "default-src 'self'; base-uri 'self'; connect-src 'self' https://cognito-idp.us-east-1.amazonaws.com wss://*.execute-api.us-east-1.amazonaws.com; font-src 'self' data:; form-action 'self'; frame-ancestors 'none'; img-src 'self' data: https:; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'",
+              "Override": true
+            },
+            "ContentTypeOptions": {
+              "Override": true
+            },
+            "FrameOptions": {
+              "FrameOption": "DENY",
+              "Override": true
+            },
+            "ReferrerPolicy": {
+              "Override": true,
+              "ReferrerPolicy": "strict-origin-when-cross-origin"
+            },
+            "StrictTransportSecurity": {
+              "AccessControlMaxAgeSec": 31536000,
+              "IncludeSubdomains": true,
+              "Override": true,
+              "Preload": false
+            },
+            "XSSProtection": {
+              "Override": true,
+              "Protection": false
+            }
+          }
+        }
+      },
+      "id": "FrontendSecurityHeadersPolicy-4d76a29fd347",
+      "kind": "ResponseHeadersPolicy"
+    },
+    {
+      "configuration": {
+        "OriginRequestPolicyConfig": {
+          "Comment": "Token, session routing and content headers for AgentCore Runtime; no cookies",
+          "CookiesConfig": {
+            "CookieBehavior": "none"
+          },
+          "HeadersConfig": {
+            "HeaderBehavior": "whitelist",
+            "Headers": [
+              "Authorization",
+              "Content-Type",
+              "Accept",
+              "X-Amzn-Bedrock-AgentCore-Runtime-Session-Id"
+            ]
+          },
+          "Name": "task-board-prod-FrontendWebsiteS3Stack-agent-invocation",
+          "QueryStringsConfig": {
+            "QueryStringBehavior": "whitelist",
+            "QueryStrings": [
+              "qualifier"
+            ]
+          }
+        }
+      },
+      "id": "AgentOriginRequestPolicy-8c8d95c99dde",
+      "kind": "OriginRequestPolicy"
+    }
+  ],
+  "sites": [
+    {
+      "behaviors": [
+        {
+          "AllowedMethods": [
+            "DELETE",
+            "GET",
+            "HEAD",
+            "OPTIONS",
+            "PATCH",
+            "POST",
+            "PUT"
+          ],
+          "CachePolicyId": "4135ea2d-6df8-44a3-9df3-4b5a84be39ad",
+          "CachedMethods": [
+            "GET",
+            "HEAD"
+          ],
+          "Compress": false,
+          "FunctionAssociations": [
+            {
+              "EventType": "viewer-request",
+              "FunctionARN": "arn:aws:cloudfront::111111111111:function/task-board-prod-FrontendWebsiteS3Stack-AgentRouteFunction-b27065fb97ac"
+            }
+          ],
+          "OriginRequestPolicyId": "AgentOriginRequestPolicy-8c8d95c99dde",
+          "PathPattern": "/chat/example",
+          "ResponseHeadersPolicyId": "FrontendSecurityHeadersPolicy-4d76a29fd347",
+          "TargetOriginId": "AgentCoreRuntime",
+          "ViewerProtocolPolicy": "redirect-to-https"
+        },
+        {
+          "AllowedMethods": [
+            "DELETE",
+            "GET",
+            "HEAD",
+            "OPTIONS",
+            "PATCH",
+            "POST",
+            "PUT"
+          ],
+          "CachePolicyId": "4135ea2d-6df8-44a3-9df3-4b5a84be39ad",
+          "CachedMethods": [
+            "GET",
+            "HEAD"
+          ],
+          "Compress": true,
+          "FunctionAssociations": [
+            {
+              "EventType": "viewer-request",
+              "FunctionARN": "arn:aws:cloudfront::111111111111:function/task-board-prod-FrontendWebsiteS3Stack-StripApiPrefixFunction-254fa6b7f673"
+            }
+          ],
+          "OriginRequestPolicyId": "b689b0a8-53d0-40ab-baf2-68738e2966ac",
+          "PathPattern": "/api/*",
+          "ResponseHeadersPolicyId": "FrontendSecurityHeadersPolicy-4d76a29fd347",
+          "TargetOriginId": "SameOriginHttpApi",
+          "ViewerProtocolPolicy": "redirect-to-https"
+        }
+      ],
+      "defaultBehavior": {
+        "AllowedMethods": [
+          "GET",
+          "HEAD",
+          "OPTIONS"
+        ],
+        "CachedMethods": [
+          "GET",
+          "HEAD",
+          "OPTIONS"
+        ],
+        "Compress": true,
+        "ForwardedValues": {
+          "Cookies": {
+            "Forward": "none"
+          },
+          "QueryString": false
+        },
+        "FunctionAssociations": [
+          {
+            "EventType": "viewer-request",
+            "FunctionARN": "arn:aws:cloudfront::111111111111:function/task-board-prod-FrontendWebsiteS3Stack-SpaRewriteFunction-14126d2dd221"
+          }
+        ],
+        "ResponseHeadersPolicyId": "FrontendSecurityHeadersPolicy-4d76a29fd347",
+        "TargetOriginId": "FrontendWebsiteS3Origin",
+        "ViewerProtocolPolicy": "redirect-to-https"
+      },
+      "defaultRootObject": "index.html",
+      "domainName": "908b243de55d00.cloudfront.net",
+      "errorResponses": [],
+      "origins": [
+        {
+          "customOrigin": null,
+          "domainName": "task-board-prod-frontendwebsites3stack-frontendweb-7c0632b22c98.s3.us-east-1.amazonaws.com",
+          "id": "FrontendWebsiteS3Origin",
+          "originPath": "",
+          "storage": "frontend-website-bucket"
+        },
+        {
+          "customOrigin": {
+            "OriginProtocolPolicy": "https-only",
+            "OriginSSLProtocols": [
+              "TLSv1.2"
+            ]
+          },
+          "domainName": "unconfigured.invalid",
+          "id": "SameOriginHttpApi",
+          "originPath": "",
+          "storage": null
+        },
+        {
+          "customOrigin": {
+            "OriginProtocolPolicy": "https-only",
+            "OriginReadTimeout": 60,
+            "OriginSSLProtocols": [
+              "TLSv1.2"
+            ]
+          },
+          "domainName": "bedrock-agentcore.us-east-1.amazonaws.com",
+          "id": "AgentCoreRuntime",
+          "originPath": "",
+          "storage": null
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,2982 @@
+{
+  "cognito": {
+    "clients": {
+      "task-board-prod-CognitoStack/UserPoolClient2F5918F7": "554a1be51a6828bba2ec7a0dca"
+    },
+    "pools": {
+      "task-board-prod-CognitoStack/UserPool6BA7E5F2": "us-east-1_bDHfJJBfB"
+    }
+  },
+  "missingParameters": [],
+  "provision": {
+    "buckets": [
+      {
+        "cors": [],
+        "logicalId": "FrontendWebsiteBucket00A62811",
+        "name": "task-board-prod-frontendwebsites3stack-frontendweb-7c0632b22c98",
+        "stack": "task-board-prod-FrontendWebsiteS3Stack",
+        "versioning": false
+      }
+    ],
+    "notifications": [],
+    "queues": [],
+    "secrets": [],
+    "tables": []
+  },
+  "stacks": [
+    {
+      "CreationTime": "2026-01-01T00:00:00.000Z",
+      "DisableRollback": false,
+      "DriftInformation": {
+        "StackDriftStatus": "NOT_CHECKED"
+      },
+      "LastUpdatedTime": "2026-01-01T00:00:00.000Z",
+      "Outputs": [
+        {
+          "Description": "framework:deployment:v1",
+          "OutputKey": "FrameworkDeployment",
+          "OutputValue": "{\"version\":1,\"deployment\":\"task-board-prod\",\"mode\":\"prod\",\"account\":\"111111111111\",\"region\":\"us-east-1\"}"
+        },
+        {
+          "ExportName": "task-board-prod-NetworkStack:ExportsOutputRefVpcisolatedSubnet1SubnetE62B1B9BEE029908",
+          "OutputKey": "ExportsOutputRefVpcisolatedSubnet1SubnetE62B1B9BEE029908",
+          "OutputValue": "VpcisolatedSubnet1SubnetE62B1B9B-64e065d5e5a9"
+        },
+        {
+          "ExportName": "task-board-prod-NetworkStack:ExportsOutputRefVpcisolatedSubnet2Subnet392170557C27A199",
+          "OutputKey": "ExportsOutputRefVpcisolatedSubnet2Subnet392170557C27A199",
+          "OutputValue": "VpcisolatedSubnet2Subnet39217055-0fbe81a9dfc7"
+        },
+        {
+          "ExportName": "task-board-prod-NetworkStack:ExportsOutputRefVpc8378EB38272D6E3A",
+          "OutputKey": "ExportsOutputRefVpc8378EB38272D6E3A",
+          "OutputValue": "Vpc8378EB38-26361a844a3d"
+        },
+        {
+          "ExportName": "task-board-prod-NetworkStack:ExportsOutputFnGetAttDatabaseClientsD3CE02C8GroupId303DADFD",
+          "OutputKey": "ExportsOutputFnGetAttDatabaseClientsD3CE02C8GroupId303DADFD",
+          "OutputValue": "groupid-19b2f332b57cc6ba2"
+        },
+        {
+          "ExportName": "task-board-prod-NetworkStack:ExportsOutputRefVpcprivateSubnet1SubnetCEAD37168693D373",
+          "OutputKey": "ExportsOutputRefVpcprivateSubnet1SubnetCEAD37168693D373",
+          "OutputValue": "VpcprivateSubnet1SubnetCEAD3716-563d53c1f5cb"
+        },
+        {
+          "ExportName": "task-board-prod-NetworkStack:ExportsOutputRefVpcprivateSubnet2Subnet2DE7549CDF5ACE3D",
+          "OutputKey": "ExportsOutputRefVpcprivateSubnet2Subnet2DE7549CDF5ACE3D",
+          "OutputValue": "VpcprivateSubnet2Subnet2DE7549C-1bbb31d6d5bf"
+        },
+        {
+          "ExportName": "task-board-prod-NetworkStack:ExportsOutputRefVpcpublicSubnet1Subnet2BB74ED74EB42ADC",
+          "OutputKey": "ExportsOutputRefVpcpublicSubnet1Subnet2BB74ED74EB42ADC",
+          "OutputValue": "VpcpublicSubnet1Subnet2BB74ED7-702343630fbc"
+        },
+        {
+          "ExportName": "task-board-prod-NetworkStack:ExportsOutputRefVpcpublicSubnet2SubnetE34B022AC8BB6627",
+          "OutputKey": "ExportsOutputRefVpcpublicSubnet2SubnetE34B022AC8BB6627",
+          "OutputValue": "VpcpublicSubnet2SubnetE34B022A-1a15451563cc"
+        },
+        {
+          "ExportName": "task-board-prod-NetworkStack:ExportsOutputFnGetAttVpcLambdas1B19A557GroupId4102944E",
+          "OutputKey": "ExportsOutputFnGetAttVpcLambdas1B19A557GroupId4102944E",
+          "OutputValue": "groupid-f81f8e14d3a923573"
+        }
+      ],
+      "Parameters": [
+        {
+          "ParameterKey": "BootstrapVersion",
+          "ParameterValue": "/cdk-bootstrap/hnb659fds/version"
+        }
+      ],
+      "Resources": [
+        {
+          "Attributes": {},
+          "LogicalResourceId": "Vpc8378EB38",
+          "PhysicalResourceId": "Vpc8378EB38-26361a844a3d",
+          "ResourceType": "AWS::EC2::VPC"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "Vpcipv6cidr40D3CB78",
+          "PhysicalResourceId": "Vpcipv6cidr40D3CB78-7181c026e168",
+          "ResourceType": "AWS::EC2::VPCCidrBlock"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "VpcpublicSubnet1Subnet2BB74ED7",
+          "PhysicalResourceId": "VpcpublicSubnet1Subnet2BB74ED7-702343630fbc",
+          "ResourceType": "AWS::EC2::Subnet"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "VpcpublicSubnet1RouteTable15C15F8E",
+          "PhysicalResourceId": "VpcpublicSubnet1RouteTable15C15F8E-7ff1023d97ca",
+          "ResourceType": "AWS::EC2::RouteTable"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "VpcpublicSubnet1RouteTableAssociation4E83B6E4",
+          "PhysicalResourceId": "VpcpublicSubnet1RouteTableAssociation4E83B6E4-cb5238f79ae8",
+          "ResourceType": "AWS::EC2::SubnetRouteTableAssociation"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "VpcpublicSubnet1DefaultRouteB88F9E93",
+          "PhysicalResourceId": "VpcpublicSubnet1DefaultRouteB88F9E93-9501eada93ee",
+          "ResourceType": "AWS::EC2::Route"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "VpcpublicSubnet1DefaultRoute6AA4A2F50",
+          "PhysicalResourceId": "VpcpublicSubnet1DefaultRoute6AA4A2F50-80ab945d284c",
+          "ResourceType": "AWS::EC2::Route"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "VpcpublicSubnet2SubnetE34B022A",
+          "PhysicalResourceId": "VpcpublicSubnet2SubnetE34B022A-1a15451563cc",
+          "ResourceType": "AWS::EC2::Subnet"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "VpcpublicSubnet2RouteTableC5A6DF77",
+          "PhysicalResourceId": "VpcpublicSubnet2RouteTableC5A6DF77-6d54ba8fa923",
+          "ResourceType": "AWS::EC2::RouteTable"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "VpcpublicSubnet2RouteTableAssociationCCE257FF",
+          "PhysicalResourceId": "VpcpublicSubnet2RouteTableAssociationCCE257FF-d67f7c1f2060",
+          "ResourceType": "AWS::EC2::SubnetRouteTableAssociation"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "VpcpublicSubnet2DefaultRoute732F0BEB",
+          "PhysicalResourceId": "VpcpublicSubnet2DefaultRoute732F0BEB-a9b945d90161",
+          "ResourceType": "AWS::EC2::Route"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "VpcpublicSubnet2DefaultRoute671EE6EEE",
+          "PhysicalResourceId": "VpcpublicSubnet2DefaultRoute671EE6EEE-06cb2337df75",
+          "ResourceType": "AWS::EC2::Route"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "VpcprivateSubnet1SubnetCEAD3716",
+          "PhysicalResourceId": "VpcprivateSubnet1SubnetCEAD3716-563d53c1f5cb",
+          "ResourceType": "AWS::EC2::Subnet"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "VpcprivateSubnet1RouteTable1979EACB",
+          "PhysicalResourceId": "VpcprivateSubnet1RouteTable1979EACB-4c491a81af58",
+          "ResourceType": "AWS::EC2::RouteTable"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "VpcprivateSubnet1RouteTableAssociationEEBD93CE",
+          "PhysicalResourceId": "VpcprivateSubnet1RouteTableAssociationEEBD93CE-84295cf48dec",
+          "ResourceType": "AWS::EC2::SubnetRouteTableAssociation"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "VpcprivateSubnet1DefaultRoute649DFCF6C",
+          "PhysicalResourceId": "VpcprivateSubnet1DefaultRoute649DFCF6C-7ded146c8054",
+          "ResourceType": "AWS::EC2::Route"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "VpcprivateSubnet2Subnet2DE7549C",
+          "PhysicalResourceId": "VpcprivateSubnet2Subnet2DE7549C-1bbb31d6d5bf",
+          "ResourceType": "AWS::EC2::Subnet"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "VpcprivateSubnet2RouteTable4D0FFC8C",
+          "PhysicalResourceId": "VpcprivateSubnet2RouteTable4D0FFC8C-f85fdc53b553",
+          "ResourceType": "AWS::EC2::RouteTable"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "VpcprivateSubnet2RouteTableAssociationB691E645",
+          "PhysicalResourceId": "VpcprivateSubnet2RouteTableAssociationB691E645-fc4af2c3f864",
+          "ResourceType": "AWS::EC2::SubnetRouteTableAssociation"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "VpcprivateSubnet2DefaultRoute67053E208",
+          "PhysicalResourceId": "VpcprivateSubnet2DefaultRoute67053E208-9357f6ec5927",
+          "ResourceType": "AWS::EC2::Route"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "VpcisolatedSubnet1SubnetE62B1B9B",
+          "PhysicalResourceId": "VpcisolatedSubnet1SubnetE62B1B9B-64e065d5e5a9",
+          "ResourceType": "AWS::EC2::Subnet"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "VpcisolatedSubnet1RouteTableE442650B",
+          "PhysicalResourceId": "VpcisolatedSubnet1RouteTableE442650B-d12445812f7c",
+          "ResourceType": "AWS::EC2::RouteTable"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "VpcisolatedSubnet1RouteTableAssociationD259E31A",
+          "PhysicalResourceId": "VpcisolatedSubnet1RouteTableAssociationD259E31A-85a4f8b28014",
+          "ResourceType": "AWS::EC2::SubnetRouteTableAssociation"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "VpcisolatedSubnet2Subnet39217055",
+          "PhysicalResourceId": "VpcisolatedSubnet2Subnet39217055-0fbe81a9dfc7",
+          "ResourceType": "AWS::EC2::Subnet"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "VpcisolatedSubnet2RouteTable334F9764",
+          "PhysicalResourceId": "VpcisolatedSubnet2RouteTable334F9764-8e26f9596258",
+          "ResourceType": "AWS::EC2::RouteTable"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "VpcisolatedSubnet2RouteTableAssociation25A4716F",
+          "PhysicalResourceId": "VpcisolatedSubnet2RouteTableAssociation25A4716F-d0880ad976d8",
+          "ResourceType": "AWS::EC2::SubnetRouteTableAssociation"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "VpcIGWD7BA715C",
+          "PhysicalResourceId": "VpcIGWD7BA715C-e83cbcb1029f",
+          "ResourceType": "AWS::EC2::InternetGateway"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "VpcVPCGWBF912B6E",
+          "PhysicalResourceId": "VpcVPCGWBF912B6E-935ba515d56b",
+          "ResourceType": "AWS::EC2::VPCGatewayAttachment"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "VpcEIGW61416F369",
+          "PhysicalResourceId": "VpcEIGW61416F369-f63f6700d15e",
+          "ResourceType": "AWS::EC2::EgressOnlyInternetGateway"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "VpcS3A5408339",
+          "PhysicalResourceId": "VpcS3A5408339-b1dade862f18",
+          "ResourceType": "AWS::EC2::VPCEndpoint"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "VpcDynamoDB6FB9CBF5",
+          "PhysicalResourceId": "VpcDynamoDB6FB9CBF5-96d823e5c94e",
+          "ResourceType": "AWS::EC2::VPCEndpoint"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "VpcRestrictDefaultSecurityGroupCustomResourceC73DA2BE",
+          "PhysicalResourceId": "VpcRestrictDefaultSecurityGroupCustomResourceC73DA2BE-e2013835bc27",
+          "ResourceType": "Custom::VpcRestrictDefaultSG"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-NetworkStack-CustomVpcRestrictDefau-e6fa74e18184",
+            "RoleId": "AROA0B033A3F77818550B"
+          },
+          "LogicalResourceId": "CustomVpcRestrictDefaultSGCustomResourceProviderRole26592FE0",
+          "PhysicalResourceId": "task-board-prod-NetworkStack-CustomVpcRestrictDefau-e6fa74e18184",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-NetworkStack-CustomVpcRestrictDefau-4c37384a671c"
+          },
+          "LogicalResourceId": "CustomVpcRestrictDefaultSGCustomResourceProviderHandlerDC833E5E",
+          "PhysicalResourceId": "task-board-prod-NetworkStack-CustomVpcRestrictDefau-4c37384a671c",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "DatabaseClientsD3CE02C8",
+          "PhysicalResourceId": "DatabaseClientsD3CE02C8-aaabcbe253a3",
+          "ResourceType": "AWS::EC2::SecurityGroup"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "VpcLambdas1B19A557",
+          "PhysicalResourceId": "VpcLambdas1B19A557-a3bdef7bba08",
+          "ResourceType": "AWS::EC2::SecurityGroup"
+        }
+      ],
+      "StackId": "arn:aws:cloudformation:us-east-1:111111111111:stack/task-board-prod-NetworkStack/40d82548-843e-4942-8769-7da35580fcb2",
+      "StackName": "task-board-prod-NetworkStack",
+      "StackStatus": "CREATE_COMPLETE",
+      "Tags": [
+        {
+          "Key": "area",
+          "Value": "platform"
+        },
+        {
+          "Key": "framework:app-id",
+          "Value": "3b8f6c8e-6329-4202-8ba3-4967a0cf7312"
+        },
+        {
+          "Key": "framework:contract",
+          "Value": "2"
+        },
+        {
+          "Key": "framework:deployment",
+          "Value": "task-board-prod"
+        },
+        {
+          "Key": "framework:mode",
+          "Value": "prod"
+        },
+        {
+          "Key": "framework:owner",
+          "Value": "matts-aws-framework"
+        },
+        {
+          "Key": "framework:stage",
+          "Value": "prod"
+        }
+      ],
+      "templateFile": "task-board-prod-NetworkStack.template.json"
+    },
+    {
+      "CreationTime": "2026-01-01T00:00:00.000Z",
+      "DisableRollback": false,
+      "DriftInformation": {
+        "StackDriftStatus": "NOT_CHECKED"
+      },
+      "LastUpdatedTime": "2026-01-01T00:00:00.000Z",
+      "Outputs": [
+        {
+          "ExportName": "task-board-prod-RdsStack:RdsDatabaseEndpoint",
+          "OutputKey": "RdsDatabaseEndpoint",
+          "OutputValue": "endpoint-2244356b6ca33ea60"
+        },
+        {
+          "Description": "framework:deployment:v1",
+          "OutputKey": "FrameworkDeployment",
+          "OutputValue": "{\"version\":1,\"deployment\":\"task-board-prod\",\"mode\":\"prod\",\"account\":\"111111111111\",\"region\":\"us-east-1\"}"
+        },
+        {
+          "ExportName": "task-board-prod-RdsStack:ExportsOutputFnGetAttPostgresDatabase0A8A7373DbiResourceId1A593EEF",
+          "OutputKey": "ExportsOutputFnGetAttPostgresDatabase0A8A7373DbiResourceId1A593EEF",
+          "OutputValue": "dbiresourceid-2429b846d05213cf2"
+        },
+        {
+          "ExportName": "task-board-prod-RdsStack:ExportsOutputFnGetAttPostgresDatabase0A8A7373EndpointAddressFB9563CF",
+          "OutputKey": "ExportsOutputFnGetAttPostgresDatabase0A8A7373EndpointAddressFB9563CF",
+          "OutputValue": "endpoint-2244356b6ca33ea60"
+        },
+        {
+          "ExportName": "task-board-prod-RdsStack:ExportsOutputFnGetAttPostgresDatabase0A8A7373EndpointPort78ADCB22",
+          "OutputKey": "ExportsOutputFnGetAttPostgresDatabase0A8A7373EndpointPort78ADCB22",
+          "OutputValue": "endpoint-60cc94cd4af5a01de"
+        }
+      ],
+      "Parameters": [
+        {
+          "ParameterKey": "BootstrapVersion",
+          "ParameterValue": "/cdk-bootstrap/hnb659fds/version"
+        }
+      ],
+      "Resources": [
+        {
+          "Attributes": {},
+          "LogicalResourceId": "PostgresDatabaseSubnetGroup088D03C7",
+          "PhysicalResourceId": "PostgresDatabaseSubnetGroup088D03C7-eb42c30ce9de",
+          "ResourceType": "AWS::RDS::DBSubnetGroup"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "PostgresDatabaseSecurityGroup29446EF6",
+          "PhysicalResourceId": "PostgresDatabaseSecurityGroup29446EF6-53839affa7c8",
+          "ResourceType": "AWS::EC2::SecurityGroup"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "PostgresDatabaseSecurityGroupfromtaskboardprodNetworkStackDatabaseClients6622C421IndirectPortD5F2A303",
+          "PhysicalResourceId": "PostgresDatabaseSecurityGroupfromtaskboardprodNetworkStackDatabaseClients6622C421IndirectPortD5F2A303-df0bc9fa6bd6",
+          "ResourceType": "AWS::EC2::SecurityGroupIngress"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "taskboardprodRdsStackPostgresDatabaseSecretA94BFB533fdaad7efa858a3daf9490cf0a702aeb",
+          "PhysicalResourceId": "taskboardprodRdsStackPostgresDatabaseSecretA94BFB533fdaad7efa858a3daf9490cf0a702aeb-bcb36225c108",
+          "ResourceType": "AWS::SecretsManager::Secret"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "PostgresDatabaseSecretAttachment25D11930",
+          "PhysicalResourceId": "PostgresDatabaseSecretAttachment25D11930-1e9bc250f667",
+          "ResourceType": "AWS::SecretsManager::SecretTargetAttachment"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "PostgresDatabase0A8A7373",
+          "PhysicalResourceId": "PostgresDatabase0A8A7373-7a68f053e7f8",
+          "ResourceType": "AWS::RDS::DBInstance"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-RdsStack-FrameworkDatabaseLoginHand-0b0f10ec5740",
+            "RoleId": "AROA263C08B7AF42BD9A6"
+          },
+          "LogicalResourceId": "FrameworkDatabaseLoginHandlerServiceRoleE9D61A19",
+          "PhysicalResourceId": "task-board-prod-RdsStack-FrameworkDatabaseLoginHand-0b0f10ec5740",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "FrameworkDatabaseLoginHandlerServiceRoleDefaultPolicyD2E11BEF",
+          "PhysicalResourceId": "FrameworkDatabaseLoginHandlerServiceRoleDefaultPolicyD2E11BEF-569699c561e1",
+          "ResourceType": "AWS::IAM::Policy"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-RdsStack-FrameworkDatabaseLoginHand-d75b71045030"
+          },
+          "LogicalResourceId": "FrameworkDatabaseLoginHandler79A7CA4A",
+          "PhysicalResourceId": "task-board-prod-RdsStack-FrameworkDatabaseLoginHand-d75b71045030",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:logs:us-east-1:111111111111:log-group:task-board-prod-RdsStack-FrameworkDatabaseLoginHandlerLogGroup4DCDD766-48f6d6c0e788:*"
+          },
+          "LogicalResourceId": "FrameworkDatabaseLoginHandlerLogGroup4DCDD766",
+          "PhysicalResourceId": "task-board-prod-RdsStack-FrameworkDatabaseLoginHandlerLogGroup4DCDD766-48f6d6c0e788",
+          "ResourceType": "AWS::Logs::LogGroup"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-RdsStack-FrameworkDatabaseLoginProv-73fa210b58f0",
+            "RoleId": "AROA124BDE01B7F59771B"
+          },
+          "LogicalResourceId": "FrameworkDatabaseLoginProviderframeworkonEventServiceRoleC67CBC6A",
+          "PhysicalResourceId": "task-board-prod-RdsStack-FrameworkDatabaseLoginProv-73fa210b58f0",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "FrameworkDatabaseLoginProviderframeworkonEventServiceRoleDefaultPolicyD70E651A",
+          "PhysicalResourceId": "FrameworkDatabaseLoginProviderframeworkonEventServiceRoleDefaultPolicyD70E651A-c57b41d2eb71",
+          "ResourceType": "AWS::IAM::Policy"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-RdsStack-FrameworkDatabaseLoginProv-d834a132101e"
+          },
+          "LogicalResourceId": "FrameworkDatabaseLoginProviderframeworkonEventEC3173DC",
+          "PhysicalResourceId": "task-board-prod-RdsStack-FrameworkDatabaseLoginProv-d834a132101e",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:logs:us-east-1:111111111111:log-group:task-board-prod-RdsStack-FrameworkDatabaseLoginProviderframeworkonEventLogGroupED132B56-b44623c42445:*"
+          },
+          "LogicalResourceId": "FrameworkDatabaseLoginProviderframeworkonEventLogGroupED132B56",
+          "PhysicalResourceId": "task-board-prod-RdsStack-FrameworkDatabaseLoginProviderframeworkonEventLogGroupED132B56-b44623c42445",
+          "ResourceType": "AWS::Logs::LogGroup"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "FrameworkDatabaseLoginD6767A56",
+          "PhysicalResourceId": "FrameworkDatabaseLoginD6767A56-0c45fb021cf6",
+          "ResourceType": "Custom::DatabaseLogin"
+        }
+      ],
+      "StackId": "arn:aws:cloudformation:us-east-1:111111111111:stack/task-board-prod-RdsStack/9ab844f1-c108-7c09-ab59-89a938d13d92",
+      "StackName": "task-board-prod-RdsStack",
+      "StackStatus": "CREATE_COMPLETE",
+      "Tags": [
+        {
+          "Key": "area",
+          "Value": "database"
+        },
+        {
+          "Key": "framework:app-id",
+          "Value": "3b8f6c8e-6329-4202-8ba3-4967a0cf7312"
+        },
+        {
+          "Key": "framework:contract",
+          "Value": "2"
+        },
+        {
+          "Key": "framework:deployment",
+          "Value": "task-board-prod"
+        },
+        {
+          "Key": "framework:mode",
+          "Value": "prod"
+        },
+        {
+          "Key": "framework:owner",
+          "Value": "matts-aws-framework"
+        },
+        {
+          "Key": "framework:stage",
+          "Value": "prod"
+        }
+      ],
+      "templateFile": "task-board-prod-RdsStack.template.json"
+    },
+    {
+      "CreationTime": "2026-01-01T00:00:00.000Z",
+      "DisableRollback": false,
+      "DriftInformation": {
+        "StackDriftStatus": "NOT_CHECKED"
+      },
+      "LastUpdatedTime": "2026-01-01T00:00:00.000Z",
+      "Outputs": [
+        {
+          "Description": "framework:task-launch:v1:invocation-test-task",
+          "OutputKey": "InvocationTestTaskLaunchDescriptor",
+          "OutputValue": "{\"version\":1,\"kind\":\"task\",\"transport\":\"aws\",\"target\":\"invocation-test-task\",\"launch\":{\"region\":\"us-east-1\",\"cluster\":\"arn:aws:ecs:us-east-1:111111111111:cluster/EcsTasksCluster54AF56DF-b89390a81fbd\",\"taskDefinitionFamily\":\"taskboardprodEcsTasksStackInvocationTestTaskC123CCB9\",\"containerName\":\"Main\",\"launchType\":\"FARGATE\",\"platformVersion\":\"LATEST\",\"subnets\":[\"VpcpublicSubnet1Subnet2BB74ED7-702343630fbc\",\"VpcpublicSubnet2SubnetE34B022A-1a15451563cc\"],\"securityGroups\":[\"groupid-a9fcb1bf9fc8dc5e2\"],\"assignPublicIp\":true}}"
+        },
+        {
+          "Description": "framework:task-launch:v1:db-migrate",
+          "OutputKey": "DbMigrateLaunchDescriptor",
+          "OutputValue": "{\"version\":1,\"kind\":\"task\",\"transport\":\"aws\",\"target\":\"db-migrate\",\"launch\":{\"region\":\"us-east-1\",\"cluster\":\"arn:aws:ecs:us-east-1:111111111111:cluster/EcsTasksCluster54AF56DF-b89390a81fbd\",\"taskDefinitionFamily\":\"taskboardprodEcsTasksStackDbMigrateB559321B\",\"containerName\":\"Main\",\"launchType\":\"FARGATE\",\"platformVersion\":\"LATEST\",\"subnets\":[\"VpcpublicSubnet1Subnet2BB74ED7-702343630fbc\",\"VpcpublicSubnet2SubnetE34B022A-1a15451563cc\"],\"securityGroups\":[\"groupid-19b2f332b57cc6ba2\"],\"assignPublicIp\":true}}"
+        },
+        {
+          "Description": "framework:deployment:v1",
+          "OutputKey": "FrameworkDeployment",
+          "OutputValue": "{\"version\":1,\"deployment\":\"task-board-prod\",\"mode\":\"prod\",\"account\":\"111111111111\",\"region\":\"us-east-1\"}"
+        },
+        {
+          "ExportName": "task-board-prod-EcsTasksStack:ExportsOutputFnGetAttEcsTasksCluster54AF56DFArn83199108",
+          "OutputKey": "ExportsOutputFnGetAttEcsTasksCluster54AF56DFArn83199108",
+          "OutputValue": "arn:aws:ecs:us-east-1:111111111111:cluster/EcsTasksCluster54AF56DF-b89390a81fbd"
+        },
+        {
+          "ExportName": "task-board-prod-EcsTasksStack:ExportsOutputFnGetAttInvocationTestTaskTaskRole7DD24666ArnDEB80D01",
+          "OutputKey": "ExportsOutputFnGetAttInvocationTestTaskTaskRole7DD24666ArnDEB80D01",
+          "OutputValue": "arn:aws:iam::111111111111:role/task-board-prod-EcsTasksStack-InvocationTestTaskTas-cea2775f998d"
+        },
+        {
+          "ExportName": "task-board-prod-EcsTasksStack:ExportsOutputFnGetAttInvocationTestTaskExecutionRole9533D4D7ArnD862DAAD",
+          "OutputKey": "ExportsOutputFnGetAttInvocationTestTaskExecutionRole9533D4D7ArnD862DAAD",
+          "OutputValue": "arn:aws:iam::111111111111:role/task-board-prod-EcsTasksStack-InvocationTestTaskExe-3c52a118b328"
+        },
+        {
+          "ExportName": "task-board-prod-EcsTasksStack:ExportsOutputFnGetAttTaskSecurityGroup2D2EA438GroupIdDC08A563",
+          "OutputKey": "ExportsOutputFnGetAttTaskSecurityGroup2D2EA438GroupIdDC08A563",
+          "OutputValue": "groupid-a9fcb1bf9fc8dc5e2"
+        }
+      ],
+      "Parameters": [
+        {
+          "ParameterKey": "BootstrapVersion",
+          "ParameterValue": "/cdk-bootstrap/hnb659fds/version"
+        }
+      ],
+      "Resources": [
+        {
+          "Attributes": {},
+          "LogicalResourceId": "EcsTasksCluster54AF56DF",
+          "PhysicalResourceId": "EcsTasksCluster54AF56DF-b89390a81fbd",
+          "ResourceType": "AWS::ECS::Cluster"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "TaskSecurityGroup2D2EA438",
+          "PhysicalResourceId": "TaskSecurityGroup2D2EA438-6ecbfbe24cb9",
+          "ResourceType": "AWS::EC2::SecurityGroup"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-EcsTasksStack-InvocationTestTaskExe-3c52a118b328",
+            "RoleId": "AROA23C432C7551896085"
+          },
+          "LogicalResourceId": "InvocationTestTaskExecutionRole9533D4D7",
+          "PhysicalResourceId": "task-board-prod-EcsTasksStack-InvocationTestTaskExe-3c52a118b328",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "InvocationTestTaskExecutionRoleDefaultPolicy08E7E533",
+          "PhysicalResourceId": "InvocationTestTaskExecutionRoleDefaultPolicy08E7E533-b5b790187a4c",
+          "ResourceType": "AWS::IAM::Policy"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-EcsTasksStack-InvocationTestTaskTas-cea2775f998d",
+            "RoleId": "AROA74F5C3D132562A450"
+          },
+          "LogicalResourceId": "InvocationTestTaskTaskRole7DD24666",
+          "PhysicalResourceId": "task-board-prod-EcsTasksStack-InvocationTestTaskTas-cea2775f998d",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "InvocationTestTaskF562C16D",
+          "PhysicalResourceId": "InvocationTestTaskF562C16D-0663ecbf2ddb",
+          "ResourceType": "AWS::ECS::TaskDefinition"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:logs:us-east-1:111111111111:log-group:task-board-prod-EcsTasksStack-InvocationTestTaskMainLogGroup400DC8DB-05bcfcdbd5bd:*"
+          },
+          "LogicalResourceId": "InvocationTestTaskMainLogGroup400DC8DB",
+          "PhysicalResourceId": "task-board-prod-EcsTasksStack-InvocationTestTaskMainLogGroup400DC8DB-05bcfcdbd5bd",
+          "ResourceType": "AWS::Logs::LogGroup"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-EcsTasksStack-DbMigrateExecutionRol-fa04f0fee304",
+            "RoleId": "AROAC1BDAA0F2122D75E1"
+          },
+          "LogicalResourceId": "DbMigrateExecutionRole6FB19874",
+          "PhysicalResourceId": "task-board-prod-EcsTasksStack-DbMigrateExecutionRol-fa04f0fee304",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "DbMigrateExecutionRoleDefaultPolicy5B37F5D9",
+          "PhysicalResourceId": "DbMigrateExecutionRoleDefaultPolicy5B37F5D9-9a1dab7e55cf",
+          "ResourceType": "AWS::IAM::Policy"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-EcsTasksStack-DbMigrateTaskRoleD476-b548c7b55ab5",
+            "RoleId": "AROA1D8009FDA26A9E3AB"
+          },
+          "LogicalResourceId": "DbMigrateTaskRoleD4761A02",
+          "PhysicalResourceId": "task-board-prod-EcsTasksStack-DbMigrateTaskRoleD476-b548c7b55ab5",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "DbMigrateTaskRoleDefaultPolicyC8ABB658",
+          "PhysicalResourceId": "DbMigrateTaskRoleDefaultPolicyC8ABB658-ac729a67d001",
+          "ResourceType": "AWS::IAM::Policy"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "DbMigrate5AD6F72D",
+          "PhysicalResourceId": "DbMigrate5AD6F72D-0474fe8b375a",
+          "ResourceType": "AWS::ECS::TaskDefinition"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:logs:us-east-1:111111111111:log-group:task-board-prod-EcsTasksStack-DbMigrateMainLogGroupB1586944-0353adecdec2:*"
+          },
+          "LogicalResourceId": "DbMigrateMainLogGroupB1586944",
+          "PhysicalResourceId": "task-board-prod-EcsTasksStack-DbMigrateMainLogGroupB1586944-0353adecdec2",
+          "ResourceType": "AWS::Logs::LogGroup"
+        }
+      ],
+      "StackId": "arn:aws:cloudformation:us-east-1:111111111111:stack/task-board-prod-EcsTasksStack/6f8be0cd-85ab-abc4-48ea-dab6698c2ab0",
+      "StackName": "task-board-prod-EcsTasksStack",
+      "StackStatus": "CREATE_COMPLETE",
+      "Tags": [
+        {
+          "Key": "framework:app-id",
+          "Value": "3b8f6c8e-6329-4202-8ba3-4967a0cf7312"
+        },
+        {
+          "Key": "framework:contract",
+          "Value": "2"
+        },
+        {
+          "Key": "framework:deployment",
+          "Value": "task-board-prod"
+        },
+        {
+          "Key": "framework:mode",
+          "Value": "prod"
+        },
+        {
+          "Key": "framework:owner",
+          "Value": "matts-aws-framework"
+        },
+        {
+          "Key": "framework:stage",
+          "Value": "prod"
+        }
+      ],
+      "templateFile": "task-board-prod-EcsTasksStack.template.json"
+    },
+    {
+      "CreationTime": "2026-01-01T00:00:00.000Z",
+      "DisableRollback": false,
+      "DriftInformation": {
+        "StackDriftStatus": "NOT_CHECKED"
+      },
+      "LastUpdatedTime": "2026-01-01T00:00:00.000Z",
+      "Outputs": [
+        {
+          "ExportName": "task-board-prod-FrontendWebsiteS3Stack:CloudFrontUrl",
+          "OutputKey": "CloudFrontUrl",
+          "OutputValue": "https://908b243de55d00.cloudfront.net"
+        },
+        {
+          "ExportName": "task-board-prod-FrontendWebsiteS3Stack:CloudFrontDomainName",
+          "OutputKey": "CloudFrontDomainName",
+          "OutputValue": "908b243de55d00.cloudfront.net"
+        },
+        {
+          "ExportName": "task-board-prod-FrontendWebsiteS3Stack:CloudFrontId",
+          "OutputKey": "CloudFrontId",
+          "OutputValue": "908B243DE55D00"
+        },
+        {
+          "ExportName": "task-board-prod-FrontendWebsiteS3Stack:FrontendWebsiteBucketName",
+          "OutputKey": "FrontendWebsiteBucketName",
+          "OutputValue": "task-board-prod-frontendwebsites3stack-frontendweb-7c0632b22c98"
+        },
+        {
+          "ExportName": "task-board-prod-FrontendWebsiteS3Stack:FrontendWebsiteBucketArn",
+          "OutputKey": "FrontendWebsiteBucketArn",
+          "OutputValue": "arn:aws:s3:::task-board-prod-frontendwebsites3stack-frontendweb-7c0632b22c98"
+        },
+        {
+          "Description": "framework:deployment:v1",
+          "OutputKey": "FrameworkDeployment",
+          "OutputValue": "{\"version\":1,\"deployment\":\"task-board-prod\",\"mode\":\"prod\",\"account\":\"111111111111\",\"region\":\"us-east-1\"}"
+        },
+        {
+          "ExportName": "task-board-prod-FrontendWebsiteS3Stack:ExportsOutputFnGetAttFrontendDistributionDomainNameD96E5EF9",
+          "OutputKey": "ExportsOutputFnGetAttFrontendDistributionDomainNameD96E5EF9",
+          "OutputValue": "908b243de55d00.cloudfront.net"
+        },
+        {
+          "ExportName": "task-board-prod-FrontendWebsiteS3Stack:ExportsOutputFnGetAttFrontendRoutingStoreArnC48AFE19",
+          "OutputKey": "ExportsOutputFnGetAttFrontendRoutingStoreArnC48AFE19",
+          "OutputValue": "arn:aws:cloudfront::111111111111:key-value-store/task-board-prod-FrontendWebsiteS3Stack-FrontendRoutingStore-3d24d77761a4"
+        }
+      ],
+      "Parameters": [
+        {
+          "ParameterKey": "BootstrapVersion",
+          "ParameterValue": "/cdk-bootstrap/hnb659fds/version"
+        }
+      ],
+      "Resources": [
+        {
+          "Attributes": {
+            "Arn": "arn:aws:s3:::task-board-prod-frontendwebsites3stack-frontendweb-7c0632b22c98",
+            "DomainName": "task-board-prod-frontendwebsites3stack-frontendweb-7c0632b22c98.s3.amazonaws.com",
+            "DualStackDomainName": "task-board-prod-frontendwebsites3stack-frontendweb-7c0632b22c98.s3.dualstack.us-east-1.amazonaws.com",
+            "RegionalDomainName": "task-board-prod-frontendwebsites3stack-frontendweb-7c0632b22c98.s3.us-east-1.amazonaws.com",
+            "WebsiteURL": "http://task-board-prod-frontendwebsites3stack-frontendweb-7c0632b22c98.s3-website-us-east-1.amazonaws.com"
+          },
+          "LogicalResourceId": "FrontendWebsiteBucket00A62811",
+          "PhysicalResourceId": "task-board-prod-frontendwebsites3stack-frontendweb-7c0632b22c98",
+          "ResourceType": "AWS::S3::Bucket"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "FrontendWebsiteBucketPolicy17CD737E",
+          "PhysicalResourceId": "FrontendWebsiteBucketPolicy17CD737E-3d410c4f20dc",
+          "ResourceType": "AWS::S3::BucketPolicy"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "FrontendWebsiteBucketAutoDeleteObjectsCustomResourceC3411C2F",
+          "PhysicalResourceId": "FrontendWebsiteBucketAutoDeleteObjectsCustomResourceC3411C2F-c5987f6d677e",
+          "ResourceType": "Custom::S3AutoDeleteObjects"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-FrontendWebsiteS3Stack-CustomS3Auto-7d7e1e9cf4d9",
+            "RoleId": "AROABC880137FC26E63C2"
+          },
+          "LogicalResourceId": "CustomS3AutoDeleteObjectsCustomResourceProviderRole3B1BD092",
+          "PhysicalResourceId": "task-board-prod-FrontendWebsiteS3Stack-CustomS3Auto-7d7e1e9cf4d9",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-FrontendWebsiteS3Stack-CustomS3Auto-e3d6e059bf44"
+          },
+          "LogicalResourceId": "CustomS3AutoDeleteObjectsCustomResourceProviderHandler9D90184F",
+          "PhysicalResourceId": "task-board-prod-FrontendWebsiteS3Stack-CustomS3Auto-e3d6e059bf44",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:cloudfront::111111111111:key-value-store/task-board-prod-FrontendWebsiteS3Stack-FrontendRoutingStore-3d24d77761a4"
+          },
+          "LogicalResourceId": "FrontendRoutingStore",
+          "PhysicalResourceId": "task-board-prod-FrontendWebsiteS3Stack-FrontendRoutingStore-3d24d77761a4",
+          "ResourceType": "AWS::CloudFront::KeyValueStore"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "FrontendOriginAccessControl",
+          "PhysicalResourceId": "FrontendOriginAccessControl-f8c9d465e1e0",
+          "ResourceType": "AWS::CloudFront::OriginAccessControl"
+        },
+        {
+          "Attributes": {
+            "FunctionARN": "arn:aws:cloudfront::111111111111:function/task-board-prod-FrontendWebsiteS3Stack-SpaRewriteFunction-14126d2dd221"
+          },
+          "LogicalResourceId": "SpaRewriteFunction",
+          "PhysicalResourceId": "task-board-prod-FrontendWebsiteS3Stack-SpaRewriteFunction-14126d2dd221",
+          "ResourceType": "AWS::CloudFront::Function"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "FrontendSecurityHeadersPolicy",
+          "PhysicalResourceId": "FrontendSecurityHeadersPolicy-4d76a29fd347",
+          "ResourceType": "AWS::CloudFront::ResponseHeadersPolicy"
+        },
+        {
+          "Attributes": {
+            "DomainName": "908b243de55d00.cloudfront.net"
+          },
+          "LogicalResourceId": "FrontendDistribution",
+          "PhysicalResourceId": "908B243DE55D00",
+          "ResourceType": "AWS::CloudFront::Distribution"
+        },
+        {
+          "Attributes": {
+            "FunctionARN": "arn:aws:cloudfront::111111111111:function/task-board-prod-FrontendWebsiteS3Stack-StripApiPrefixFunction-254fa6b7f673"
+          },
+          "LogicalResourceId": "StripApiPrefixFunction",
+          "PhysicalResourceId": "task-board-prod-FrontendWebsiteS3Stack-StripApiPrefixFunction-254fa6b7f673",
+          "ResourceType": "AWS::CloudFront::Function"
+        },
+        {
+          "Attributes": {
+            "FunctionARN": "arn:aws:cloudfront::111111111111:function/task-board-prod-FrontendWebsiteS3Stack-AgentRouteFunction-b27065fb97ac"
+          },
+          "LogicalResourceId": "AgentRouteFunction",
+          "PhysicalResourceId": "task-board-prod-FrontendWebsiteS3Stack-AgentRouteFunction-b27065fb97ac",
+          "ResourceType": "AWS::CloudFront::Function"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "AgentOriginRequestPolicy",
+          "PhysicalResourceId": "AgentOriginRequestPolicy-8c8d95c99dde",
+          "ResourceType": "AWS::CloudFront::OriginRequestPolicy"
+        }
+      ],
+      "StackId": "arn:aws:cloudformation:us-east-1:111111111111:stack/task-board-prod-FrontendWebsiteS3Stack/08054b01-f60a-d722-07ac-ef18d2104004",
+      "StackName": "task-board-prod-FrontendWebsiteS3Stack",
+      "StackStatus": "CREATE_COMPLETE",
+      "Tags": [
+        {
+          "Key": "framework:app-id",
+          "Value": "3b8f6c8e-6329-4202-8ba3-4967a0cf7312"
+        },
+        {
+          "Key": "framework:contract",
+          "Value": "2"
+        },
+        {
+          "Key": "framework:deployment",
+          "Value": "task-board-prod"
+        },
+        {
+          "Key": "framework:mode",
+          "Value": "prod"
+        },
+        {
+          "Key": "framework:owner",
+          "Value": "matts-aws-framework"
+        },
+        {
+          "Key": "framework:stage",
+          "Value": "prod"
+        }
+      ],
+      "templateFile": "task-board-prod-FrontendWebsiteS3Stack.template.json"
+    },
+    {
+      "CreationTime": "2026-01-01T00:00:00.000Z",
+      "DisableRollback": false,
+      "DriftInformation": {
+        "StackDriftStatus": "NOT_CHECKED"
+      },
+      "LastUpdatedTime": "2026-01-01T00:00:00.000Z",
+      "Outputs": [
+        {
+          "Description": "framework:deployment:v1",
+          "OutputKey": "FrameworkDeployment",
+          "OutputValue": "{\"version\":1,\"deployment\":\"task-board-prod\",\"mode\":\"prod\",\"account\":\"111111111111\",\"region\":\"us-east-1\"}"
+        },
+        {
+          "ExportName": "task-board-prod-AsynchronousLambdaFunctionsStack:ExportsOutputFnGetAttCognitoPreSignUpTrigger3EC0646BArnF780BCCF",
+          "OutputKey": "ExportsOutputFnGetAttCognitoPreSignUpTrigger3EC0646BArnF780BCCF",
+          "OutputValue": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-AsynchronousLambdaFunctionsStack-Co-5d661e6f58b2"
+        },
+        {
+          "ExportName": "task-board-prod-AsynchronousLambdaFunctionsStack:ExportsOutputFnGetAttCognitoCustomMessageEA3E0410Arn004C8E3E",
+          "OutputKey": "ExportsOutputFnGetAttCognitoCustomMessageEA3E0410Arn004C8E3E",
+          "OutputValue": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-AsynchronousLambdaFunctionsStack-Co-ce12c2469a00"
+        },
+        {
+          "ExportName": "task-board-prod-AsynchronousLambdaFunctionsStack:ExportsOutputFnGetAttCognitoPostConfirmationTrigger4D3D4648ArnE171DC9E",
+          "OutputKey": "ExportsOutputFnGetAttCognitoPostConfirmationTrigger4D3D4648ArnE171DC9E",
+          "OutputValue": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-AsynchronousLambdaFunctionsStack-Co-d9de1907e94f"
+        },
+        {
+          "ExportName": "task-board-prod-AsynchronousLambdaFunctionsStack:ExportsOutputFnGetAttCognitoPreTokenGeneration2C2A7838Arn7A52D1FB",
+          "OutputKey": "ExportsOutputFnGetAttCognitoPreTokenGeneration2C2A7838Arn7A52D1FB",
+          "OutputValue": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-AsynchronousLambdaFunctionsStack-Co-90329509fd64"
+        },
+        {
+          "ExportName": "task-board-prod-AsynchronousLambdaFunctionsStack:ExportsOutputRefCognitoPreSignUpTriggerServiceRole9866AE7B12ABB871",
+          "OutputKey": "ExportsOutputRefCognitoPreSignUpTriggerServiceRole9866AE7B12ABB871",
+          "OutputValue": "task-board-prod-AsynchronousLambdaFunctionsStack-Co-2c7c9b4be111"
+        }
+      ],
+      "Parameters": [
+        {
+          "ParameterKey": "BootstrapVersion",
+          "ParameterValue": "/cdk-bootstrap/hnb659fds/version"
+        }
+      ],
+      "Resources": [
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-AsynchronousLambdaFunctionsStack-Co-2c7c9b4be111",
+            "RoleId": "AROA3A2DEA328F8739B04"
+          },
+          "LogicalResourceId": "CognitoPreSignUpTriggerServiceRole9866AE7B",
+          "PhysicalResourceId": "task-board-prod-AsynchronousLambdaFunctionsStack-Co-2c7c9b4be111",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-AsynchronousLambdaFunctionsStack-Co-5d661e6f58b2"
+          },
+          "LogicalResourceId": "CognitoPreSignUpTrigger3EC0646B",
+          "PhysicalResourceId": "task-board-prod-AsynchronousLambdaFunctionsStack-Co-5d661e6f58b2",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:logs:us-east-1:111111111111:log-group:task-board-prod-AsynchronousLambdaFunctionsStack-CognitoPreSignUpTriggerLogGroup564BD156-3b2e61c3c8eb:*"
+          },
+          "LogicalResourceId": "CognitoPreSignUpTriggerLogGroup564BD156",
+          "PhysicalResourceId": "task-board-prod-AsynchronousLambdaFunctionsStack-CognitoPreSignUpTriggerLogGroup564BD156-3b2e61c3c8eb",
+          "ResourceType": "AWS::Logs::LogGroup"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-AsynchronousLambdaFunctionsStack-Co-797705a01505",
+            "RoleId": "AROA91C1615B06D3D2E0E"
+          },
+          "LogicalResourceId": "CognitoCustomMessageServiceRoleA02AAEEC",
+          "PhysicalResourceId": "task-board-prod-AsynchronousLambdaFunctionsStack-Co-797705a01505",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-AsynchronousLambdaFunctionsStack-Co-ce12c2469a00"
+          },
+          "LogicalResourceId": "CognitoCustomMessageEA3E0410",
+          "PhysicalResourceId": "task-board-prod-AsynchronousLambdaFunctionsStack-Co-ce12c2469a00",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:logs:us-east-1:111111111111:log-group:task-board-prod-AsynchronousLambdaFunctionsStack-CognitoCustomMessageLogGroupB4DD6DD7-f1fdcd72e69e:*"
+          },
+          "LogicalResourceId": "CognitoCustomMessageLogGroupB4DD6DD7",
+          "PhysicalResourceId": "task-board-prod-AsynchronousLambdaFunctionsStack-CognitoCustomMessageLogGroupB4DD6DD7-f1fdcd72e69e",
+          "ResourceType": "AWS::Logs::LogGroup"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-AsynchronousLambdaFunctionsStack-Co-facc330bed38",
+            "RoleId": "AROAEF17D94D1387DCB90"
+          },
+          "LogicalResourceId": "CognitoPreTokenGenerationServiceRole7AD682DE",
+          "PhysicalResourceId": "task-board-prod-AsynchronousLambdaFunctionsStack-Co-facc330bed38",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-AsynchronousLambdaFunctionsStack-Co-90329509fd64"
+          },
+          "LogicalResourceId": "CognitoPreTokenGeneration2C2A7838",
+          "PhysicalResourceId": "task-board-prod-AsynchronousLambdaFunctionsStack-Co-90329509fd64",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:logs:us-east-1:111111111111:log-group:task-board-prod-AsynchronousLambdaFunctionsStack-CognitoPreTokenGenerationLogGroupC3E5E6CD-693bc8c0cf38:*"
+          },
+          "LogicalResourceId": "CognitoPreTokenGenerationLogGroupC3E5E6CD",
+          "PhysicalResourceId": "task-board-prod-AsynchronousLambdaFunctionsStack-CognitoPreTokenGenerationLogGroupC3E5E6CD-693bc8c0cf38",
+          "ResourceType": "AWS::Logs::LogGroup"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-AsynchronousLambdaFunctionsStack-Co-3710a9439d61",
+            "RoleId": "AROA4F60CC4E091DDCB5E"
+          },
+          "LogicalResourceId": "CognitoPostConfirmationTriggerServiceRole24A55050",
+          "PhysicalResourceId": "task-board-prod-AsynchronousLambdaFunctionsStack-Co-3710a9439d61",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "CognitoPostConfirmationTriggerServiceRoleDefaultPolicy2E394FBD",
+          "PhysicalResourceId": "CognitoPostConfirmationTriggerServiceRoleDefaultPolicy2E394FBD-0f94663f9c5a",
+          "ResourceType": "AWS::IAM::Policy"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-AsynchronousLambdaFunctionsStack-Co-d9de1907e94f"
+          },
+          "LogicalResourceId": "CognitoPostConfirmationTrigger4D3D4648",
+          "PhysicalResourceId": "task-board-prod-AsynchronousLambdaFunctionsStack-Co-d9de1907e94f",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:logs:us-east-1:111111111111:log-group:task-board-prod-AsynchronousLambdaFunctionsStack-CognitoPostConfirmationTriggerLogGroupF7D72C65-9293970f9a97:*"
+          },
+          "LogicalResourceId": "CognitoPostConfirmationTriggerLogGroupF7D72C65",
+          "PhysicalResourceId": "task-board-prod-AsynchronousLambdaFunctionsStack-CognitoPostConfirmationTriggerLogGroupF7D72C65-9293970f9a97",
+          "ResourceType": "AWS::Logs::LogGroup"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-AsynchronousLambdaFunctionsStack-In-eb041740585b",
+            "RoleId": "AROA34084A2970D481F42"
+          },
+          "LogicalResourceId": "InvocationTestStepServiceRole0968F6B1",
+          "PhysicalResourceId": "task-board-prod-AsynchronousLambdaFunctionsStack-In-eb041740585b",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-AsynchronousLambdaFunctionsStack-In-fdc0e10289fc"
+          },
+          "LogicalResourceId": "InvocationTestStepC053A73A",
+          "PhysicalResourceId": "task-board-prod-AsynchronousLambdaFunctionsStack-In-fdc0e10289fc",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:logs:us-east-1:111111111111:log-group:task-board-prod-AsynchronousLambdaFunctionsStack-InvocationTestStepLogGroup98E3D3B1-e28c6c942d40:*"
+          },
+          "LogicalResourceId": "InvocationTestStepLogGroup98E3D3B1",
+          "PhysicalResourceId": "task-board-prod-AsynchronousLambdaFunctionsStack-InvocationTestStepLogGroup98E3D3B1-e28c6c942d40",
+          "ResourceType": "AWS::Logs::LogGroup"
+        }
+      ],
+      "StackId": "arn:aws:cloudformation:us-east-1:111111111111:stack/task-board-prod-AsynchronousLambdaFunctionsStack/25cfd5db-d667-c5e5-7095-4dc7b4c84d11",
+      "StackName": "task-board-prod-AsynchronousLambdaFunctionsStack",
+      "StackStatus": "CREATE_COMPLETE",
+      "Tags": [
+        {
+          "Key": "framework:app-id",
+          "Value": "3b8f6c8e-6329-4202-8ba3-4967a0cf7312"
+        },
+        {
+          "Key": "framework:contract",
+          "Value": "2"
+        },
+        {
+          "Key": "framework:deployment",
+          "Value": "task-board-prod"
+        },
+        {
+          "Key": "framework:mode",
+          "Value": "prod"
+        },
+        {
+          "Key": "framework:owner",
+          "Value": "matts-aws-framework"
+        },
+        {
+          "Key": "framework:stage",
+          "Value": "prod"
+        }
+      ],
+      "templateFile": "task-board-prod-AsynchronousLambdaFunctionsStack.template.json"
+    },
+    {
+      "CreationTime": "2026-01-01T00:00:00.000Z",
+      "DisableRollback": false,
+      "DriftInformation": {
+        "StackDriftStatus": "NOT_CHECKED"
+      },
+      "LastUpdatedTime": "2026-01-01T00:00:00.000Z",
+      "Outputs": [
+        {
+          "OutputKey": "UserPoolId",
+          "OutputValue": "us-east-1_bDHfJJBfB"
+        },
+        {
+          "OutputKey": "UserPoolClientId",
+          "OutputValue": "554a1be51a6828bba2ec7a0dca"
+        },
+        {
+          "ExportName": "task-board-prod-CognitoStack:UserPoolDomainUrl",
+          "OutputKey": "UserPoolDomainUrl",
+          "OutputValue": "https://task-board-prod-111111111111-us-east-1.auth.us-east-1.amazoncognito.com"
+        },
+        {
+          "Description": "Redirect URI to register with each external sign-in provider (Google, Microsoft, Meta).",
+          "ExportName": "task-board-prod-CognitoStack:OAuthProviderRedirectUri",
+          "OutputKey": "OAuthProviderRedirectUri",
+          "OutputValue": "https://task-board-prod-111111111111-us-east-1.auth.us-east-1.amazoncognito.com/oauth2/idpresponse"
+        },
+        {
+          "Description": "Federated sign-in providers this pool accepts: google, microsoft and meta, comma-separated, or none.",
+          "OutputKey": "SignInProviders",
+          "OutputValue": "none"
+        },
+        {
+          "Description": "framework:deployment:v1",
+          "OutputKey": "FrameworkDeployment",
+          "OutputValue": "{\"version\":1,\"deployment\":\"task-board-prod\",\"mode\":\"prod\",\"account\":\"111111111111\",\"region\":\"us-east-1\"}"
+        },
+        {
+          "ExportName": "task-board-prod-CognitoStack:ExportsOutputRefUserPool6BA7E5F296FD7236",
+          "OutputKey": "ExportsOutputRefUserPool6BA7E5F296FD7236",
+          "OutputValue": "us-east-1_bDHfJJBfB"
+        },
+        {
+          "ExportName": "task-board-prod-CognitoStack:ExportsOutputRefUserPoolClient2F5918F753847A55",
+          "OutputKey": "ExportsOutputRefUserPoolClient2F5918F753847A55",
+          "OutputValue": "554a1be51a6828bba2ec7a0dca"
+        },
+        {
+          "ExportName": "task-board-prod-CognitoStack:ExportsOutputRefUserPoolUserPoolDomain9F01E991C1F75B8B",
+          "OutputKey": "ExportsOutputRefUserPoolUserPoolDomain9F01E991C1F75B8B",
+          "OutputValue": "task-board-prod-111111111111-us-east-1"
+        },
+        {
+          "ExportName": "task-board-prod-CognitoStack:ExportsOutputFnGetAttUserPool6BA7E5F2Arn686ACC00",
+          "OutputKey": "ExportsOutputFnGetAttUserPool6BA7E5F2Arn686ACC00",
+          "OutputValue": "arn:aws:cognito-idp:us-east-1:111111111111:userpool/us-east-1_bDHfJJBfB"
+        }
+      ],
+      "Parameters": [
+        {
+          "ParameterKey": "BootstrapVersion",
+          "ParameterValue": "/cdk-bootstrap/hnb659fds/version"
+        }
+      ],
+      "Resources": [
+        {
+          "Attributes": {},
+          "LogicalResourceId": "UserPoolPreSignUpCognito3AFF8F1F",
+          "PhysicalResourceId": "UserPoolPreSignUpCognito3AFF8F1F-faf9f88bbf99",
+          "ResourceType": "AWS::Lambda::Permission"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "UserPoolCustomMessageCognitoF0A0255B",
+          "PhysicalResourceId": "UserPoolCustomMessageCognitoF0A0255B-c93ef15eb4ef",
+          "ResourceType": "AWS::Lambda::Permission"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "UserPoolPostConfirmationCognito0E6001F8",
+          "PhysicalResourceId": "UserPoolPostConfirmationCognito0E6001F8-cd4e6ffe64d5",
+          "ResourceType": "AWS::Lambda::Permission"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "UserPoolPreTokenGenerationCognito84D0CADA",
+          "PhysicalResourceId": "UserPoolPreTokenGenerationCognito84D0CADA-c8e162ee66fe",
+          "ResourceType": "AWS::Lambda::Permission"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:cognito-idp:us-east-1:111111111111:userpool/us-east-1_bDHfJJBfB",
+            "ProviderName": "cognito-idp.us-east-1.amazonaws.com/us-east-1_bDHfJJBfB",
+            "ProviderURL": "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_bDHfJJBfB",
+            "UserPoolId": "us-east-1_bDHfJJBfB"
+          },
+          "LogicalResourceId": "UserPool6BA7E5F2",
+          "PhysicalResourceId": "us-east-1_bDHfJJBfB",
+          "ResourceType": "AWS::Cognito::UserPool"
+        },
+        {
+          "Attributes": {
+            "CloudFrontDistribution": "691991fb7d02e3.cloudfront.net"
+          },
+          "LogicalResourceId": "UserPoolUserPoolDomain9F01E991",
+          "PhysicalResourceId": "task-board-prod-111111111111-us-east-1",
+          "ResourceType": "AWS::Cognito::UserPoolDomain"
+        },
+        {
+          "Attributes": {
+            "ClientId": "554a1be51a6828bba2ec7a0dca",
+            "Name": "UserPoolClient2F5918F7"
+          },
+          "LogicalResourceId": "UserPoolClient2F5918F7",
+          "PhysicalResourceId": "554a1be51a6828bba2ec7a0dca",
+          "ResourceType": "AWS::Cognito::UserPoolClient"
+        }
+      ],
+      "StackId": "arn:aws:cloudformation:us-east-1:111111111111:stack/task-board-prod-CognitoStack/68fa743c-4149-5557-7048-d54216b73008",
+      "StackName": "task-board-prod-CognitoStack",
+      "StackStatus": "CREATE_COMPLETE",
+      "Tags": [
+        {
+          "Key": "area",
+          "Value": "auth"
+        },
+        {
+          "Key": "framework:app-id",
+          "Value": "3b8f6c8e-6329-4202-8ba3-4967a0cf7312"
+        },
+        {
+          "Key": "framework:contract",
+          "Value": "2"
+        },
+        {
+          "Key": "framework:deployment",
+          "Value": "task-board-prod"
+        },
+        {
+          "Key": "framework:mode",
+          "Value": "prod"
+        },
+        {
+          "Key": "framework:owner",
+          "Value": "matts-aws-framework"
+        },
+        {
+          "Key": "framework:stage",
+          "Value": "prod"
+        }
+      ],
+      "templateFile": "task-board-prod-CognitoStack.template.json"
+    },
+    {
+      "CreationTime": "2026-01-01T00:00:00.000Z",
+      "DisableRollback": false,
+      "DriftInformation": {
+        "StackDriftStatus": "NOT_CHECKED"
+      },
+      "LastUpdatedTime": "2026-01-01T00:00:00.000Z",
+      "Outputs": [
+        {
+          "Description": "framework:deployment:v1",
+          "OutputKey": "FrameworkDeployment",
+          "OutputValue": "{\"version\":1,\"deployment\":\"task-board-prod\",\"mode\":\"prod\",\"account\":\"111111111111\",\"region\":\"us-east-1\"}"
+        }
+      ],
+      "Parameters": [
+        {
+          "ParameterKey": "BootstrapVersion",
+          "ParameterValue": "/cdk-bootstrap/hnb659fds/version"
+        }
+      ],
+      "Resources": [
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-CustomResourceLambdaFunctionsStack-1889f32665c8",
+            "RoleId": "AROAB9D3A00DF61E1603F"
+          },
+          "LogicalResourceId": "StackHookExampleServiceRole595C0381",
+          "PhysicalResourceId": "task-board-prod-CustomResourceLambdaFunctionsStack-1889f32665c8",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-CustomResourceLambdaFunctionsStack-5a82c423cdc0"
+          },
+          "LogicalResourceId": "StackHookExampleD83D6088",
+          "PhysicalResourceId": "task-board-prod-CustomResourceLambdaFunctionsStack-5a82c423cdc0",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:logs:us-east-1:111111111111:log-group:task-board-prod-CustomResourceLambdaFunctionsStack-StackHookExampleLogGroup67E96FC4-2ffff88e9ed1:*"
+          },
+          "LogicalResourceId": "StackHookExampleLogGroup67E96FC4",
+          "PhysicalResourceId": "task-board-prod-CustomResourceLambdaFunctionsStack-StackHookExampleLogGroup67E96FC4-2ffff88e9ed1",
+          "ResourceType": "AWS::Logs::LogGroup"
+        }
+      ],
+      "StackId": "arn:aws:cloudformation:us-east-1:111111111111:stack/task-board-prod-CustomResourceLambdaFunctionsStack/2874915a-3a37-5e26-4dd1-eae255382a97",
+      "StackName": "task-board-prod-CustomResourceLambdaFunctionsStack",
+      "StackStatus": "CREATE_COMPLETE",
+      "Tags": [
+        {
+          "Key": "framework:app-id",
+          "Value": "3b8f6c8e-6329-4202-8ba3-4967a0cf7312"
+        },
+        {
+          "Key": "framework:contract",
+          "Value": "2"
+        },
+        {
+          "Key": "framework:deployment",
+          "Value": "task-board-prod"
+        },
+        {
+          "Key": "framework:mode",
+          "Value": "prod"
+        },
+        {
+          "Key": "framework:owner",
+          "Value": "matts-aws-framework"
+        },
+        {
+          "Key": "framework:stage",
+          "Value": "prod"
+        }
+      ],
+      "templateFile": "task-board-prod-CustomResourceLambdaFunctionsStack.template.json"
+    },
+    {
+      "CreationTime": "2026-01-01T00:00:00.000Z",
+      "DisableRollback": false,
+      "DriftInformation": {
+        "StackDriftStatus": "NOT_CHECKED"
+      },
+      "LastUpdatedTime": "2026-01-01T00:00:00.000Z",
+      "Outputs": [
+        {
+          "Description": "framework:deployment:v1",
+          "OutputKey": "FrameworkDeployment",
+          "OutputValue": "{\"version\":1,\"deployment\":\"task-board-prod\",\"mode\":\"prod\",\"account\":\"111111111111\",\"region\":\"us-east-1\"}"
+        },
+        {
+          "ExportName": "task-board-prod-WorkflowsStack:ExportsOutputFnGetAttAgentCoreRuntimesExampleAgentE0FC9998AgentRuntimeArn331FDCC0",
+          "OutputKey": "ExportsOutputFnGetAttAgentCoreRuntimesExampleAgentE0FC9998AgentRuntimeArn331FDCC0",
+          "OutputValue": "arn:aws:bedrockagentcore:us-east-1:111111111111:runtime/AgentCoreRuntimesExampleAgentE0FC9998-3ca8a0f2e435"
+        }
+      ],
+      "Parameters": [
+        {
+          "ParameterKey": "BootstrapVersion",
+          "ParameterValue": "/cdk-bootstrap/hnb659fds/version"
+        }
+      ],
+      "Resources": [
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-WorkflowsStack-AgentCoreToolsAddNum-f9624c6c441c",
+            "RoleId": "AROA2EBF956D046577873"
+          },
+          "LogicalResourceId": "AgentCoreToolsAddNumbersServiceRole3973FAF5",
+          "PhysicalResourceId": "task-board-prod-WorkflowsStack-AgentCoreToolsAddNum-f9624c6c441c",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-WorkflowsStack-AgentCoreToolsAddNum-4e22004a706c"
+          },
+          "LogicalResourceId": "AgentCoreToolsAddNumbersE367698F",
+          "PhysicalResourceId": "task-board-prod-WorkflowsStack-AgentCoreToolsAddNum-4e22004a706c",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:logs:us-east-1:111111111111:log-group:task-board-prod-WorkflowsStack-AgentCoreToolsAddNumbersLogGroup667F1C50-420e58c66818:*"
+          },
+          "LogicalResourceId": "AgentCoreToolsAddNumbersLogGroup667F1C50",
+          "PhysicalResourceId": "task-board-prod-WorkflowsStack-AgentCoreToolsAddNumbersLogGroup667F1C50-420e58c66818",
+          "ResourceType": "AWS::Logs::LogGroup"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-WorkflowsStack-AgentCoreToolsMultip-120a977bb78c",
+            "RoleId": "AROAAA54F36233B56A03D"
+          },
+          "LogicalResourceId": "AgentCoreToolsMultiplyNumbersServiceRoleB7443356",
+          "PhysicalResourceId": "task-board-prod-WorkflowsStack-AgentCoreToolsMultip-120a977bb78c",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-WorkflowsStack-AgentCoreToolsMultip-3a27d0b8d4c6"
+          },
+          "LogicalResourceId": "AgentCoreToolsMultiplyNumbers483B0242",
+          "PhysicalResourceId": "task-board-prod-WorkflowsStack-AgentCoreToolsMultip-3a27d0b8d4c6",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:logs:us-east-1:111111111111:log-group:task-board-prod-WorkflowsStack-AgentCoreToolsMultiplyNumbersLogGroup3EB87BDE-bdc8ef7205fd:*"
+          },
+          "LogicalResourceId": "AgentCoreToolsMultiplyNumbersLogGroup3EB87BDE",
+          "PhysicalResourceId": "task-board-prod-WorkflowsStack-AgentCoreToolsMultiplyNumbersLogGroup3EB87BDE-bdc8ef7205fd",
+          "ResourceType": "AWS::Logs::LogGroup"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-WorkflowsStack-AgentCoreGatewaysExa-33de5cf0376d",
+            "RoleId": "AROAC892E906895400FB5"
+          },
+          "LogicalResourceId": "AgentCoreGatewaysExampleAgentServiceRole69F262F8",
+          "PhysicalResourceId": "task-board-prod-WorkflowsStack-AgentCoreGatewaysExa-33de5cf0376d",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "AgentCoreGatewaysExampleAgentServiceRoleDefaultPolicyEDC906C4",
+          "PhysicalResourceId": "AgentCoreGatewaysExampleAgentServiceRoleDefaultPolicyEDC906C4-7c3338c11e8b",
+          "ResourceType": "AWS::IAM::Policy"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "AgentCoreGatewaysExampleAgent9A33C57F",
+          "PhysicalResourceId": "AgentCoreGatewaysExampleAgent9A33C57F-cfd4073d5235",
+          "ResourceType": "AWS::BedrockAgentCore::Gateway"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "AgentCoreGatewaysExampleAgentTargetaddnumbers2D4915AC",
+          "PhysicalResourceId": "AgentCoreGatewaysExampleAgentTargetaddnumbers2D4915AC-071d36c9caec",
+          "ResourceType": "AWS::BedrockAgentCore::GatewayTarget"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "AgentCoreGatewaysExampleAgentTargetmultiplynumbersCE58C6E2",
+          "PhysicalResourceId": "AgentCoreGatewaysExampleAgentTargetmultiplynumbersCE58C6E2-970f0cbe2d0c",
+          "ResourceType": "AWS::BedrockAgentCore::GatewayTarget"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-WorkflowsStack-AgentCoreRuntimesExa-6bc08479c3a3",
+            "RoleId": "AROA5ABF4BDA49885AA76"
+          },
+          "LogicalResourceId": "AgentCoreRuntimesExampleAgentExecutionRole2F719936",
+          "PhysicalResourceId": "task-board-prod-WorkflowsStack-AgentCoreRuntimesExa-6bc08479c3a3",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "AgentCoreRuntimesExampleAgentExecutionRoleDefaultPolicy43910A0E",
+          "PhysicalResourceId": "AgentCoreRuntimesExampleAgentExecutionRoleDefaultPolicy43910A0E-1b0b3067ea60",
+          "ResourceType": "AWS::IAM::Policy"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "AgentCoreRuntimesExampleAgentE0FC9998",
+          "PhysicalResourceId": "AgentCoreRuntimesExampleAgentE0FC9998-3ca8a0f2e435",
+          "ResourceType": "AWS::BedrockAgentCore::Runtime"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-WorkflowsStack-AgentCoreRuntimeMeta-9e8db6e4924b",
+            "RoleId": "AROA55A0C1C44E4358B04"
+          },
+          "LogicalResourceId": "AgentCoreRuntimeMetadataHandlerServiceRoleAA7644CD",
+          "PhysicalResourceId": "task-board-prod-WorkflowsStack-AgentCoreRuntimeMeta-9e8db6e4924b",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "AgentCoreRuntimeMetadataHandlerServiceRoleDefaultPolicyC45FECB2",
+          "PhysicalResourceId": "AgentCoreRuntimeMetadataHandlerServiceRoleDefaultPolicyC45FECB2-48cbf775d81a",
+          "ResourceType": "AWS::IAM::Policy"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-WorkflowsStack-AgentCoreRuntimeMeta-b4afafe6a0db"
+          },
+          "LogicalResourceId": "AgentCoreRuntimeMetadataHandler35EE6B2E",
+          "PhysicalResourceId": "task-board-prod-WorkflowsStack-AgentCoreRuntimeMeta-b4afafe6a0db",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:logs:us-east-1:111111111111:log-group:task-board-prod-WorkflowsStack-AgentCoreRuntimeMetadataHandlerLogGroupD260737E-b05eaafca56c:*"
+          },
+          "LogicalResourceId": "AgentCoreRuntimeMetadataHandlerLogGroupD260737E",
+          "PhysicalResourceId": "task-board-prod-WorkflowsStack-AgentCoreRuntimeMetadataHandlerLogGroupD260737E-b05eaafca56c",
+          "ResourceType": "AWS::Logs::LogGroup"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-WorkflowsStack-AgentCoreRuntimeMeta-5339bbc26753",
+            "RoleId": "AROAB4DAE0C7D3733C442"
+          },
+          "LogicalResourceId": "AgentCoreRuntimeMetadataCompletionServiceRole8E2E54BA",
+          "PhysicalResourceId": "task-board-prod-WorkflowsStack-AgentCoreRuntimeMeta-5339bbc26753",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "AgentCoreRuntimeMetadataCompletionServiceRoleDefaultPolicy72A83AC0",
+          "PhysicalResourceId": "AgentCoreRuntimeMetadataCompletionServiceRoleDefaultPolicy72A83AC0-63998e93eafc",
+          "ResourceType": "AWS::IAM::Policy"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-WorkflowsStack-AgentCoreRuntimeMeta-5a412dc52f95"
+          },
+          "LogicalResourceId": "AgentCoreRuntimeMetadataCompletion3A903611",
+          "PhysicalResourceId": "task-board-prod-WorkflowsStack-AgentCoreRuntimeMeta-5a412dc52f95",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:logs:us-east-1:111111111111:log-group:task-board-prod-WorkflowsStack-AgentCoreRuntimeMetadataCompletionLogGroupA6827A29-0d9d9513fd96:*"
+          },
+          "LogicalResourceId": "AgentCoreRuntimeMetadataCompletionLogGroupA6827A29",
+          "PhysicalResourceId": "task-board-prod-WorkflowsStack-AgentCoreRuntimeMetadataCompletionLogGroupA6827A29-0d9d9513fd96",
+          "ResourceType": "AWS::Logs::LogGroup"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-WorkflowsStack-AgentCoreRuntimeMeta-726ce03405b3",
+            "RoleId": "AROABE132B0B2F7E2AA27"
+          },
+          "LogicalResourceId": "AgentCoreRuntimeMetadataProviderframeworkonEventServiceRole19CE5AA2",
+          "PhysicalResourceId": "task-board-prod-WorkflowsStack-AgentCoreRuntimeMeta-726ce03405b3",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "AgentCoreRuntimeMetadataProviderframeworkonEventServiceRoleDefaultPolicyCA34B1D1",
+          "PhysicalResourceId": "AgentCoreRuntimeMetadataProviderframeworkonEventServiceRoleDefaultPolicyCA34B1D1-a6d9cbe00e8e",
+          "ResourceType": "AWS::IAM::Policy"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-WorkflowsStack-AgentCoreRuntimeMeta-f3e80ee9f12f"
+          },
+          "LogicalResourceId": "AgentCoreRuntimeMetadataProviderframeworkonEventD802ABFA",
+          "PhysicalResourceId": "task-board-prod-WorkflowsStack-AgentCoreRuntimeMeta-f3e80ee9f12f",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:logs:us-east-1:111111111111:log-group:task-board-prod-WorkflowsStack-AgentCoreRuntimeMetadataProviderframeworkonEventLogGroup40B59CDF-f60152d76491:*"
+          },
+          "LogicalResourceId": "AgentCoreRuntimeMetadataProviderframeworkonEventLogGroup40B59CDF",
+          "PhysicalResourceId": "task-board-prod-WorkflowsStack-AgentCoreRuntimeMetadataProviderframeworkonEventLogGroup40B59CDF-f60152d76491",
+          "ResourceType": "AWS::Logs::LogGroup"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-WorkflowsStack-AgentCoreRuntimeMeta-6fd4c6af7663",
+            "RoleId": "AROA31CEE08EEC6CCA06A"
+          },
+          "LogicalResourceId": "AgentCoreRuntimeMetadataProviderframeworkisCompleteServiceRole6274E47B",
+          "PhysicalResourceId": "task-board-prod-WorkflowsStack-AgentCoreRuntimeMeta-6fd4c6af7663",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "AgentCoreRuntimeMetadataProviderframeworkisCompleteServiceRoleDefaultPolicy0C1B7442",
+          "PhysicalResourceId": "AgentCoreRuntimeMetadataProviderframeworkisCompleteServiceRoleDefaultPolicy0C1B7442-49772466ad08",
+          "ResourceType": "AWS::IAM::Policy"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-WorkflowsStack-AgentCoreRuntimeMeta-e6a399708a12"
+          },
+          "LogicalResourceId": "AgentCoreRuntimeMetadataProviderframeworkisComplete9861A142",
+          "PhysicalResourceId": "task-board-prod-WorkflowsStack-AgentCoreRuntimeMeta-e6a399708a12",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:logs:us-east-1:111111111111:log-group:task-board-prod-WorkflowsStack-AgentCoreRuntimeMetadataProviderframeworkisCompleteLogGroup113887C0-98ee6777e339:*"
+          },
+          "LogicalResourceId": "AgentCoreRuntimeMetadataProviderframeworkisCompleteLogGroup113887C0",
+          "PhysicalResourceId": "task-board-prod-WorkflowsStack-AgentCoreRuntimeMetadataProviderframeworkisCompleteLogGroup113887C0-98ee6777e339",
+          "ResourceType": "AWS::Logs::LogGroup"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-WorkflowsStack-AgentCoreRuntimeMeta-a3a059c9d546",
+            "RoleId": "AROA80FFE750E7B53A2FF"
+          },
+          "LogicalResourceId": "AgentCoreRuntimeMetadataProviderframeworkonTimeoutServiceRoleB68263E5",
+          "PhysicalResourceId": "task-board-prod-WorkflowsStack-AgentCoreRuntimeMeta-a3a059c9d546",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "AgentCoreRuntimeMetadataProviderframeworkonTimeoutServiceRoleDefaultPolicyF53ADE31",
+          "PhysicalResourceId": "AgentCoreRuntimeMetadataProviderframeworkonTimeoutServiceRoleDefaultPolicyF53ADE31-8137e8889e65",
+          "ResourceType": "AWS::IAM::Policy"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-WorkflowsStack-AgentCoreRuntimeMeta-fb5915898843"
+          },
+          "LogicalResourceId": "AgentCoreRuntimeMetadataProviderframeworkonTimeout80FABEDD",
+          "PhysicalResourceId": "task-board-prod-WorkflowsStack-AgentCoreRuntimeMeta-fb5915898843",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:logs:us-east-1:111111111111:log-group:task-board-prod-WorkflowsStack-AgentCoreRuntimeMetadataProviderframeworkonTimeoutLogGroupB8A5A43D-2d109e6c8926:*"
+          },
+          "LogicalResourceId": "AgentCoreRuntimeMetadataProviderframeworkonTimeoutLogGroupB8A5A43D",
+          "PhysicalResourceId": "task-board-prod-WorkflowsStack-AgentCoreRuntimeMetadataProviderframeworkonTimeoutLogGroupB8A5A43D-2d109e6c8926",
+          "ResourceType": "AWS::Logs::LogGroup"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-WorkflowsStack-AgentCoreRuntimeMeta-7e550f8fb840",
+            "RoleId": "AROA647464A25079E3344"
+          },
+          "LogicalResourceId": "AgentCoreRuntimeMetadataProviderwaiterstatemachineRoleD2CFE372",
+          "PhysicalResourceId": "task-board-prod-WorkflowsStack-AgentCoreRuntimeMeta-7e550f8fb840",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "AgentCoreRuntimeMetadataProviderwaiterstatemachineRoleDefaultPolicy6A7F7F07",
+          "PhysicalResourceId": "AgentCoreRuntimeMetadataProviderwaiterstatemachineRoleDefaultPolicy6A7F7F07-2a0e13da5efd",
+          "ResourceType": "AWS::IAM::Policy"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "AgentCoreRuntimeMetadataProviderwaiterstatemachine300B21AC",
+          "PhysicalResourceId": "AgentCoreRuntimeMetadataProviderwaiterstatemachine300B21AC-bdc5fdc4d4f6",
+          "ResourceType": "AWS::StepFunctions::StateMachine"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "AgentCoreRuntimeMetadataRuntimesExampleAgentC6C12D5F",
+          "PhysicalResourceId": "AgentCoreRuntimeMetadataRuntimesExampleAgentC6C12D5F-4ceead8d4894",
+          "ResourceType": "AWS::CloudFormation::CustomResource"
+        }
+      ],
+      "StackId": "arn:aws:cloudformation:us-east-1:111111111111:stack/task-board-prod-WorkflowsStack/04a8825a-9774-a11c-51d6-e93654d27103",
+      "StackName": "task-board-prod-WorkflowsStack",
+      "StackStatus": "CREATE_COMPLETE",
+      "Tags": [
+        {
+          "Key": "framework:app-id",
+          "Value": "3b8f6c8e-6329-4202-8ba3-4967a0cf7312"
+        },
+        {
+          "Key": "framework:contract",
+          "Value": "2"
+        },
+        {
+          "Key": "framework:deployment",
+          "Value": "task-board-prod"
+        },
+        {
+          "Key": "framework:mode",
+          "Value": "prod"
+        },
+        {
+          "Key": "framework:owner",
+          "Value": "matts-aws-framework"
+        },
+        {
+          "Key": "framework:stage",
+          "Value": "prod"
+        }
+      ],
+      "templateFile": "task-board-prod-WorkflowsStack.template.json"
+    },
+    {
+      "CreationTime": "2026-01-01T00:00:00.000Z",
+      "DisableRollback": false,
+      "DriftInformation": {
+        "StackDriftStatus": "NOT_CHECKED"
+      },
+      "LastUpdatedTime": "2026-01-01T00:00:00.000Z",
+      "Outputs": [
+        {
+          "OutputKey": "SignInLambdaArn",
+          "OutputValue": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-SynchronousLambdaFunctionsStack-Sig-a588b443d77a"
+        },
+        {
+          "OutputKey": "SignOutLambdaArn",
+          "OutputValue": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-SynchronousLambdaFunctionsStack-Sig-4eacc79e77be"
+        },
+        {
+          "OutputKey": "OAuthCallbackLambdaArn",
+          "OutputValue": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-SynchronousLambdaFunctionsStack-OAu-35fcefa049af"
+        },
+        {
+          "OutputKey": "VerifySessionLambdaArn",
+          "OutputValue": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-SynchronousLambdaFunctionsStack-Ver-d4794c97ef7c"
+        },
+        {
+          "OutputKey": "RefreshLambdaArn",
+          "OutputValue": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-SynchronousLambdaFunctionsStack-Ref-57878ff49e54"
+        },
+        {
+          "Description": "framework:deployment:v1",
+          "OutputKey": "FrameworkDeployment",
+          "OutputValue": "{\"version\":1,\"deployment\":\"task-board-prod\",\"mode\":\"prod\",\"account\":\"111111111111\",\"region\":\"us-east-1\"}"
+        },
+        {
+          "ExportName": "task-board-prod-SynchronousLambdaFunctionsStack:ExportsOutputFnGetAttSignIn1BF1EF28Arn7A5D3E70",
+          "OutputKey": "ExportsOutputFnGetAttSignIn1BF1EF28Arn7A5D3E70",
+          "OutputValue": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-SynchronousLambdaFunctionsStack-Sig-a588b443d77a"
+        },
+        {
+          "ExportName": "task-board-prod-SynchronousLambdaFunctionsStack:ExportsOutputFnGetAttSignOutFA8625B9ArnCE207530",
+          "OutputKey": "ExportsOutputFnGetAttSignOutFA8625B9ArnCE207530",
+          "OutputValue": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-SynchronousLambdaFunctionsStack-Sig-4eacc79e77be"
+        },
+        {
+          "ExportName": "task-board-prod-SynchronousLambdaFunctionsStack:ExportsOutputFnGetAttOAuthCallbackFB8A256BArnEB437DA1",
+          "OutputKey": "ExportsOutputFnGetAttOAuthCallbackFB8A256BArnEB437DA1",
+          "OutputValue": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-SynchronousLambdaFunctionsStack-OAu-35fcefa049af"
+        },
+        {
+          "ExportName": "task-board-prod-SynchronousLambdaFunctionsStack:ExportsOutputFnGetAttVerifySessionB9D9A221ArnCC65A9F6",
+          "OutputKey": "ExportsOutputFnGetAttVerifySessionB9D9A221ArnCC65A9F6",
+          "OutputValue": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-SynchronousLambdaFunctionsStack-Ver-d4794c97ef7c"
+        },
+        {
+          "ExportName": "task-board-prod-SynchronousLambdaFunctionsStack:ExportsOutputFnGetAttRefresh684FB233Arn0D282A58",
+          "OutputKey": "ExportsOutputFnGetAttRefresh684FB233Arn0D282A58",
+          "OutputValue": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-SynchronousLambdaFunctionsStack-Ref-57878ff49e54"
+        },
+        {
+          "ExportName": "task-board-prod-SynchronousLambdaFunctionsStack:ExportsOutputFnGetAttMfa7969233BArn964DC988",
+          "OutputKey": "ExportsOutputFnGetAttMfa7969233BArn964DC988",
+          "OutputValue": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-SynchronousLambdaFunctionsStack-Mfa-0325a2c922f3"
+        },
+        {
+          "ExportName": "task-board-prod-SynchronousLambdaFunctionsStack:ExportsOutputFnGetAttGraphQLApi6F81E747Arn05E986F8",
+          "OutputKey": "ExportsOutputFnGetAttGraphQLApi6F81E747Arn05E986F8",
+          "OutputValue": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-SynchronousLambdaFunctionsStack-Gra-0e9b2367cfae"
+        },
+        {
+          "ExportName": "task-board-prod-SynchronousLambdaFunctionsStack:ExportsOutputFnGetAttPythonExample38E5DE1BArn85AF793E",
+          "OutputKey": "ExportsOutputFnGetAttPythonExample38E5DE1BArn85AF793E",
+          "OutputValue": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-SynchronousLambdaFunctionsStack-Pyt-90e7c6b3f87c"
+        },
+        {
+          "ExportName": "task-board-prod-SynchronousLambdaFunctionsStack:ExportsOutputFnGetAttDemoBoardCE6234CCArnC141F288",
+          "OutputKey": "ExportsOutputFnGetAttDemoBoardCE6234CCArnC141F288",
+          "OutputValue": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-SynchronousLambdaFunctionsStack-Dem-d628f5a06eed"
+        },
+        {
+          "ExportName": "task-board-prod-SynchronousLambdaFunctionsStack:ExportsOutputFnGetAttDemoTasksD0ABC419ArnEF2C6CA8",
+          "OutputKey": "ExportsOutputFnGetAttDemoTasksD0ABC419ArnEF2C6CA8",
+          "OutputValue": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-SynchronousLambdaFunctionsStack-Dem-08ed824b5bf2"
+        },
+        {
+          "ExportName": "task-board-prod-SynchronousLambdaFunctionsStack:ExportsOutputFnGetAttTestRunTaskB52BB026Arn162A6BF7",
+          "OutputKey": "ExportsOutputFnGetAttTestRunTaskB52BB026Arn162A6BF7",
+          "OutputValue": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-SynchronousLambdaFunctionsStack-Tes-c0b1f7342412"
+        }
+      ],
+      "Parameters": [
+        {
+          "ParameterKey": "BootstrapVersion",
+          "ParameterValue": "/cdk-bootstrap/hnb659fds/version"
+        }
+      ],
+      "Resources": [
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-SynchronousLambdaFunctionsStack-Sig-2ae881b2f633",
+            "RoleId": "AROA36F40EE728908B800"
+          },
+          "LogicalResourceId": "SignInServiceRoleD18D92A2",
+          "PhysicalResourceId": "task-board-prod-SynchronousLambdaFunctionsStack-Sig-2ae881b2f633",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-SynchronousLambdaFunctionsStack-Sig-a588b443d77a"
+          },
+          "LogicalResourceId": "SignIn1BF1EF28",
+          "PhysicalResourceId": "task-board-prod-SynchronousLambdaFunctionsStack-Sig-a588b443d77a",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:logs:us-east-1:111111111111:log-group:task-board-prod-SynchronousLambdaFunctionsStack-SignInLogGroupBBCA4EEA-cb73aee393c5:*"
+          },
+          "LogicalResourceId": "SignInLogGroupBBCA4EEA",
+          "PhysicalResourceId": "task-board-prod-SynchronousLambdaFunctionsStack-SignInLogGroupBBCA4EEA-cb73aee393c5",
+          "ResourceType": "AWS::Logs::LogGroup"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-SynchronousLambdaFunctionsStack-Sig-e9c8c2852455",
+            "RoleId": "AROA06D7253BF90E19A5A"
+          },
+          "LogicalResourceId": "SignOutServiceRole9809CE27",
+          "PhysicalResourceId": "task-board-prod-SynchronousLambdaFunctionsStack-Sig-e9c8c2852455",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-SynchronousLambdaFunctionsStack-Sig-4eacc79e77be"
+          },
+          "LogicalResourceId": "SignOutFA8625B9",
+          "PhysicalResourceId": "task-board-prod-SynchronousLambdaFunctionsStack-Sig-4eacc79e77be",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:logs:us-east-1:111111111111:log-group:task-board-prod-SynchronousLambdaFunctionsStack-SignOutLogGroup801A0565-c2be2848dcae:*"
+          },
+          "LogicalResourceId": "SignOutLogGroup801A0565",
+          "PhysicalResourceId": "task-board-prod-SynchronousLambdaFunctionsStack-SignOutLogGroup801A0565-c2be2848dcae",
+          "ResourceType": "AWS::Logs::LogGroup"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-SynchronousLambdaFunctionsStack-OAu-0a80783f3f13",
+            "RoleId": "AROA9E0DDF1C86B389B6F"
+          },
+          "LogicalResourceId": "OAuthCallbackServiceRole52AEA1FB",
+          "PhysicalResourceId": "task-board-prod-SynchronousLambdaFunctionsStack-OAu-0a80783f3f13",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "OAuthCallbackServiceRoleDefaultPolicy1943554A",
+          "PhysicalResourceId": "OAuthCallbackServiceRoleDefaultPolicy1943554A-ba0e9f271d2b",
+          "ResourceType": "AWS::IAM::Policy"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-SynchronousLambdaFunctionsStack-OAu-35fcefa049af"
+          },
+          "LogicalResourceId": "OAuthCallbackFB8A256B",
+          "PhysicalResourceId": "task-board-prod-SynchronousLambdaFunctionsStack-OAu-35fcefa049af",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:logs:us-east-1:111111111111:log-group:task-board-prod-SynchronousLambdaFunctionsStack-OAuthCallbackLogGroupCFE686A4-14734ed767ad:*"
+          },
+          "LogicalResourceId": "OAuthCallbackLogGroupCFE686A4",
+          "PhysicalResourceId": "task-board-prod-SynchronousLambdaFunctionsStack-OAuthCallbackLogGroupCFE686A4-14734ed767ad",
+          "ResourceType": "AWS::Logs::LogGroup"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-SynchronousLambdaFunctionsStack-Ver-9a4bb6bfe9f5",
+            "RoleId": "AROAF2F999CA99A24AE1A"
+          },
+          "LogicalResourceId": "VerifySessionServiceRole5F44621F",
+          "PhysicalResourceId": "task-board-prod-SynchronousLambdaFunctionsStack-Ver-9a4bb6bfe9f5",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-SynchronousLambdaFunctionsStack-Ver-d4794c97ef7c"
+          },
+          "LogicalResourceId": "VerifySessionB9D9A221",
+          "PhysicalResourceId": "task-board-prod-SynchronousLambdaFunctionsStack-Ver-d4794c97ef7c",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:logs:us-east-1:111111111111:log-group:task-board-prod-SynchronousLambdaFunctionsStack-VerifySessionLogGroup1BE7B559-5c1bdeb43491:*"
+          },
+          "LogicalResourceId": "VerifySessionLogGroup1BE7B559",
+          "PhysicalResourceId": "task-board-prod-SynchronousLambdaFunctionsStack-VerifySessionLogGroup1BE7B559-5c1bdeb43491",
+          "ResourceType": "AWS::Logs::LogGroup"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-SynchronousLambdaFunctionsStack-Ref-ca4f99ac8717",
+            "RoleId": "AROAF6E52D9038C169971"
+          },
+          "LogicalResourceId": "RefreshServiceRoleDBEA0331",
+          "PhysicalResourceId": "task-board-prod-SynchronousLambdaFunctionsStack-Ref-ca4f99ac8717",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-SynchronousLambdaFunctionsStack-Ref-57878ff49e54"
+          },
+          "LogicalResourceId": "Refresh684FB233",
+          "PhysicalResourceId": "task-board-prod-SynchronousLambdaFunctionsStack-Ref-57878ff49e54",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:logs:us-east-1:111111111111:log-group:task-board-prod-SynchronousLambdaFunctionsStack-RefreshLogGroup7A347EDF-f0f90976463f:*"
+          },
+          "LogicalResourceId": "RefreshLogGroup7A347EDF",
+          "PhysicalResourceId": "task-board-prod-SynchronousLambdaFunctionsStack-RefreshLogGroup7A347EDF-f0f90976463f",
+          "ResourceType": "AWS::Logs::LogGroup"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-SynchronousLambdaFunctionsStack-Mfa-da4ade4ec895",
+            "RoleId": "AROA93A936BA762D616FB"
+          },
+          "LogicalResourceId": "MfaServiceRole876CBB9D",
+          "PhysicalResourceId": "task-board-prod-SynchronousLambdaFunctionsStack-Mfa-da4ade4ec895",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "MfaServiceRoleDefaultPolicy23DA5686",
+          "PhysicalResourceId": "MfaServiceRoleDefaultPolicy23DA5686-c9f3fd9e07b5",
+          "ResourceType": "AWS::IAM::Policy"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-SynchronousLambdaFunctionsStack-Mfa-0325a2c922f3"
+          },
+          "LogicalResourceId": "Mfa7969233B",
+          "PhysicalResourceId": "task-board-prod-SynchronousLambdaFunctionsStack-Mfa-0325a2c922f3",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:logs:us-east-1:111111111111:log-group:task-board-prod-SynchronousLambdaFunctionsStack-MfaLogGroupCFD0F199-751c27e0aca4:*"
+          },
+          "LogicalResourceId": "MfaLogGroupCFD0F199",
+          "PhysicalResourceId": "task-board-prod-SynchronousLambdaFunctionsStack-MfaLogGroupCFD0F199-751c27e0aca4",
+          "ResourceType": "AWS::Logs::LogGroup"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-SynchronousLambdaFunctionsStack-Gra-f70eafd7fdc4",
+            "RoleId": "AROAD71743BBD921CD8A2"
+          },
+          "LogicalResourceId": "GraphQLApiServiceRole36610713",
+          "PhysicalResourceId": "task-board-prod-SynchronousLambdaFunctionsStack-Gra-f70eafd7fdc4",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "GraphQLApiServiceRoleDefaultPolicy90ADA7CC",
+          "PhysicalResourceId": "GraphQLApiServiceRoleDefaultPolicy90ADA7CC-7dc669ef06f1",
+          "ResourceType": "AWS::IAM::Policy"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-SynchronousLambdaFunctionsStack-Gra-0e9b2367cfae"
+          },
+          "LogicalResourceId": "GraphQLApi6F81E747",
+          "PhysicalResourceId": "task-board-prod-SynchronousLambdaFunctionsStack-Gra-0e9b2367cfae",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:logs:us-east-1:111111111111:log-group:task-board-prod-SynchronousLambdaFunctionsStack-GraphQLApiLogGroup34097FE4-746b55d11f1d:*"
+          },
+          "LogicalResourceId": "GraphQLApiLogGroup34097FE4",
+          "PhysicalResourceId": "task-board-prod-SynchronousLambdaFunctionsStack-GraphQLApiLogGroup34097FE4-746b55d11f1d",
+          "ResourceType": "AWS::Logs::LogGroup"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-SynchronousLambdaFunctionsStack-Pyt-f564e6b9c37e",
+            "RoleId": "AROA843BED37499CA2C12"
+          },
+          "LogicalResourceId": "PythonExampleServiceRoleA1518414",
+          "PhysicalResourceId": "task-board-prod-SynchronousLambdaFunctionsStack-Pyt-f564e6b9c37e",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-SynchronousLambdaFunctionsStack-Pyt-90e7c6b3f87c"
+          },
+          "LogicalResourceId": "PythonExample38E5DE1B",
+          "PhysicalResourceId": "task-board-prod-SynchronousLambdaFunctionsStack-Pyt-90e7c6b3f87c",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:logs:us-east-1:111111111111:log-group:task-board-prod-SynchronousLambdaFunctionsStack-PythonExampleLogGroup95288CC5-b30e5e311e29:*"
+          },
+          "LogicalResourceId": "PythonExampleLogGroup95288CC5",
+          "PhysicalResourceId": "task-board-prod-SynchronousLambdaFunctionsStack-PythonExampleLogGroup95288CC5-b30e5e311e29",
+          "ResourceType": "AWS::Logs::LogGroup"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-SynchronousLambdaFunctionsStack-Dem-b40a46be5325",
+            "RoleId": "AROA5070378C36B57A2F7"
+          },
+          "LogicalResourceId": "DemoBoardServiceRoleC8476BBD",
+          "PhysicalResourceId": "task-board-prod-SynchronousLambdaFunctionsStack-Dem-b40a46be5325",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "DemoBoardServiceRoleDefaultPolicy7ACF0E8C",
+          "PhysicalResourceId": "DemoBoardServiceRoleDefaultPolicy7ACF0E8C-c83579d49311",
+          "ResourceType": "AWS::IAM::Policy"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-SynchronousLambdaFunctionsStack-Dem-d628f5a06eed"
+          },
+          "LogicalResourceId": "DemoBoardCE6234CC",
+          "PhysicalResourceId": "task-board-prod-SynchronousLambdaFunctionsStack-Dem-d628f5a06eed",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:logs:us-east-1:111111111111:log-group:task-board-prod-SynchronousLambdaFunctionsStack-DemoBoardLogGroupF19D1086-6b6913544ccc:*"
+          },
+          "LogicalResourceId": "DemoBoardLogGroupF19D1086",
+          "PhysicalResourceId": "task-board-prod-SynchronousLambdaFunctionsStack-DemoBoardLogGroupF19D1086-6b6913544ccc",
+          "ResourceType": "AWS::Logs::LogGroup"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-SynchronousLambdaFunctionsStack-Dem-c24f46d5520e",
+            "RoleId": "AROA5FA5CA6FD85A75A80"
+          },
+          "LogicalResourceId": "DemoTasksServiceRoleB8E3C1B8",
+          "PhysicalResourceId": "task-board-prod-SynchronousLambdaFunctionsStack-Dem-c24f46d5520e",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "DemoTasksServiceRoleDefaultPolicy452C10F7",
+          "PhysicalResourceId": "DemoTasksServiceRoleDefaultPolicy452C10F7-5f77db5fd6b0",
+          "ResourceType": "AWS::IAM::Policy"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-SynchronousLambdaFunctionsStack-Dem-08ed824b5bf2"
+          },
+          "LogicalResourceId": "DemoTasksD0ABC419",
+          "PhysicalResourceId": "task-board-prod-SynchronousLambdaFunctionsStack-Dem-08ed824b5bf2",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:logs:us-east-1:111111111111:log-group:task-board-prod-SynchronousLambdaFunctionsStack-DemoTasksLogGroupF1CE8037-2e8558f3da94:*"
+          },
+          "LogicalResourceId": "DemoTasksLogGroupF1CE8037",
+          "PhysicalResourceId": "task-board-prod-SynchronousLambdaFunctionsStack-DemoTasksLogGroupF1CE8037-2e8558f3da94",
+          "ResourceType": "AWS::Logs::LogGroup"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-SynchronousLambdaFunctionsStack-Tes-310ad89d1ae9",
+            "RoleId": "AROADEEBDB269AEBDEDF6"
+          },
+          "LogicalResourceId": "TestRunTaskServiceRole0BF50693",
+          "PhysicalResourceId": "task-board-prod-SynchronousLambdaFunctionsStack-Tes-310ad89d1ae9",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "TestRunTaskServiceRoleDefaultPolicy9C10BDE2",
+          "PhysicalResourceId": "TestRunTaskServiceRoleDefaultPolicy9C10BDE2-9aa884160208",
+          "ResourceType": "AWS::IAM::Policy"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-SynchronousLambdaFunctionsStack-Tes-c0b1f7342412"
+          },
+          "LogicalResourceId": "TestRunTaskB52BB026",
+          "PhysicalResourceId": "task-board-prod-SynchronousLambdaFunctionsStack-Tes-c0b1f7342412",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:logs:us-east-1:111111111111:log-group:task-board-prod-SynchronousLambdaFunctionsStack-TestRunTaskLogGroupD1D1F0C3-bc8b8ac554fa:*"
+          },
+          "LogicalResourceId": "TestRunTaskLogGroupD1D1F0C3",
+          "PhysicalResourceId": "task-board-prod-SynchronousLambdaFunctionsStack-TestRunTaskLogGroupD1D1F0C3-bc8b8ac554fa",
+          "ResourceType": "AWS::Logs::LogGroup"
+        }
+      ],
+      "StackId": "arn:aws:cloudformation:us-east-1:111111111111:stack/task-board-prod-SynchronousLambdaFunctionsStack/aff04779-1f0d-afa5-0149-b44c9f63a430",
+      "StackName": "task-board-prod-SynchronousLambdaFunctionsStack",
+      "StackStatus": "CREATE_COMPLETE",
+      "Tags": [
+        {
+          "Key": "framework:app-id",
+          "Value": "3b8f6c8e-6329-4202-8ba3-4967a0cf7312"
+        },
+        {
+          "Key": "framework:contract",
+          "Value": "2"
+        },
+        {
+          "Key": "framework:deployment",
+          "Value": "task-board-prod"
+        },
+        {
+          "Key": "framework:mode",
+          "Value": "prod"
+        },
+        {
+          "Key": "framework:owner",
+          "Value": "matts-aws-framework"
+        },
+        {
+          "Key": "framework:stage",
+          "Value": "prod"
+        }
+      ],
+      "templateFile": "task-board-prod-SynchronousLambdaFunctionsStack.template.json"
+    },
+    {
+      "CreationTime": "2026-01-01T00:00:00.000Z",
+      "DisableRollback": false,
+      "DriftInformation": {
+        "StackDriftStatus": "NOT_CHECKED"
+      },
+      "LastUpdatedTime": "2026-01-01T00:00:00.000Z",
+      "Outputs": [
+        {
+          "ExportName": "task-board-prod-HttpApiGatewayStack:ExportsOutputRefHttpApiF5A9A8A7F70B5BDD",
+          "OutputKey": "ExportsOutputRefHttpApiF5A9A8A7F70B5BDD",
+          "OutputValue": "ce1442b085"
+        },
+        {
+          "ExportName": "task-board-prod-HttpApiGatewayStack:HttpApiUrl",
+          "OutputKey": "HttpApiUrl",
+          "OutputValue": "https://ce1442b085.execute-api.us-east-1.amazonaws.com"
+        },
+        {
+          "Description": "framework:deployment:v1",
+          "OutputKey": "FrameworkDeployment",
+          "OutputValue": "{\"version\":1,\"deployment\":\"task-board-prod\",\"mode\":\"prod\",\"account\":\"111111111111\",\"region\":\"us-east-1\"}"
+        }
+      ],
+      "Parameters": [
+        {
+          "ParameterKey": "BootstrapVersion",
+          "ParameterValue": "/cdk-bootstrap/hnb659fds/version"
+        }
+      ],
+      "Resources": [
+        {
+          "Attributes": {
+            "Arn": "arn:aws:logs:us-east-1:111111111111:log-group:task-board-prod-HttpApiGatewayStack-HttpApiAccessLogs4B419BF6-bae472ca530a:*"
+          },
+          "LogicalResourceId": "HttpApiAccessLogs4B419BF6",
+          "PhysicalResourceId": "task-board-prod-HttpApiGatewayStack-HttpApiAccessLogs4B419BF6-bae472ca530a",
+          "ResourceType": "AWS::Logs::LogGroup"
+        },
+        {
+          "Attributes": {
+            "ApiEndpoint": "https://ce1442b085.execute-api.us-east-1.amazonaws.com"
+          },
+          "LogicalResourceId": "HttpApiF5A9A8A7",
+          "PhysicalResourceId": "ce1442b085",
+          "ResourceType": "AWS::ApiGatewayV2::Api"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "HttpApiDefaultStage3EEB07D6",
+          "PhysicalResourceId": "HttpApiDefaultStage3EEB07D6-5bc90a63390d",
+          "ResourceType": "AWS::ApiGatewayV2::Stage"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "HttpApiANYsigninSignInIntegrationCC7200D2",
+          "PhysicalResourceId": "HttpApiANYsigninSignInIntegrationCC7200D2-28293a792fe7",
+          "ResourceType": "AWS::ApiGatewayV2::Integration"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "HttpApiANYsigninSignInIntegrationPermission83BE6541",
+          "PhysicalResourceId": "HttpApiANYsigninSignInIntegrationPermission83BE6541-27bcbd4b0dbd",
+          "ResourceType": "AWS::Lambda::Permission"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "HttpApiANYsigninEE49BF48",
+          "PhysicalResourceId": "HttpApiANYsigninEE49BF48-40b44031cbe5",
+          "ResourceType": "AWS::ApiGatewayV2::Route"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "HttpApiANYsignoutSignOutIntegrationFBB94898",
+          "PhysicalResourceId": "HttpApiANYsignoutSignOutIntegrationFBB94898-a84446df248c",
+          "ResourceType": "AWS::ApiGatewayV2::Integration"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "HttpApiANYsignoutSignOutIntegrationPermission063A5238",
+          "PhysicalResourceId": "HttpApiANYsignoutSignOutIntegrationPermission063A5238-1ac66260e243",
+          "ResourceType": "AWS::Lambda::Permission"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "HttpApiANYsignoutD36375B2",
+          "PhysicalResourceId": "HttpApiANYsignoutD36375B2-7b448c9f8d2f",
+          "ResourceType": "AWS::ApiGatewayV2::Route"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "HttpApiANYoauthcallbackOauthCallbackIntegration64C6A020",
+          "PhysicalResourceId": "HttpApiANYoauthcallbackOauthCallbackIntegration64C6A020-40d477f680bf",
+          "ResourceType": "AWS::ApiGatewayV2::Integration"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "HttpApiANYoauthcallbackOauthCallbackIntegrationPermissionA7706D00",
+          "PhysicalResourceId": "HttpApiANYoauthcallbackOauthCallbackIntegrationPermissionA7706D00-e1d27cbba214",
+          "ResourceType": "AWS::Lambda::Permission"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "HttpApiANYoauthcallback083620D2",
+          "PhysicalResourceId": "HttpApiANYoauthcallback083620D2-a3e58e178430",
+          "ResourceType": "AWS::ApiGatewayV2::Route"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "HttpApiGETverifysessionVerifySessionIntegration6584478D",
+          "PhysicalResourceId": "HttpApiGETverifysessionVerifySessionIntegration6584478D-801c9f3fec0b",
+          "ResourceType": "AWS::ApiGatewayV2::Integration"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "HttpApiGETverifysessionVerifySessionIntegrationPermission30D6FC74",
+          "PhysicalResourceId": "HttpApiGETverifysessionVerifySessionIntegrationPermission30D6FC74-a6c1ba10f76a",
+          "ResourceType": "AWS::Lambda::Permission"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "HttpApiGETverifysession18AC7B86",
+          "PhysicalResourceId": "HttpApiGETverifysession18AC7B86-0a09eb87f850",
+          "ResourceType": "AWS::ApiGatewayV2::Route"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "HttpApiHttpUserPoolAuthorizer190154DB",
+          "PhysicalResourceId": "HttpApiHttpUserPoolAuthorizer190154DB-5ead8943966a",
+          "ResourceType": "AWS::ApiGatewayV2::Authorizer"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "HttpApiPOSTverifysessionVerifySessionIntegrationPermission4E7252A7",
+          "PhysicalResourceId": "HttpApiPOSTverifysessionVerifySessionIntegrationPermission4E7252A7-db64f73009c4",
+          "ResourceType": "AWS::Lambda::Permission"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "HttpApiPOSTverifysessionE9A9C616",
+          "PhysicalResourceId": "HttpApiPOSTverifysessionE9A9C616-6f9aa351a968",
+          "ResourceType": "AWS::ApiGatewayV2::Route"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "HttpApiANYrefreshRefreshIntegrationF00DC85E",
+          "PhysicalResourceId": "HttpApiANYrefreshRefreshIntegrationF00DC85E-66326e0d2db1",
+          "ResourceType": "AWS::ApiGatewayV2::Integration"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "HttpApiANYrefreshRefreshIntegrationPermissionA90F2A16",
+          "PhysicalResourceId": "HttpApiANYrefreshRefreshIntegrationPermissionA90F2A16-115673444613",
+          "ResourceType": "AWS::Lambda::Permission"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "HttpApiANYrefresh60A0E16A",
+          "PhysicalResourceId": "HttpApiANYrefresh60A0E16A-dde1e12d6f42",
+          "ResourceType": "AWS::ApiGatewayV2::Route"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "HttpApiPOSTmfaMfaIntegrationC3B2BA8D",
+          "PhysicalResourceId": "HttpApiPOSTmfaMfaIntegrationC3B2BA8D-f66b81c37f02",
+          "ResourceType": "AWS::ApiGatewayV2::Integration"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "HttpApiPOSTmfaMfaIntegrationPermissionFECEDBE3",
+          "PhysicalResourceId": "HttpApiPOSTmfaMfaIntegrationPermissionFECEDBE3-b56304931336",
+          "ResourceType": "AWS::Lambda::Permission"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "HttpApiPOSTmfaC9EEA7FF",
+          "PhysicalResourceId": "HttpApiPOSTmfaC9EEA7FF-ac2be50cd9ca",
+          "ResourceType": "AWS::ApiGatewayV2::Route"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "HttpApiGETgraphqlGraphqlIntegration044FDEF6",
+          "PhysicalResourceId": "HttpApiGETgraphqlGraphqlIntegration044FDEF6-87d9f89462c1",
+          "ResourceType": "AWS::ApiGatewayV2::Integration"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "HttpApiGETgraphqlGraphqlIntegrationPermissionDE11FAC1",
+          "PhysicalResourceId": "HttpApiGETgraphqlGraphqlIntegrationPermissionDE11FAC1-391be6a3894b",
+          "ResourceType": "AWS::Lambda::Permission"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "HttpApiGETgraphqlA96D3A25",
+          "PhysicalResourceId": "HttpApiGETgraphqlA96D3A25-77747a30229e",
+          "ResourceType": "AWS::ApiGatewayV2::Route"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "HttpApiPOSTgraphqlGraphqlIntegrationPermissionE13CF1DC",
+          "PhysicalResourceId": "HttpApiPOSTgraphqlGraphqlIntegrationPermissionE13CF1DC-36af1f5b50d6",
+          "ResourceType": "AWS::Lambda::Permission"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "HttpApiPOSTgraphql6E05BB7B",
+          "PhysicalResourceId": "HttpApiPOSTgraphql6E05BB7B-3b9b31c79bb3",
+          "ResourceType": "AWS::ApiGatewayV2::Route"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "HttpApiPOSTexamplespythonPythonExampleIntegrationAE9D22BF",
+          "PhysicalResourceId": "HttpApiPOSTexamplespythonPythonExampleIntegrationAE9D22BF-7b51f6f33f39",
+          "ResourceType": "AWS::ApiGatewayV2::Integration"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "HttpApiPOSTexamplespythonPythonExampleIntegrationPermissionF3363C82",
+          "PhysicalResourceId": "HttpApiPOSTexamplespythonPythonExampleIntegrationPermissionF3363C82-4a12ff645c79",
+          "ResourceType": "AWS::Lambda::Permission"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "HttpApiPOSTexamplespythonBD1798A4",
+          "PhysicalResourceId": "HttpApiPOSTexamplespythonBD1798A4-825b134429bc",
+          "ResourceType": "AWS::ApiGatewayV2::Route"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "HttpApiGETdemoboardDemoBoardIntegration0930E439",
+          "PhysicalResourceId": "HttpApiGETdemoboardDemoBoardIntegration0930E439-1bf22164debb",
+          "ResourceType": "AWS::ApiGatewayV2::Integration"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "HttpApiGETdemoboardDemoBoardIntegrationPermissionF5F7E6AE",
+          "PhysicalResourceId": "HttpApiGETdemoboardDemoBoardIntegrationPermissionF5F7E6AE-36ebe015a72a",
+          "ResourceType": "AWS::Lambda::Permission"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "HttpApiGETdemoboard0E0E2E60",
+          "PhysicalResourceId": "HttpApiGETdemoboard0E0E2E60-47327a85833c",
+          "ResourceType": "AWS::ApiGatewayV2::Route"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "HttpApiPOSTdemoboardDemoBoardIntegrationPermissionA756C576",
+          "PhysicalResourceId": "HttpApiPOSTdemoboardDemoBoardIntegrationPermissionA756C576-1c980957550e",
+          "ResourceType": "AWS::Lambda::Permission"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "HttpApiPOSTdemoboard5EC2C0E8",
+          "PhysicalResourceId": "HttpApiPOSTdemoboard5EC2C0E8-f7df9d5fe746",
+          "ResourceType": "AWS::ApiGatewayV2::Route"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "HttpApiPOSTdemotasksDemoTasksIntegrationDEF4901A",
+          "PhysicalResourceId": "HttpApiPOSTdemotasksDemoTasksIntegrationDEF4901A-823df4fa2289",
+          "ResourceType": "AWS::ApiGatewayV2::Integration"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "HttpApiPOSTdemotasksDemoTasksIntegrationPermission0F5DD09D",
+          "PhysicalResourceId": "HttpApiPOSTdemotasksDemoTasksIntegrationPermission0F5DD09D-733fcb3bd0a6",
+          "ResourceType": "AWS::Lambda::Permission"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "HttpApiPOSTdemotasks74879A4F",
+          "PhysicalResourceId": "HttpApiPOSTdemotasks74879A4F-1239a0f91d48",
+          "ResourceType": "AWS::ApiGatewayV2::Route"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "HttpApiPOSTtestruntaskTestRunTaskIntegration15AE4B2E",
+          "PhysicalResourceId": "HttpApiPOSTtestruntaskTestRunTaskIntegration15AE4B2E-be17bf8924a6",
+          "ResourceType": "AWS::ApiGatewayV2::Integration"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "HttpApiPOSTtestruntaskTestRunTaskIntegrationPermission94F0E290",
+          "PhysicalResourceId": "HttpApiPOSTtestruntaskTestRunTaskIntegrationPermission94F0E290-401622e57755",
+          "ResourceType": "AWS::Lambda::Permission"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "HttpApiPOSTtestruntaskE14A4CB5",
+          "PhysicalResourceId": "HttpApiPOSTtestruntaskE14A4CB5-68bf0930c97e",
+          "ResourceType": "AWS::ApiGatewayV2::Route"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:logs:us-east-1:111111111111:log-group:task-board-prod-HttpApiGatewayStack-FrontendRoutingRoutingHandlerLogs44FD5B3F-fbfcf22223a8:*"
+          },
+          "LogicalResourceId": "FrontendRoutingRoutingHandlerLogs44FD5B3F",
+          "PhysicalResourceId": "task-board-prod-HttpApiGatewayStack-FrontendRoutingRoutingHandlerLogs44FD5B3F-fbfcf22223a8",
+          "ResourceType": "AWS::Logs::LogGroup"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-HttpApiGatewayStack-FrontendRouting-126e3ffa5456",
+            "RoleId": "AROA94098C734A52097CD"
+          },
+          "LogicalResourceId": "FrontendRoutingRoutingHandlerServiceRoleE8F1D985",
+          "PhysicalResourceId": "task-board-prod-HttpApiGatewayStack-FrontendRouting-126e3ffa5456",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "FrontendRoutingRoutingHandlerServiceRoleDefaultPolicyB6B20E90",
+          "PhysicalResourceId": "FrontendRoutingRoutingHandlerServiceRoleDefaultPolicyB6B20E90-330a850b43be",
+          "ResourceType": "AWS::IAM::Policy"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-HttpApiGatewayStack-FrontendRouting-90d4fc9ed947"
+          },
+          "LogicalResourceId": "FrontendRoutingRoutingHandlerAC36992B",
+          "PhysicalResourceId": "task-board-prod-HttpApiGatewayStack-FrontendRouting-90d4fc9ed947",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-HttpApiGatewayStack-FrontendRouting-7ffed9bd5a15",
+            "RoleId": "AROA24E23C873580D4DD5"
+          },
+          "LogicalResourceId": "FrontendRoutingRoutingProviderframeworkonEventServiceRole10FED7F6",
+          "PhysicalResourceId": "task-board-prod-HttpApiGatewayStack-FrontendRouting-7ffed9bd5a15",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "FrontendRoutingRoutingProviderframeworkonEventServiceRoleDefaultPolicyED52B84A",
+          "PhysicalResourceId": "FrontendRoutingRoutingProviderframeworkonEventServiceRoleDefaultPolicyED52B84A-59e9df1206f8",
+          "ResourceType": "AWS::IAM::Policy"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-HttpApiGatewayStack-FrontendRouting-3a9c02b0c4ec"
+          },
+          "LogicalResourceId": "FrontendRoutingRoutingProviderframeworkonEvent84BB6005",
+          "PhysicalResourceId": "task-board-prod-HttpApiGatewayStack-FrontendRouting-3a9c02b0c4ec",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:logs:us-east-1:111111111111:log-group:task-board-prod-HttpApiGatewayStack-FrontendRoutingRoutingProviderframeworkonEventLogGroupFA9238DA-f805616240a2:*"
+          },
+          "LogicalResourceId": "FrontendRoutingRoutingProviderframeworkonEventLogGroupFA9238DA",
+          "PhysicalResourceId": "task-board-prod-HttpApiGatewayStack-FrontendRoutingRoutingProviderframeworkonEventLogGroupFA9238DA-f805616240a2",
+          "ResourceType": "AWS::Logs::LogGroup"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "FrontendRoutingRoutingEntries12B6E75A",
+          "PhysicalResourceId": "FrontendRoutingRoutingEntries12B6E75A-55f1f952b8cf",
+          "ResourceType": "Custom::FrontendRouting"
+        }
+      ],
+      "StackId": "arn:aws:cloudformation:us-east-1:111111111111:stack/task-board-prod-HttpApiGatewayStack/adab17e8-6c06-ba3e-c5b2-0a2aa299a438",
+      "StackName": "task-board-prod-HttpApiGatewayStack",
+      "StackStatus": "CREATE_COMPLETE",
+      "Tags": [
+        {
+          "Key": "framework:app-id",
+          "Value": "3b8f6c8e-6329-4202-8ba3-4967a0cf7312"
+        },
+        {
+          "Key": "framework:contract",
+          "Value": "2"
+        },
+        {
+          "Key": "framework:deployment",
+          "Value": "task-board-prod"
+        },
+        {
+          "Key": "framework:mode",
+          "Value": "prod"
+        },
+        {
+          "Key": "framework:owner",
+          "Value": "matts-aws-framework"
+        },
+        {
+          "Key": "framework:stage",
+          "Value": "prod"
+        }
+      ],
+      "templateFile": "task-board-prod-HttpApiGatewayStack.template.json"
+    },
+    {
+      "CreationTime": "2026-01-01T00:00:00.000Z",
+      "DisableRollback": false,
+      "DriftInformation": {
+        "StackDriftStatus": "NOT_CHECKED"
+      },
+      "LastUpdatedTime": "2026-01-01T00:00:00.000Z",
+      "Outputs": [
+        {
+          "Description": "framework:deployment:v1",
+          "OutputKey": "FrameworkDeployment",
+          "OutputValue": "{\"version\":1,\"deployment\":\"task-board-prod\",\"mode\":\"prod\",\"account\":\"111111111111\",\"region\":\"us-east-1\"}"
+        }
+      ],
+      "Parameters": [
+        {
+          "ParameterKey": "BootstrapVersion",
+          "ParameterValue": "/cdk-bootstrap/hnb659fds/version"
+        }
+      ],
+      "Resources": [
+        {
+          "Attributes": {},
+          "LogicalResourceId": "Principal223e71b8e7cea944eb09FrameworkAccess223e71b8e7cea944eb09EF30D728",
+          "PhysicalResourceId": "Principal223e71b8e7cea944eb09FrameworkAccess223e71b8e7cea944eb09EF30D728-6f5288f87e43",
+          "ResourceType": "AWS::IAM::Policy"
+        }
+      ],
+      "StackId": "arn:aws:cloudformation:us-east-1:111111111111:stack/task-board-prod-PermissionAttachmentsStack/302c3f96-4c67-73a5-82f1-b513210e2d00",
+      "StackName": "task-board-prod-PermissionAttachmentsStack",
+      "StackStatus": "CREATE_COMPLETE",
+      "Tags": [
+        {
+          "Key": "framework:app-id",
+          "Value": "3b8f6c8e-6329-4202-8ba3-4967a0cf7312"
+        },
+        {
+          "Key": "framework:contract",
+          "Value": "2"
+        },
+        {
+          "Key": "framework:deployment",
+          "Value": "task-board-prod"
+        },
+        {
+          "Key": "framework:mode",
+          "Value": "prod"
+        },
+        {
+          "Key": "framework:owner",
+          "Value": "matts-aws-framework"
+        },
+        {
+          "Key": "framework:stage",
+          "Value": "prod"
+        }
+      ],
+      "templateFile": "task-board-prod-PermissionAttachmentsStack.template.json"
+    },
+    {
+      "CreationTime": "2026-01-01T00:00:00.000Z",
+      "DisableRollback": false,
+      "DriftInformation": {
+        "StackDriftStatus": "NOT_CHECKED"
+      },
+      "LastUpdatedTime": "2026-01-01T00:00:00.000Z",
+      "Outputs": [
+        {
+          "OutputKey": "ConnectRouteFunctionArn",
+          "OutputValue": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-WebSocketLambdaFunctionsStack-Conne-3f1b709eaa39"
+        },
+        {
+          "OutputKey": "AuthorizerFunctionArn",
+          "OutputValue": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-WebSocketLambdaFunctionsStack-Autho-33e39a4b36cc"
+        },
+        {
+          "OutputKey": "DefaultRouteFunctionArn",
+          "OutputValue": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-WebSocketLambdaFunctionsStack-Defau-0350b9b3927f"
+        },
+        {
+          "OutputKey": "DisconnectRouteFunctionArn",
+          "OutputValue": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-WebSocketLambdaFunctionsStack-Disco-0d78d39c5a23"
+        },
+        {
+          "OutputKey": "CustomActionRouteFunctionArn",
+          "OutputValue": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-WebSocketLambdaFunctionsStack-Custo-d970453800cf"
+        },
+        {
+          "Description": "framework:deployment:v1",
+          "OutputKey": "FrameworkDeployment",
+          "OutputValue": "{\"version\":1,\"deployment\":\"task-board-prod\",\"mode\":\"prod\",\"account\":\"111111111111\",\"region\":\"us-east-1\"}"
+        },
+        {
+          "ExportName": "task-board-prod-WebSocketLambdaFunctionsStack:ExportsOutputFnGetAttConnectRouteFunctionE744A588Arn0D25D917",
+          "OutputKey": "ExportsOutputFnGetAttConnectRouteFunctionE744A588Arn0D25D917",
+          "OutputValue": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-WebSocketLambdaFunctionsStack-Conne-3f1b709eaa39"
+        },
+        {
+          "ExportName": "task-board-prod-WebSocketLambdaFunctionsStack:ExportsOutputFnGetAttAuthorizerFunctionB4DBAA43Arn5B39D673",
+          "OutputKey": "ExportsOutputFnGetAttAuthorizerFunctionB4DBAA43Arn5B39D673",
+          "OutputValue": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-WebSocketLambdaFunctionsStack-Autho-33e39a4b36cc"
+        },
+        {
+          "ExportName": "task-board-prod-WebSocketLambdaFunctionsStack:ExportsOutputFnGetAttDefaultRouteFunction2819BF13ArnA1CBCD70",
+          "OutputKey": "ExportsOutputFnGetAttDefaultRouteFunction2819BF13ArnA1CBCD70",
+          "OutputValue": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-WebSocketLambdaFunctionsStack-Defau-0350b9b3927f"
+        },
+        {
+          "ExportName": "task-board-prod-WebSocketLambdaFunctionsStack:ExportsOutputFnGetAttDisconnectRouteFunctionD344F692Arn556DA8FC",
+          "OutputKey": "ExportsOutputFnGetAttDisconnectRouteFunctionD344F692Arn556DA8FC",
+          "OutputValue": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-WebSocketLambdaFunctionsStack-Disco-0d78d39c5a23"
+        },
+        {
+          "ExportName": "task-board-prod-WebSocketLambdaFunctionsStack:ExportsOutputFnGetAttCustomActionRouteFunction14EE123AArn33B78234",
+          "OutputKey": "ExportsOutputFnGetAttCustomActionRouteFunction14EE123AArn33B78234",
+          "OutputValue": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-WebSocketLambdaFunctionsStack-Custo-d970453800cf"
+        }
+      ],
+      "Parameters": [
+        {
+          "ParameterKey": "BootstrapVersion",
+          "ParameterValue": "/cdk-bootstrap/hnb659fds/version"
+        }
+      ],
+      "Resources": [
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-WebSocketLambdaFunctionsStack-Conne-4811d8072e91",
+            "RoleId": "AROA22A69640C2F3DD781"
+          },
+          "LogicalResourceId": "ConnectRouteFunctionServiceRole34420E5D",
+          "PhysicalResourceId": "task-board-prod-WebSocketLambdaFunctionsStack-Conne-4811d8072e91",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-WebSocketLambdaFunctionsStack-Conne-3f1b709eaa39"
+          },
+          "LogicalResourceId": "ConnectRouteFunctionE744A588",
+          "PhysicalResourceId": "task-board-prod-WebSocketLambdaFunctionsStack-Conne-3f1b709eaa39",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:logs:us-east-1:111111111111:log-group:task-board-prod-WebSocketLambdaFunctionsStack-ConnectRouteFunctionLogGroupD0F294D9-3594bb73dfb0:*"
+          },
+          "LogicalResourceId": "ConnectRouteFunctionLogGroupD0F294D9",
+          "PhysicalResourceId": "task-board-prod-WebSocketLambdaFunctionsStack-ConnectRouteFunctionLogGroupD0F294D9-3594bb73dfb0",
+          "ResourceType": "AWS::Logs::LogGroup"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-WebSocketLambdaFunctionsStack-Autho-5b06cdc98f50",
+            "RoleId": "AROAEB5F5ECF9022A7C1A"
+          },
+          "LogicalResourceId": "AuthorizerFunctionServiceRole5B2A061B",
+          "PhysicalResourceId": "task-board-prod-WebSocketLambdaFunctionsStack-Autho-5b06cdc98f50",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-WebSocketLambdaFunctionsStack-Autho-33e39a4b36cc"
+          },
+          "LogicalResourceId": "AuthorizerFunctionB4DBAA43",
+          "PhysicalResourceId": "task-board-prod-WebSocketLambdaFunctionsStack-Autho-33e39a4b36cc",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:logs:us-east-1:111111111111:log-group:task-board-prod-WebSocketLambdaFunctionsStack-AuthorizerFunctionLogGroupB47801AB-ad8b32e2c075:*"
+          },
+          "LogicalResourceId": "AuthorizerFunctionLogGroupB47801AB",
+          "PhysicalResourceId": "task-board-prod-WebSocketLambdaFunctionsStack-AuthorizerFunctionLogGroupB47801AB-ad8b32e2c075",
+          "ResourceType": "AWS::Logs::LogGroup"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-WebSocketLambdaFunctionsStack-Defau-b43176f0757f",
+            "RoleId": "AROA1F7622663BA9BB99D"
+          },
+          "LogicalResourceId": "DefaultRouteFunctionServiceRoleD8C8C309",
+          "PhysicalResourceId": "task-board-prod-WebSocketLambdaFunctionsStack-Defau-b43176f0757f",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-WebSocketLambdaFunctionsStack-Defau-0350b9b3927f"
+          },
+          "LogicalResourceId": "DefaultRouteFunction2819BF13",
+          "PhysicalResourceId": "task-board-prod-WebSocketLambdaFunctionsStack-Defau-0350b9b3927f",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:logs:us-east-1:111111111111:log-group:task-board-prod-WebSocketLambdaFunctionsStack-DefaultRouteFunctionLogGroup3A3C3076-0134c0d5a224:*"
+          },
+          "LogicalResourceId": "DefaultRouteFunctionLogGroup3A3C3076",
+          "PhysicalResourceId": "task-board-prod-WebSocketLambdaFunctionsStack-DefaultRouteFunctionLogGroup3A3C3076-0134c0d5a224",
+          "ResourceType": "AWS::Logs::LogGroup"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-WebSocketLambdaFunctionsStack-Disco-758c0191e756",
+            "RoleId": "AROAAA962078EAAB3FB2E"
+          },
+          "LogicalResourceId": "DisconnectRouteFunctionServiceRole60F39AA5",
+          "PhysicalResourceId": "task-board-prod-WebSocketLambdaFunctionsStack-Disco-758c0191e756",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-WebSocketLambdaFunctionsStack-Disco-0d78d39c5a23"
+          },
+          "LogicalResourceId": "DisconnectRouteFunctionD344F692",
+          "PhysicalResourceId": "task-board-prod-WebSocketLambdaFunctionsStack-Disco-0d78d39c5a23",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:logs:us-east-1:111111111111:log-group:task-board-prod-WebSocketLambdaFunctionsStack-DisconnectRouteFunctionLogGroup7549D399-02b376d9f3bb:*"
+          },
+          "LogicalResourceId": "DisconnectRouteFunctionLogGroup7549D399",
+          "PhysicalResourceId": "task-board-prod-WebSocketLambdaFunctionsStack-DisconnectRouteFunctionLogGroup7549D399-02b376d9f3bb",
+          "ResourceType": "AWS::Logs::LogGroup"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::111111111111:role/task-board-prod-WebSocketLambdaFunctionsStack-Custo-2661cb8498b1",
+            "RoleId": "AROAB311A4A7A7432369F"
+          },
+          "LogicalResourceId": "CustomActionRouteFunctionServiceRole18B296B7",
+          "PhysicalResourceId": "task-board-prod-WebSocketLambdaFunctionsStack-Custo-2661cb8498b1",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:us-east-1:111111111111:function:task-board-prod-WebSocketLambdaFunctionsStack-Custo-d970453800cf"
+          },
+          "LogicalResourceId": "CustomActionRouteFunction14EE123A",
+          "PhysicalResourceId": "task-board-prod-WebSocketLambdaFunctionsStack-Custo-d970453800cf",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:logs:us-east-1:111111111111:log-group:task-board-prod-WebSocketLambdaFunctionsStack-CustomActionRouteFunctionLogGroup0E7622DD-59fb251e58e1:*"
+          },
+          "LogicalResourceId": "CustomActionRouteFunctionLogGroup0E7622DD",
+          "PhysicalResourceId": "task-board-prod-WebSocketLambdaFunctionsStack-CustomActionRouteFunctionLogGroup0E7622DD-59fb251e58e1",
+          "ResourceType": "AWS::Logs::LogGroup"
+        }
+      ],
+      "StackId": "arn:aws:cloudformation:us-east-1:111111111111:stack/task-board-prod-WebSocketLambdaFunctionsStack/145c666a-bb2e-62fe-4c47-4e085b507251",
+      "StackName": "task-board-prod-WebSocketLambdaFunctionsStack",
+      "StackStatus": "CREATE_COMPLETE",
+      "Tags": [
+        {
+          "Key": "framework:app-id",
+          "Value": "3b8f6c8e-6329-4202-8ba3-4967a0cf7312"
+        },
+        {
+          "Key": "framework:contract",
+          "Value": "2"
+        },
+        {
+          "Key": "framework:deployment",
+          "Value": "task-board-prod"
+        },
+        {
+          "Key": "framework:mode",
+          "Value": "prod"
+        },
+        {
+          "Key": "framework:owner",
+          "Value": "matts-aws-framework"
+        },
+        {
+          "Key": "framework:stage",
+          "Value": "prod"
+        }
+      ],
+      "templateFile": "task-board-prod-WebSocketLambdaFunctionsStack.template.json"
+    },
+    {
+      "CreationTime": "2026-01-01T00:00:00.000Z",
+      "DisableRollback": false,
+      "DriftInformation": {
+        "StackDriftStatus": "NOT_CHECKED"
+      },
+      "LastUpdatedTime": "2026-01-01T00:00:00.000Z",
+      "Outputs": [
+        {
+          "Description": "The API Gateway endpoint for the WebSocket API",
+          "OutputKey": "WebSocketAPIEndpoint",
+          "OutputValue": "wss://ca2ff9115b.execute-api.us-east-1.amazonaws.com/prod"
+        },
+        {
+          "Description": "framework:deployment:v1",
+          "OutputKey": "FrameworkDeployment",
+          "OutputValue": "{\"version\":1,\"deployment\":\"task-board-prod\",\"mode\":\"prod\",\"account\":\"111111111111\",\"region\":\"us-east-1\"}"
+        }
+      ],
+      "Parameters": [
+        {
+          "ParameterKey": "BootstrapVersion",
+          "ParameterValue": "/cdk-bootstrap/hnb659fds/version"
+        }
+      ],
+      "Resources": [
+        {
+          "Attributes": {
+            "ApiEndpoint": "wss://ca2ff9115b.execute-api.us-east-1.amazonaws.com"
+          },
+          "LogicalResourceId": "MyWebSocketAPIA7752B07",
+          "PhysicalResourceId": "ca2ff9115b",
+          "ResourceType": "AWS::ApiGatewayV2::Api"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "MyWebSocketAPIconnectRouteConnectIntegrationPermission60879DF1",
+          "PhysicalResourceId": "MyWebSocketAPIconnectRouteConnectIntegrationPermission60879DF1-24ad18aa6e1b",
+          "ResourceType": "AWS::Lambda::Permission"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "MyWebSocketAPIconnectRouteConnectIntegration3087C5AA",
+          "PhysicalResourceId": "MyWebSocketAPIconnectRouteConnectIntegration3087C5AA-e2c068fc0dc2",
+          "ResourceType": "AWS::ApiGatewayV2::Integration"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "MyWebSocketAPIconnectRoute7AC38BDE",
+          "PhysicalResourceId": "MyWebSocketAPIconnectRoute7AC38BDE-1f0683436caa",
+          "ResourceType": "AWS::ApiGatewayV2::Route"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "MyWebSocketAPIWebSocketLambdaAuthorizerF8C05E65",
+          "PhysicalResourceId": "MyWebSocketAPIWebSocketLambdaAuthorizerF8C05E65-762fc3d68386",
+          "ResourceType": "AWS::ApiGatewayV2::Authorizer"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "MyWebSocketAPItaskboardprodWebSocketApiStackMyWebSocketAPIWebSocketLambdaAuthorizer6870DF87PermissionE5C8EC70",
+          "PhysicalResourceId": "MyWebSocketAPItaskboardprodWebSocketApiStackMyWebSocketAPIWebSocketLambdaAuthorizer6870DF87PermissionE5C8EC70-fca4d01d264c",
+          "ResourceType": "AWS::Lambda::Permission"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "MyWebSocketAPIdefaultRouteDefaultIntegrationPermissionD988F133",
+          "PhysicalResourceId": "MyWebSocketAPIdefaultRouteDefaultIntegrationPermissionD988F133-992fbd016be0",
+          "ResourceType": "AWS::Lambda::Permission"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "MyWebSocketAPIdefaultRouteDefaultIntegration9746A8D1",
+          "PhysicalResourceId": "MyWebSocketAPIdefaultRouteDefaultIntegration9746A8D1-43879c3dc970",
+          "ResourceType": "AWS::ApiGatewayV2::Integration"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "MyWebSocketAPIdefaultRoute0F1EDCD6",
+          "PhysicalResourceId": "MyWebSocketAPIdefaultRoute0F1EDCD6-752f5aa7e378",
+          "ResourceType": "AWS::ApiGatewayV2::Route"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "MyWebSocketAPIdisconnectRouteDisconnectIntegrationPermission716A1E87",
+          "PhysicalResourceId": "MyWebSocketAPIdisconnectRouteDisconnectIntegrationPermission716A1E87-6998115e3fd5",
+          "ResourceType": "AWS::Lambda::Permission"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "MyWebSocketAPIdisconnectRouteDisconnectIntegration252AFEF2",
+          "PhysicalResourceId": "MyWebSocketAPIdisconnectRouteDisconnectIntegration252AFEF2-d5631f79926f",
+          "ResourceType": "AWS::ApiGatewayV2::Integration"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "MyWebSocketAPIdisconnectRouteB7E80AC0",
+          "PhysicalResourceId": "MyWebSocketAPIdisconnectRouteB7E80AC0-402002c8b466",
+          "ResourceType": "AWS::ApiGatewayV2::Route"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "MyWebSocketAPIcustomActionRouteCustomActionIntegrationPermissionEDEB7745",
+          "PhysicalResourceId": "MyWebSocketAPIcustomActionRouteCustomActionIntegrationPermissionEDEB7745-c0b5da761334",
+          "ResourceType": "AWS::Lambda::Permission"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "MyWebSocketAPIcustomActionRouteCustomActionIntegration4C786E1C",
+          "PhysicalResourceId": "MyWebSocketAPIcustomActionRouteCustomActionIntegration4C786E1C-b94fcd992b01",
+          "ResourceType": "AWS::ApiGatewayV2::Integration"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "MyWebSocketAPIcustomActionRoute48DADEEE",
+          "PhysicalResourceId": "MyWebSocketAPIcustomActionRoute48DADEEE-a83e23711ad0",
+          "ResourceType": "AWS::ApiGatewayV2::Route"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "ProdStage6F7F36FB",
+          "PhysicalResourceId": "ProdStage6F7F36FB-1fd28fdb7038",
+          "ResourceType": "AWS::ApiGatewayV2::Stage"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "DefaultRouteResponse",
+          "PhysicalResourceId": "DefaultRouteResponse-1db02e0dbf64",
+          "ResourceType": "AWS::ApiGatewayV2::RouteResponse"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "CustomActionRouteResponse",
+          "PhysicalResourceId": "CustomActionRouteResponse-bec7e30ed276",
+          "ResourceType": "AWS::ApiGatewayV2::RouteResponse"
+        }
+      ],
+      "StackId": "arn:aws:cloudformation:us-east-1:111111111111:stack/task-board-prod-WebSocketApiStack/ab2c79a3-3a5f-a72a-baa8-7d7bcb88bf5f",
+      "StackName": "task-board-prod-WebSocketApiStack",
+      "StackStatus": "CREATE_COMPLETE",
+      "Tags": [
+        {
+          "Key": "framework:app-id",
+          "Value": "3b8f6c8e-6329-4202-8ba3-4967a0cf7312"
+        },
+        {
+          "Key": "framework:contract",
+          "Value": "2"
+        },
+        {
+          "Key": "framework:deployment",
+          "Value": "task-board-prod"
+        },
+        {
+          "Key": "framework:mode",
+          "Value": "prod"
+        },
+        {
+          "Key": "framework:owner",
+          "Value": "matts-aws-framework"
+        },
+        {
+          "Key": "framework:stage",
+          "Value": "prod"
+        }
+      ],
+      "templateFile": "task-board-prod-WebSocketApiStack.template.json"
+    }
+  ],
+  "synthetic": [
+    "task-board-prod-EcsTasksStack/EcsTasksCluster54AF56DF.Arn",
+    "task-board-prod-EcsTasksStack/TaskSecurityGroup2D2EA438.GroupId",
+    "task-board-prod-FrontendWebsiteS3Stack/FrontendOriginAccessControl.Id",
+    "task-board-prod-NetworkStack/DatabaseClientsD3CE02C8.GroupId",
+    "task-board-prod-NetworkStack/Vpc8378EB38.DefaultSecurityGroup",
+    "task-board-prod-NetworkStack/VpcLambdas1B19A557.GroupId",
+    "task-board-prod-RdsStack/PostgresDatabase0A8A7373.DbiResourceId",
+    "task-board-prod-RdsStack/PostgresDatabase0A8A7373.Endpoint.Address",
+    "task-board-prod-RdsStack/PostgresDatabase0A8A7373.Endpoint.Port",
+    "task-board-prod-RdsStack/PostgresDatabaseSecurityGroup29446EF6.GroupId",
+    "task-board-prod-WorkflowsStack/AgentCoreGatewaysExampleAgent9A33C57F.GatewayArn",
+    "task-board-prod-WorkflowsStack/AgentCoreGatewaysExampleAgent9A33C57F.GatewayIdentifier",
+    "task-board-prod-WorkflowsStack/AgentCoreGatewaysExampleAgent9A33C57F.GatewayUrl",
+    "task-board-prod-WorkflowsStack/AgentCoreRuntimesExampleAgentE0FC9998.AgentRuntimeArn",
+    "task-board-prod-WorkflowsStack/AgentCoreRuntimesExampleAgentE0FC9998.AgentRuntimeId",
+    "task-board-prod-WorkflowsStack/AgentCoreRuntimesExampleAgentE0FC9998.AgentRuntimeVersion"
+  ],
+  "unresolved": [],
+  "version": 1
+}

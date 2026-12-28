@@ -1,0 +1,22 @@
+{
+  "callbackUrls": [
+    "https://908b243de55d00.cloudfront.net/auth/callback"
+  ],
+  "clientId": "554a1be51a6828bba2ec7a0dca",
+  "issuer": "https://domain-9359933d0aaa47a6a/",
+  "logoutUrls": [
+    "https://908b243de55d00.cloudfront.net"
+  ],
+  "oauthFlows": [
+    "code"
+  ],
+  "oauthScopes": [
+    "openid",
+    "email",
+    "profile"
+  ],
+  "supportedIdentityProviders": [
+    "COGNITO"
+  ],
+  "userPoolId": "us-east-1_bDHfJJBfB"
+}

@@ -1,0 +1,13 @@
+{
+  "apiVersion": "v1",
+  "kind": "Service",
+  "metadata": {
+    "name": "cognito-pre-sign-up-trigger"
+  },
+  "spec": {
+    "ports": [],
+    "selector": {
+      "app": "cognito-pre-sign-up-trigger"
+    }
+  }
+}
