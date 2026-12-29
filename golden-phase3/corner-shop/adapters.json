@@ -1,0 +1,173 @@
+{
+  "notifications": [
+    {
+      "arn": "arn:aws:lambda:eu-west-2:222222222222:function:corner-shop-DataStack-ReceiptIndexer-61f185a60e7a",
+      "bucket": "corner-shop-datastack-receiptsbucket-681fca558c54",
+      "events": [
+        "s3:ObjectCreated:Put"
+      ],
+      "filter": {
+        "Key": {
+          "FilterRules": [
+            {
+              "Name": "suffix",
+              "Value": ".pdf"
+            }
+          ]
+        }
+      },
+      "logicalId": "ReceiptsBucketNotifications",
+      "stack": "corner-shop-DataStack",
+      "target": "lambda",
+      "workload": "receipt-indexer"
+    }
+  ],
+  "queues": [
+    {
+      "arn": "arn:aws:sqs:eu-west-2:222222222222:corner-shop-DataStack-OrdersDeadLetters-0eab3d76325b.fifo",
+      "fifo": true,
+      "logicalId": "OrdersDeadLetters",
+      "messageRetentionPeriod": 1209600,
+      "name": "corner-shop-DataStack-OrdersDeadLetters-0eab3d76325b.fifo",
+      "redrive": null,
+      "stack": "corner-shop-DataStack",
+      "url": "https://sqs.eu-west-2.amazonaws.com/222222222222/corner-shop-DataStack-OrdersDeadLetters-0eab3d76325b.fifo",
+      "visibilityTimeout": 30
+    },
+    {
+      "arn": "arn:aws:sqs:eu-west-2:222222222222:corner-shop-DataStack-OrdersQueue-7b2ffb3a4f15.fifo",
+      "fifo": true,
+      "logicalId": "OrdersQueue",
+      "messageRetentionPeriod": 345600,
+      "name": "corner-shop-DataStack-OrdersQueue-7b2ffb3a4f15.fifo",
+      "redrive": {
+        "deadLetterTargetArn": "arn:aws:sqs:eu-west-2:222222222222:corner-shop-DataStack-OrdersDeadLetters-0eab3d76325b.fifo",
+        "maxReceiveCount": 3
+      },
+      "stack": "corner-shop-DataStack",
+      "url": "https://sqs.eu-west-2.amazonaws.com/222222222222/corner-shop-DataStack-OrdersQueue-7b2ffb3a4f15.fifo",
+      "visibilityTimeout": 45
+    }
+  ],
+  "tables": [
+    {
+      "attributeDefinitions": [
+        {
+          "AttributeName": "pk",
+          "AttributeType": "S"
+        },
+        {
+          "AttributeName": "sk",
+          "AttributeType": "S"
+        },
+        {
+          "AttributeName": "customer",
+          "AttributeType": "S"
+        },
+        {
+          "AttributeName": "placedAt",
+          "AttributeType": "N"
+        }
+      ],
+      "billingMode": "PAY_PER_REQUEST",
+      "globalSecondaryIndexes": [
+        {
+          "IndexName": "byCustomer",
+          "KeySchema": [
+            {
+              "AttributeName": "customer",
+              "KeyType": "HASH"
+            },
+            {
+              "AttributeName": "placedAt",
+              "KeyType": "RANGE"
+            }
+          ],
+          "Projection": {
+            "NonKeyAttributes": [
+              "total"
+            ],
+            "ProjectionType": "INCLUDE"
+          }
+        }
+      ],
+      "keySchema": [
+        {
+          "AttributeName": "pk",
+          "KeyType": "HASH"
+        },
+        {
+          "AttributeName": "sk",
+          "KeyType": "RANGE"
+        }
+      ],
+      "localSecondaryIndexes": [
+        {
+          "IndexName": "byPlacedAt",
+          "KeySchema": [
+            {
+              "AttributeName": "pk",
+              "KeyType": "HASH"
+            },
+            {
+              "AttributeName": "placedAt",
+              "KeyType": "RANGE"
+            }
+          ],
+          "Projection": {
+            "ProjectionType": "KEYS_ONLY"
+          }
+        }
+      ],
+      "logicalId": "OrdersTable",
+      "name": "corner-shop-DataStack-OrdersTable-f7b3d24fe325",
+      "stack": "corner-shop-DataStack",
+      "stream": "NEW_AND_OLD_IMAGES",
+      "ttlAttribute": "expiresAt"
+    },
+    {
+      "attributeDefinitions": [
+        {
+          "AttributeName": "connectionId",
+          "AttributeType": "S"
+        }
+      ],
+      "billingMode": "PAY_PER_REQUEST",
+      "globalSecondaryIndexes": [],
+      "keySchema": [
+        {
+          "AttributeName": "connectionId",
+          "KeyType": "HASH"
+        }
+      ],
+      "localSecondaryIndexes": [],
+      "logicalId": "ConnectionsTable",
+      "name": "corner-shop-connections",
+      "stack": "corner-shop-DataStack",
+      "stream": null,
+      "ttlAttribute": "ttl"
+    },
+    {
+      "attributeDefinitions": [
+        {
+          "AttributeName": "sku",
+          "AttributeType": "S"
+        }
+      ],
+      "billingMode": "PROVISIONED",
+      "globalSecondaryIndexes": [],
+      "keySchema": [
+        {
+          "AttributeName": "sku",
+          "KeyType": "HASH"
+        }
+      ],
+      "localSecondaryIndexes": [],
+      "logicalId": "StockTable",
+      "name": "corner-shop-DataStack-StockTable-1b04e58bce10",
+      "stack": "corner-shop-DataStack",
+      "stream": null,
+      "ttlAttribute": null
+    }
+  ]
+}

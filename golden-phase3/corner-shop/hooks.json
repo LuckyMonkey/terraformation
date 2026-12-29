@@ -1,0 +1,47 @@
+{
+  "hooks": [
+    {
+      "dependsOn": [],
+      "isComplete": "seed-catalog-check",
+      "logicalId": "SeedCatalog",
+      "name": "seed-catalog",
+      "onEvent": "seed-catalog-handler",
+      "physicalResourceId": "SeedCatalog-f02a20862540",
+      "placeholders": [],
+      "properties": {
+        "Shelves": [
+          "bread",
+          "milk",
+          "tea"
+        ],
+        "TableName": "corner-shop-DataStack-StockTable-1b04e58bce10",
+        "Version": 3
+      },
+      "protocol": "provider-framework",
+      "stack": "corner-shop-WorkflowStack",
+      "type": "Custom::SeedCatalog",
+      "unbacked": []
+    },
+    {
+      "dependsOn": [
+        "SeedCatalog"
+      ],
+      "isComplete": null,
+      "logicalId": "WarmCache",
+      "name": "warm-cache",
+      "onEvent": "warm-cache-fn",
+      "physicalResourceId": "WarmCache-67827a5b675f",
+      "placeholders": [
+        "corner-shop-WorkflowStack/SeedCatalog.CatalogVersion"
+      ],
+      "properties": {
+        "SeededBy": "catalogversion-250a5567be0f709c1",
+        "TableName": "corner-shop-DataStack-StockTable-1b04e58bce10"
+      },
+      "protocol": "response-url",
+      "stack": "corner-shop-WorkflowStack",
+      "type": "Custom::WarmCache",
+      "unbacked": []
+    }
+  ]
+}

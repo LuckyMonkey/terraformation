@@ -1,0 +1,85 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "labels": {
+      "app": "notify-fn",
+      "fridge.run/asset": "b4notify",
+      "fridge.run/handler": "index.handler",
+      "fridge.run/runtime": "nodejs22.x"
+    },
+    "name": "notify-fn"
+  },
+  "spec": {
+    "replicas": 0,
+    "selector": {
+      "matchLabels": {
+        "app": "notify-fn"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "notify-fn",
+          "fridge.run/asset": "b4notify",
+          "fridge.run/handler": "index.handler",
+          "fridge.run/runtime": "nodejs22.x",
+          "fridge.run/scale-to-zero": "true"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "command": [
+              "node",
+              "/tfm/lambda-runner.mjs"
+            ],
+            "env": [
+              {
+                "name": "CALLBACK_URL",
+                "value": "https://2c0c4dae03.execute-api.eu-west-2.amazonaws.com/live"
+              },
+              {
+                "name": "CONNECTIONS_TABLE",
+                "value": "corner-shop-connections"
+              },
+              {
+                "name": "TFM_ASSET",
+                "value": "b4notify"
+              },
+              {
+                "name": "TFM_HANDLER",
+                "value": "index.handler"
+              },
+              {
+                "name": "TFM_RUNTIME",
+                "value": "nodejs22.x"
+              }
+            ],
+            "image": "fridge-node:24",
+            "name": "notify-fn",
+            "resources": {
+              "requests": {
+                "memory": "256Mi"
+              }
+            },
+            "volumeMounts": [
+              {
+                "mountPath": "/var/task",
+                "name": "b4notify"
+              }
+            ]
+          }
+        ],
+        "volumes": [
+          {
+            "name": "b4notify",
+            "persistentVolumeClaim": {
+              "claimName": "b4notify"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

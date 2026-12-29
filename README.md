@@ -24,6 +24,7 @@ cdk synth ──▶ cdk.out/ (manifest.json + *.template.json)
                    │
                    ├─▶ out/<deployment>/main.tf        Terraform root for the platform
                    ├─▶ out/<deployment>/workloads/*.json  one spec per workload
+                   ├─▶ out/<deployment>/adapters.json, router.json, hooks.json, machines.json, stacks.json
                    └─▶ out/<deployment>/REPORT.md      every resource, and what became of it
 ```
 
@@ -66,9 +67,20 @@ module that takes a Deployment and a Service, Keycloak for identity, and plain c
 | `AWS::SQS::Queue` (+ policy, redrive) | a queue on the platform's Redis-compatible adapter | 2 |
 | `AWS::DynamoDB::Table` / `GlobalTable` | a DynamoDB-compatible adapter table description | 2 |
 | `Custom::S3BucketNotifications` / `Custom::S3AutoDeleteObjects` | storage notifications / development no-op | 2 |
-| `AWS::StepFunctions::StateMachine` | listed; a small state-machine runner later | 3 |
-| `Custom::*` and `AWS::CloudFormation::CustomResource` | deploy-time hooks run once by the target, if their handler is a mapped function | 3 |
+| `AWS::StepFunctions::StateMachine` | a machine on the small runner (`runtime/state-machine-runner.mjs`) when it uses only Pass, Task (Lambda), Choice, Wait, Succeed, Fail; otherwise not mapped, with what is missing | 3 |
+| `Custom::*` and `AWS::CloudFormation::CustomResource` | a deploy-time hook (`hooks.json`, run once by `runtime/hook-runner.mjs`) when the function that does its work is a mapped workload; otherwise not mapped | 3 |
+| CDK provider-framework functions and their waiter state machine | folded into the hook they serve | 3 |
 | `AWS::BedrockAgentCore::*` and other AWS-only services | not mapped (reported) | — |
+
+## Seeing what a plan would configure
+
+```
+terraformation apply cdk.out --dry-run
+```
+
+prints, for every mapped resource, the stand-in it lands on, the plan files that carry it and the exact configuration
+that stand-in would be given, then the resources that are not mapped and why. It writes nothing and contacts nothing.
+`apply` without `--dry-run` refuses: nothing applies a plan yet.
 
 ## Fixtures
 
@@ -77,6 +89,12 @@ module that takes a Deployment and a Service, Keycloak for identity, and plain c
 offline with a placeholder account `111111111111`: 13 production stacks, 279 resources, 50 resource types. Golden
 tests run against them.
 
+`fixtures/corner-shop` is a small hand-written assembly (3 stacks, 49 resources) for what the Task Board lacks:
+DynamoDB tables (keys, indexes, TTL, stream, a GlobalTable), FIFO queues, a WebSocket API with a request authorizer,
+a bucket notification that calls a function, hooks of both kinds, and state machines the runner can and cannot run.
+`fixtures/runtime` holds the small handlers the runner tests call.
+
 ## Status
 
-Phase 2 adapter descriptions are in progress; see `docs/REPORT-0.2.md` for coverage and remaining limitations.
+Phase 3 (hooks, state machines, `apply --dry-run`) is described in `docs/REPORT-0.3.md`, with what is still only
+described and not run. `docs/REPORT-0.2.md` covers the adapter descriptions.

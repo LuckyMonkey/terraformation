@@ -60,7 +60,7 @@
 | task-board-prod-FrontendWebsiteS3Stack | SpaRewriteFunction | AWS::CloudFront::Function | mapped | router function code |
 | task-board-prod-FrontendWebsiteS3Stack | StripApiPrefixFunction | AWS::CloudFront::Function | mapped | router function code |
 | task-board-prod-HttpApiGatewayStack | CDKMetadata | AWS::CDK::Metadata | folded | workload or platform target |
-| task-board-prod-HttpApiGatewayStack | FrontendRoutingRoutingEntries12B6E75A | Custom::FrontendRouting | not-mapped | deploy-time hooks are phase 3 |
+| task-board-prod-HttpApiGatewayStack | FrontendRoutingRoutingEntries12B6E75A | Custom::FrontendRouting | mapped | deploy-time hook via frontend-routing-handler; 1 input(s) from a resource with no stand-in |
 | task-board-prod-HttpApiGatewayStack | FrontendRoutingRoutingHandlerAC36992B | AWS::Lambda::Function | mapped | Lambda workload frontend-routing-handler |
 | task-board-prod-HttpApiGatewayStack | FrontendRoutingRoutingHandlerLogs44FD5B3F | AWS::Logs::LogGroup | folded | workload or platform target |
 | task-board-prod-HttpApiGatewayStack | FrontendRoutingRoutingHandlerServiceRoleDefaultPolicyB6B20E90 | AWS::IAM::Policy | folded | workload or platform target |
@@ -146,13 +146,13 @@
 | task-board-prod-NetworkStack | VpcpublicSubnet2RouteTableAssociationCCE257FF | AWS::EC2::SubnetRouteTableAssociation | folded | network note |
 | task-board-prod-NetworkStack | VpcpublicSubnet2RouteTableC5A6DF77 | AWS::EC2::RouteTable | folded | network note |
 | task-board-prod-NetworkStack | VpcpublicSubnet2SubnetE34B022A | AWS::EC2::Subnet | folded | network note |
-| task-board-prod-NetworkStack | VpcRestrictDefaultSecurityGroupCustomResourceC73DA2BE | Custom::VpcRestrictDefaultSG | not-mapped | deploy-time hooks are phase 3 |
+| task-board-prod-NetworkStack | VpcRestrictDefaultSecurityGroupCustomResourceC73DA2BE | Custom::VpcRestrictDefaultSG | folded | no-op: the platform has no VPC default security group |
 | task-board-prod-NetworkStack | VpcS3A5408339 | AWS::EC2::VPCEndpoint | folded | network note |
 | task-board-prod-NetworkStack | VpcVPCGWBF912B6E | AWS::EC2::VPCGatewayAttachment | folded | network note |
 | task-board-prod-PermissionAttachmentsStack | CDKMetadata | AWS::CDK::Metadata | folded | workload or platform target |
 | task-board-prod-PermissionAttachmentsStack | Principal223e71b8e7cea944eb09FrameworkAccess223e71b8e7cea944eb09EF30D728 | AWS::IAM::Policy | folded | workload or platform target |
 | task-board-prod-RdsStack | CDKMetadata | AWS::CDK::Metadata | folded | workload or platform target |
-| task-board-prod-RdsStack | FrameworkDatabaseLoginD6767A56 | Custom::DatabaseLogin | not-mapped | deploy-time hooks are phase 3 |
+| task-board-prod-RdsStack | FrameworkDatabaseLoginD6767A56 | Custom::DatabaseLogin | mapped | deploy-time hook via framework-database-login-handler |
 | task-board-prod-RdsStack | FrameworkDatabaseLoginHandler79A7CA4A | AWS::Lambda::Function | mapped | Lambda workload framework-database-login-handler |
 | task-board-prod-RdsStack | FrameworkDatabaseLoginHandlerLogGroup4DCDD766 | AWS::Logs::LogGroup | folded | workload or platform target |
 | task-board-prod-RdsStack | FrameworkDatabaseLoginHandlerServiceRoleDefaultPolicyD2E11BEF | AWS::IAM::Policy | folded | workload or platform target |
@@ -242,11 +242,11 @@
 | task-board-prod-WebSocketLambdaFunctionsStack | DisconnectRouteFunctionD344F692 | AWS::Lambda::Function | mapped | Lambda workload disconnect-route-function |
 | task-board-prod-WebSocketLambdaFunctionsStack | DisconnectRouteFunctionLogGroup7549D399 | AWS::Logs::LogGroup | folded | workload or platform target |
 | task-board-prod-WebSocketLambdaFunctionsStack | DisconnectRouteFunctionServiceRole60F39AA5 | AWS::IAM::Role | folded | workload or platform target |
-| task-board-prod-WorkflowsStack | AgentCoreGatewaysExampleAgent9A33C57F | AWS::BedrockAgentCore::Gateway | not-mapped | AWS-only service has no phase 1 mapping |
+| task-board-prod-WorkflowsStack | AgentCoreGatewaysExampleAgent9A33C57F | AWS::BedrockAgentCore::Gateway | not-mapped | no platform stand-in: AWS-only service |
 | task-board-prod-WorkflowsStack | AgentCoreGatewaysExampleAgentServiceRole69F262F8 | AWS::IAM::Role | folded | workload or platform target |
 | task-board-prod-WorkflowsStack | AgentCoreGatewaysExampleAgentServiceRoleDefaultPolicyEDC906C4 | AWS::IAM::Policy | folded | workload or platform target |
-| task-board-prod-WorkflowsStack | AgentCoreGatewaysExampleAgentTargetaddnumbers2D4915AC | AWS::BedrockAgentCore::GatewayTarget | not-mapped | AWS-only service has no phase 1 mapping |
-| task-board-prod-WorkflowsStack | AgentCoreGatewaysExampleAgentTargetmultiplynumbersCE58C6E2 | AWS::BedrockAgentCore::GatewayTarget | not-mapped | AWS-only service has no phase 1 mapping |
+| task-board-prod-WorkflowsStack | AgentCoreGatewaysExampleAgentTargetaddnumbers2D4915AC | AWS::BedrockAgentCore::GatewayTarget | not-mapped | no platform stand-in: AWS-only service |
+| task-board-prod-WorkflowsStack | AgentCoreGatewaysExampleAgentTargetmultiplynumbersCE58C6E2 | AWS::BedrockAgentCore::GatewayTarget | not-mapped | no platform stand-in: AWS-only service |
 | task-board-prod-WorkflowsStack | AgentCoreRuntimeMetadataCompletion3A903611 | AWS::Lambda::Function | mapped | Lambda workload agent-core-runtime-metadata-completion |
 | task-board-prod-WorkflowsStack | AgentCoreRuntimeMetadataCompletionLogGroupA6827A29 | AWS::Logs::LogGroup | folded | workload or platform target |
 | task-board-prod-WorkflowsStack | AgentCoreRuntimeMetadataCompletionServiceRole8E2E54BA | AWS::IAM::Role | folded | workload or platform target |
@@ -267,11 +267,11 @@
 | task-board-prod-WorkflowsStack | AgentCoreRuntimeMetadataProviderframeworkonTimeoutLogGroupB8A5A43D | AWS::Logs::LogGroup | folded | workload or platform target |
 | task-board-prod-WorkflowsStack | AgentCoreRuntimeMetadataProviderframeworkonTimeoutServiceRoleB68263E5 | AWS::IAM::Role | folded | workload or platform target |
 | task-board-prod-WorkflowsStack | AgentCoreRuntimeMetadataProviderframeworkonTimeoutServiceRoleDefaultPolicyF53ADE31 | AWS::IAM::Policy | folded | workload or platform target |
-| task-board-prod-WorkflowsStack | AgentCoreRuntimeMetadataProviderwaiterstatemachine300B21AC | AWS::StepFunctions::StateMachine | not-mapped | state-machine runner is phase 3 |
+| task-board-prod-WorkflowsStack | AgentCoreRuntimeMetadataProviderwaiterstatemachine300B21AC | AWS::StepFunctions::StateMachine | folded | provider-framework waiter; into task-board-prod-WorkflowsStack/AgentCoreRuntimeMetadataRuntimesExampleAgentC6C12D5F |
 | task-board-prod-WorkflowsStack | AgentCoreRuntimeMetadataProviderwaiterstatemachineRoleD2CFE372 | AWS::IAM::Role | folded | workload or platform target |
 | task-board-prod-WorkflowsStack | AgentCoreRuntimeMetadataProviderwaiterstatemachineRoleDefaultPolicy6A7F7F07 | AWS::IAM::Policy | folded | workload or platform target |
-| task-board-prod-WorkflowsStack | AgentCoreRuntimeMetadataRuntimesExampleAgentC6C12D5F | AWS::CloudFormation::CustomResource | not-mapped | deploy-time hooks are phase 3 |
-| task-board-prod-WorkflowsStack | AgentCoreRuntimesExampleAgentE0FC9998 | AWS::BedrockAgentCore::Runtime | not-mapped | AWS-only service has no phase 1 mapping |
+| task-board-prod-WorkflowsStack | AgentCoreRuntimeMetadataRuntimesExampleAgentC6C12D5F | AWS::CloudFormation::CustomResource | not-mapped | deploy-time hook: every input comes from a resource with no stand-in (AWS::BedrockAgentCore::Runtime) |
+| task-board-prod-WorkflowsStack | AgentCoreRuntimesExampleAgentE0FC9998 | AWS::BedrockAgentCore::Runtime | not-mapped | no platform stand-in: AWS-only service |
 | task-board-prod-WorkflowsStack | AgentCoreRuntimesExampleAgentExecutionRole2F719936 | AWS::IAM::Role | folded | workload or platform target |
 | task-board-prod-WorkflowsStack | AgentCoreRuntimesExampleAgentExecutionRoleDefaultPolicy43910A0E | AWS::IAM::Policy | folded | workload or platform target |
 | task-board-prod-WorkflowsStack | AgentCoreToolsAddNumbersE367698F | AWS::Lambda::Function | mapped | Lambda workload agent-core-tools-add-numbers |
@@ -286,9 +286,9 @@
 
 | Outcome | Count |
 |---|---|
-| folded | 228 |
-| mapped | 42 |
-| not-mapped | 9 |
+| folded | 230 |
+| mapped | 44 |
+| not-mapped | 5 |
 
 ## Totals by type
 
@@ -349,4 +349,4 @@
 
 | Description | Protocol | Ports | Source | Destination |
 |---|---|---|---|---|
-| database: true | tcp | endpoint-60cc94cd4af5a01de-endpoint-60cc94cd4af5a01de | groupid-19b2f332b57cc6ba2 | groupid-4395b473ad8d36cbe |
+| database: true | tcp | 5432-5432 | groupid-19b2f332b57cc6ba2 | groupid-4395b473ad8d36cbe |

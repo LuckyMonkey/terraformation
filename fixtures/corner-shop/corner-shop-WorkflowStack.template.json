@@ -1,0 +1,448 @@
+{
+ "Description": "Corner shop: order flow, nightly report and deploy-time hooks (synthetic fixture)",
+ "Parameters": {
+  "LegacyTopicArn": {
+   "Type": "String",
+   "Default": "arn:aws:sns:eu-west-2:222222222222:legacy-provisioning"
+  }
+ },
+ "Resources": {
+  "FunctionRole": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Version": "2012-10-17",
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ]
+    }
+   }
+  },
+  "ReserveStock": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Code": {
+     "S3Bucket": "cdk-assets-222222222222-eu-west-2",
+     "S3Key": "c1reservestock.zip"
+    },
+    "Handler": "index.handler",
+    "Runtime": "nodejs22.x",
+    "MemorySize": 256,
+    "Role": {
+     "Fn::GetAtt": [
+      "FunctionRole",
+      "Arn"
+     ]
+    },
+    "Environment": {
+     "Variables": {
+      "STOCK_TABLE": {
+       "Fn::ImportValue": "corner-shop-DataStack:StockTableName"
+      }
+     }
+    }
+   }
+  },
+  "ChargeCard": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Code": {
+     "S3Bucket": "cdk-assets-222222222222-eu-west-2",
+     "S3Key": "c2chargecard.zip"
+    },
+    "Handler": "index.handler",
+    "Runtime": "nodejs22.x",
+    "MemorySize": 256,
+    "Role": {
+     "Fn::GetAtt": [
+      "FunctionRole",
+      "Arn"
+     ]
+    }
+   }
+  },
+  "SeedCatalogHandler": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Code": {
+     "S3Bucket": "cdk-assets-222222222222-eu-west-2",
+     "S3Key": "c3seedcatalog.zip"
+    },
+    "Handler": "index.handler",
+    "Runtime": "nodejs22.x",
+    "MemorySize": 256,
+    "Role": {
+     "Fn::GetAtt": [
+      "FunctionRole",
+      "Arn"
+     ]
+    },
+    "Environment": {
+     "Variables": {
+      "STOCK_TABLE": {
+       "Fn::ImportValue": "corner-shop-DataStack:StockTableName"
+      }
+     }
+    }
+   }
+  },
+  "SeedCatalogCheck": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Code": {
+     "S3Bucket": "cdk-assets-222222222222-eu-west-2",
+     "S3Key": "c4seedcheck.zip"
+    },
+    "Handler": "index.handler",
+    "Runtime": "nodejs22.x",
+    "MemorySize": 256,
+    "Role": {
+     "Fn::GetAtt": [
+      "FunctionRole",
+      "Arn"
+     ]
+    }
+   }
+  },
+  "SeedProviderframeworkonEvent": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Code": {
+     "S3Bucket": "cdk-assets-222222222222-eu-west-2",
+     "S3Key": "c5framework.zip"
+    },
+    "Handler": "index.handler",
+    "Runtime": "nodejs22.x",
+    "MemorySize": 256,
+    "Role": {
+     "Fn::GetAtt": [
+      "FunctionRole",
+      "Arn"
+     ]
+    },
+    "Environment": {
+     "Variables": {
+      "USER_ON_EVENT_FUNCTION_ARN": {
+       "Fn::GetAtt": [
+        "SeedCatalogHandler",
+        "Arn"
+       ]
+      },
+      "USER_IS_COMPLETE_FUNCTION_ARN": {
+       "Fn::GetAtt": [
+        "SeedCatalogCheck",
+        "Arn"
+       ]
+      },
+      "WAITER_STATE_MACHINE_ARN": {
+       "Ref": "SeedProviderwaiterstatemachine"
+      }
+     }
+    },
+    "Description": "AWS CDK resource provider framework (synthetic stand-in)"
+   }
+  },
+  "SeedProviderframeworkisComplete": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Code": {
+     "S3Bucket": "cdk-assets-222222222222-eu-west-2",
+     "S3Key": "c5framework.zip"
+    },
+    "Handler": "index.handler",
+    "Runtime": "nodejs22.x",
+    "MemorySize": 256,
+    "Role": {
+     "Fn::GetAtt": [
+      "FunctionRole",
+      "Arn"
+     ]
+    },
+    "Environment": {
+     "Variables": {
+      "USER_ON_EVENT_FUNCTION_ARN": {
+       "Fn::GetAtt": [
+        "SeedCatalogHandler",
+        "Arn"
+       ]
+      },
+      "USER_IS_COMPLETE_FUNCTION_ARN": {
+       "Fn::GetAtt": [
+        "SeedCatalogCheck",
+        "Arn"
+       ]
+      }
+     }
+    },
+    "Description": "AWS CDK resource provider framework (synthetic stand-in)"
+   }
+  },
+  "SeedProviderframeworkonTimeout": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Code": {
+     "S3Bucket": "cdk-assets-222222222222-eu-west-2",
+     "S3Key": "c5framework.zip"
+    },
+    "Handler": "index.handler",
+    "Runtime": "nodejs22.x",
+    "MemorySize": 256,
+    "Role": {
+     "Fn::GetAtt": [
+      "FunctionRole",
+      "Arn"
+     ]
+    },
+    "Environment": {
+     "Variables": {
+      "USER_ON_EVENT_FUNCTION_ARN": {
+       "Fn::GetAtt": [
+        "SeedCatalogHandler",
+        "Arn"
+       ]
+      },
+      "USER_IS_COMPLETE_FUNCTION_ARN": {
+       "Fn::GetAtt": [
+        "SeedCatalogCheck",
+        "Arn"
+       ]
+      }
+     }
+    },
+    "Description": "AWS CDK resource provider framework (synthetic stand-in)"
+   }
+  },
+  "SeedProviderwaiterstatemachine": {
+   "Type": "AWS::StepFunctions::StateMachine",
+   "Properties": {
+    "RoleArn": {
+     "Fn::GetAtt": [
+      "FunctionRole",
+      "Arn"
+     ]
+    },
+    "DefinitionString": {
+     "Fn::Join": [
+      "",
+      [
+       "{\"StartAt\":\"framework-isComplete-task\",\"States\":{\"framework-isComplete-task\":{\"End\":true,\"Retry\":[{\"ErrorEquals\":[\"States.ALL\"],\"IntervalSeconds\":5,\"MaxAttempts\":12,\"BackoffRate\":1}],\"Catch\":[{\"ErrorEquals\":[\"States.ALL\"],\"Next\":\"framework-onTimeout-task\"}],\"Type\":\"Task\",\"Resource\":\"",
+       {
+        "Fn::GetAtt": [
+         "SeedProviderframeworkisComplete",
+         "Arn"
+        ]
+       },
+       "\"},\"framework-onTimeout-task\":{\"End\":true,\"Type\":\"Task\",\"Resource\":\"",
+       {
+        "Fn::GetAtt": [
+         "SeedProviderframeworkonTimeout",
+         "Arn"
+        ]
+       },
+       "\"}}}"
+      ]
+     ]
+    }
+   }
+  },
+  "SeedCatalog": {
+   "Type": "Custom::SeedCatalog",
+   "Properties": {
+    "ServiceToken": {
+     "Fn::GetAtt": [
+      "SeedProviderframeworkonEvent",
+      "Arn"
+     ]
+    },
+    "TableName": {
+     "Fn::ImportValue": "corner-shop-DataStack:StockTableName"
+    },
+    "Shelves": [
+     "bread",
+     "milk",
+     "tea"
+    ],
+    "Version": 3
+   }
+  },
+  "WarmCache": {
+   "Type": "Custom::WarmCache",
+   "Properties": {
+    "ServiceToken": {
+     "Fn::ImportValue": "corner-shop-RealtimeStack:WarmCacheFnArn"
+    },
+    "TableName": {
+     "Fn::ImportValue": "corner-shop-DataStack:StockTableName"
+    },
+    "SeededBy": {
+     "Fn::GetAtt": [
+      "SeedCatalog",
+      "CatalogVersion"
+     ]
+    }
+   },
+   "DependsOn": [
+    "SeedCatalog"
+   ]
+  },
+  "LegacyProvisioning": {
+   "Type": "Custom::LegacyProvisioning",
+   "Properties": {
+    "ServiceToken": {
+     "Ref": "LegacyTopicArn"
+    },
+    "Team": "tills"
+   }
+  },
+  "AssistantRuntime": {
+   "Type": "AWS::BedrockAgentCore::Runtime",
+   "Properties": {
+    "AgentRuntimeName": "cornershopassistant",
+    "RoleArn": {
+     "Fn::GetAtt": [
+      "FunctionRole",
+      "Arn"
+     ]
+    }
+   }
+  },
+  "AssistantRegistration": {
+   "Type": "AWS::CloudFormation::CustomResource",
+   "Properties": {
+    "ServiceToken": {
+     "Fn::ImportValue": "corner-shop-RealtimeStack:WarmCacheFnArn"
+    },
+    "RuntimeId": {
+     "Fn::GetAtt": [
+      "AssistantRuntime",
+      "AgentRuntimeId"
+     ]
+    }
+   }
+  },
+  "OrderFlow": {
+   "Type": "AWS::StepFunctions::StateMachine",
+   "Properties": {
+    "StateMachineName": "corner-shop-order-flow",
+    "RoleArn": {
+     "Fn::GetAtt": [
+      "FunctionRole",
+      "Arn"
+     ]
+    },
+    "DefinitionString": {
+     "Fn::Join": [
+      "",
+      [
+       "{\"Comment\":\"Take an order: reserve stock, charge the card, tell the till\",\"StartAt\":\"Reserve\",\"States\":{",
+       "\"Reserve\":{\"Type\":\"Task\",\"Resource\":\"",
+       {
+        "Fn::GetAtt": [
+         "ReserveStock",
+         "Arn"
+        ]
+       },
+       "\",\"ResultPath\":\"$.reservation\",\"Retry\":[{\"ErrorEquals\":[\"OutOfReach\"],\"IntervalSeconds\":2,\"MaxAttempts\":2,\"BackoffRate\":2}],\"Catch\":[{\"ErrorEquals\":[\"States.ALL\"],\"ResultPath\":\"$.failure\",\"Next\":\"Rejected\"}],\"Next\":\"InStock\"},",
+       "\"InStock\":{\"Type\":\"Choice\",\"Choices\":[{\"And\":[{\"Variable\":\"$.reservation.reserved\",\"BooleanEquals\":true},{\"Variable\":\"$.total\",\"NumericGreaterThan\":0}],\"Next\":\"Settle\"}],\"Default\":\"Rejected\"},",
+       "\"Settle\":{\"Type\":\"Wait\",\"Seconds\":1,\"Next\":\"Charge\"},",
+       "\"Charge\":{\"Type\":\"Task\",\"Resource\":\"arn:aws:states:::lambda:invoke\",\"Parameters\":{\"FunctionName\":\"",
+       {
+        "Fn::GetAtt": [
+         "ChargeCard",
+         "Arn"
+        ]
+       },
+       "\",\"Payload\":{\"order.$\":\"$.orderId\",\"amount.$\":\"$.total\",\"currency\":\"GBP\"}},\"ResultPath\":\"$.charge\",\"Next\":\"Tell\"},",
+       "\"Tell\":{\"Type\":\"Task\",\"Resource\":\"",
+       {
+        "Fn::ImportValue": "corner-shop-RealtimeStack:NotifyFnArn"
+       },
+       "\",\"InputPath\":\"$.charge.Payload\",\"ResultPath\":null,\"Next\":\"Done\"},",
+       "\"Done\":{\"Type\":\"Succeed\"},",
+       "\"Rejected\":{\"Type\":\"Fail\",\"Error\":\"OrderRejected\",\"Cause\":\"stock or payment\"}}}"
+      ]
+     ]
+    }
+   }
+  },
+  "NightlyReport": {
+   "Type": "AWS::StepFunctions::StateMachine",
+   "Properties": {
+    "RoleArn": {
+     "Fn::GetAtt": [
+      "FunctionRole",
+      "Arn"
+     ]
+    },
+    "Definition": {
+     "StartAt": "EachShelf",
+     "States": {
+      "EachShelf": {
+       "Type": "Map",
+       "ItemsPath": "$.shelves",
+       "Iterator": {
+        "StartAt": "Count",
+        "States": {
+         "Count": {
+          "Type": "Task",
+          "Resource": {
+           "Fn::GetAtt": [
+            "ReserveStock",
+            "Arn"
+           ]
+          },
+          "End": true
+         }
+        }
+       },
+       "Next": "Store"
+      },
+      "Store": {
+       "Type": "Task",
+       "Resource": "arn:aws:states:::dynamodb:putItem",
+       "Parameters": {
+        "TableName": {
+         "Fn::ImportValue": "corner-shop-DataStack:OrdersTableName"
+        },
+        "Item": {
+         "pk": {
+          "S": "report"
+         },
+         "sk.$": "States.Format('night-{}', $.night)"
+        }
+       },
+       "End": true
+      }
+     }
+    }
+   }
+  },
+  "CDKMetadata": {
+   "Type": "AWS::CDK::Metadata",
+   "Properties": {
+    "Analytics": "v2:deflate64:synthetic"
+   }
+  }
+ },
+ "Outputs": {
+  "OrderFlowArn": {
+   "Value": {
+    "Ref": "OrderFlow"
+   }
+  },
+  "CatalogVersion": {
+   "Value": {
+    "Fn::GetAtt": [
+     "SeedCatalog",
+     "CatalogVersion"
+    ]
+   }
+  }
+ }
+}

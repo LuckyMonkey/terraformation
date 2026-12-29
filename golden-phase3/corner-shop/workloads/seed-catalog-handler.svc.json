@@ -1,0 +1,13 @@
+{
+  "apiVersion": "v1",
+  "kind": "Service",
+  "metadata": {
+    "name": "seed-catalog-handler"
+  },
+  "spec": {
+    "ports": [],
+    "selector": {
+      "app": "seed-catalog-handler"
+    }
+  }
+}

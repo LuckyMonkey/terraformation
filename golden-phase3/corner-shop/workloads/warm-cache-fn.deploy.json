@@ -1,0 +1,81 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "labels": {
+      "app": "warm-cache-fn",
+      "fridge.run/asset": "b6warmcache",
+      "fridge.run/handler": "index.handler",
+      "fridge.run/runtime": "nodejs22.x"
+    },
+    "name": "warm-cache-fn"
+  },
+  "spec": {
+    "replicas": 0,
+    "selector": {
+      "matchLabels": {
+        "app": "warm-cache-fn"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "warm-cache-fn",
+          "fridge.run/asset": "b6warmcache",
+          "fridge.run/handler": "index.handler",
+          "fridge.run/runtime": "nodejs22.x",
+          "fridge.run/scale-to-zero": "true"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "command": [
+              "node",
+              "/tfm/lambda-runner.mjs"
+            ],
+            "env": [
+              {
+                "name": "STOCK_TABLE",
+                "value": "corner-shop-DataStack-StockTable-1b04e58bce10"
+              },
+              {
+                "name": "TFM_ASSET",
+                "value": "b6warmcache"
+              },
+              {
+                "name": "TFM_HANDLER",
+                "value": "index.handler"
+              },
+              {
+                "name": "TFM_RUNTIME",
+                "value": "nodejs22.x"
+              }
+            ],
+            "image": "fridge-node:24",
+            "name": "warm-cache-fn",
+            "resources": {
+              "requests": {
+                "memory": "256Mi"
+              }
+            },
+            "volumeMounts": [
+              {
+                "mountPath": "/var/task",
+                "name": "b6warmcache"
+              }
+            ]
+          }
+        ],
+        "volumes": [
+          {
+            "name": "b6warmcache",
+            "persistentVolumeClaim": {
+              "claimName": "b6warmcache"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

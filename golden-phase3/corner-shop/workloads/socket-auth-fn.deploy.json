@@ -1,0 +1,77 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "labels": {
+      "app": "socket-auth-fn",
+      "fridge.run/asset": "b5socketauth",
+      "fridge.run/handler": "index.handler",
+      "fridge.run/runtime": "nodejs22.x"
+    },
+    "name": "socket-auth-fn"
+  },
+  "spec": {
+    "replicas": 0,
+    "selector": {
+      "matchLabels": {
+        "app": "socket-auth-fn"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "socket-auth-fn",
+          "fridge.run/asset": "b5socketauth",
+          "fridge.run/handler": "index.handler",
+          "fridge.run/runtime": "nodejs22.x",
+          "fridge.run/scale-to-zero": "true"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "command": [
+              "node",
+              "/tfm/lambda-runner.mjs"
+            ],
+            "env": [
+              {
+                "name": "TFM_ASSET",
+                "value": "b5socketauth"
+              },
+              {
+                "name": "TFM_HANDLER",
+                "value": "index.handler"
+              },
+              {
+                "name": "TFM_RUNTIME",
+                "value": "nodejs22.x"
+              }
+            ],
+            "image": "fridge-node:24",
+            "name": "socket-auth-fn",
+            "resources": {
+              "requests": {
+                "memory": "256Mi"
+              }
+            },
+            "volumeMounts": [
+              {
+                "mountPath": "/var/task",
+                "name": "b5socketauth"
+              }
+            ]
+          }
+        ],
+        "volumes": [
+          {
+            "name": "b5socketauth",
+            "persistentVolumeClaim": {
+              "claimName": "b5socketauth"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

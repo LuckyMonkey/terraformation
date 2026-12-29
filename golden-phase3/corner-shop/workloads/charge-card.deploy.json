@@ -1,0 +1,77 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "labels": {
+      "app": "charge-card",
+      "fridge.run/asset": "c2chargecard",
+      "fridge.run/handler": "index.handler",
+      "fridge.run/runtime": "nodejs22.x"
+    },
+    "name": "charge-card"
+  },
+  "spec": {
+    "replicas": 0,
+    "selector": {
+      "matchLabels": {
+        "app": "charge-card"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "charge-card",
+          "fridge.run/asset": "c2chargecard",
+          "fridge.run/handler": "index.handler",
+          "fridge.run/runtime": "nodejs22.x",
+          "fridge.run/scale-to-zero": "true"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "command": [
+              "node",
+              "/tfm/lambda-runner.mjs"
+            ],
+            "env": [
+              {
+                "name": "TFM_ASSET",
+                "value": "c2chargecard"
+              },
+              {
+                "name": "TFM_HANDLER",
+                "value": "index.handler"
+              },
+              {
+                "name": "TFM_RUNTIME",
+                "value": "nodejs22.x"
+              }
+            ],
+            "image": "fridge-node:24",
+            "name": "charge-card",
+            "resources": {
+              "requests": {
+                "memory": "256Mi"
+              }
+            },
+            "volumeMounts": [
+              {
+                "mountPath": "/var/task",
+                "name": "c2chargecard"
+              }
+            ]
+          }
+        ],
+        "volumes": [
+          {
+            "name": "c2chargecard",
+            "persistentVolumeClaim": {
+              "claimName": "c2chargecard"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

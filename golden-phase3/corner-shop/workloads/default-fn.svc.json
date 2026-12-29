@@ -1,0 +1,13 @@
+{
+  "apiVersion": "v1",
+  "kind": "Service",
+  "metadata": {
+    "name": "default-fn"
+  },
+  "spec": {
+    "ports": [],
+    "selector": {
+      "app": "default-fn"
+    }
+  }
+}

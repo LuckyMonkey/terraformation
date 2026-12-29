@@ -358,7 +358,7 @@
         {
           "ExportName": "task-board-prod-RdsStack:RdsDatabaseEndpoint",
           "OutputKey": "RdsDatabaseEndpoint",
-          "OutputValue": "endpoint-2244356b6ca33ea60"
+          "OutputValue": "postgres-database"
         },
         {
           "Description": "framework:deployment:v1",
@@ -373,12 +373,12 @@
         {
           "ExportName": "task-board-prod-RdsStack:ExportsOutputFnGetAttPostgresDatabase0A8A7373EndpointAddressFB9563CF",
           "OutputKey": "ExportsOutputFnGetAttPostgresDatabase0A8A7373EndpointAddressFB9563CF",
-          "OutputValue": "endpoint-2244356b6ca33ea60"
+          "OutputValue": "postgres-database"
         },
         {
           "ExportName": "task-board-prod-RdsStack:ExportsOutputFnGetAttPostgresDatabase0A8A7373EndpointPort78ADCB22",
           "OutputKey": "ExportsOutputFnGetAttPostgresDatabase0A8A7373EndpointPort78ADCB22",
-          "OutputValue": "endpoint-60cc94cd4af5a01de"
+          "OutputValue": "5432"
         }
       ],
       "Parameters": [
@@ -419,7 +419,10 @@
           "ResourceType": "AWS::SecretsManager::SecretTargetAttachment"
         },
         {
-          "Attributes": {},
+          "Attributes": {
+            "Endpoint.Address": "postgres-database",
+            "Endpoint.Port": "5432"
+          },
           "LogicalResourceId": "PostgresDatabase0A8A7373",
           "PhysicalResourceId": "PostgresDatabase0A8A7373-7a68f053e7f8",
           "ResourceType": "AWS::RDS::DBInstance"
@@ -1633,9 +1636,12 @@
           "ResourceType": "AWS::IAM::Policy"
         },
         {
-          "Attributes": {},
+          "Attributes": {
+            "Arn": "arn:aws:states:us-east-1:111111111111:stateMachine:task-board-prod-WorkflowsStack-AgentCoreRuntimeMetadataProviderwait-bdc5fdc4d4f6",
+            "Name": "task-board-prod-WorkflowsStack-AgentCoreRuntimeMetadataProviderwait-bdc5fdc4d4f6"
+          },
           "LogicalResourceId": "AgentCoreRuntimeMetadataProviderwaiterstatemachine300B21AC",
-          "PhysicalResourceId": "AgentCoreRuntimeMetadataProviderwaiterstatemachine300B21AC-bdc5fdc4d4f6",
+          "PhysicalResourceId": "arn:aws:states:us-east-1:111111111111:stateMachine:task-board-prod-WorkflowsStack-AgentCoreRuntimeMetadataProviderwait-bdc5fdc4d4f6",
           "ResourceType": "AWS::StepFunctions::StateMachine"
         },
         {
@@ -2967,8 +2973,6 @@
     "task-board-prod-NetworkStack/Vpc8378EB38.DefaultSecurityGroup",
     "task-board-prod-NetworkStack/VpcLambdas1B19A557.GroupId",
     "task-board-prod-RdsStack/PostgresDatabase0A8A7373.DbiResourceId",
-    "task-board-prod-RdsStack/PostgresDatabase0A8A7373.Endpoint.Address",
-    "task-board-prod-RdsStack/PostgresDatabase0A8A7373.Endpoint.Port",
     "task-board-prod-RdsStack/PostgresDatabaseSecurityGroup29446EF6.GroupId",
     "task-board-prod-WorkflowsStack/AgentCoreGatewaysExampleAgent9A33C57F.GatewayArn",
     "task-board-prod-WorkflowsStack/AgentCoreGatewaysExampleAgent9A33C57F.GatewayIdentifier",

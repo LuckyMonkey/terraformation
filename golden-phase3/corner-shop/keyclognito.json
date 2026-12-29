@@ -1,0 +1,9 @@
+{
+  "callbackUrls": [],
+  "clientId": null,
+  "issuer": null,
+  "logoutUrls": [],
+  "oauthFlows": [],
+  "oauthScopes": [],
+  "supportedIdentityProviders": []
+}

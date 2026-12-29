@@ -1,0 +1,81 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "labels": {
+      "app": "receipt-indexer",
+      "fridge.run/asset": "a1receiptindexer",
+      "fridge.run/handler": "index.handler",
+      "fridge.run/runtime": "nodejs22.x"
+    },
+    "name": "receipt-indexer"
+  },
+  "spec": {
+    "replicas": 0,
+    "selector": {
+      "matchLabels": {
+        "app": "receipt-indexer"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "receipt-indexer",
+          "fridge.run/asset": "a1receiptindexer",
+          "fridge.run/handler": "index.handler",
+          "fridge.run/runtime": "nodejs22.x",
+          "fridge.run/scale-to-zero": "true"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "command": [
+              "node",
+              "/tfm/lambda-runner.mjs"
+            ],
+            "env": [
+              {
+                "name": "ORDERS_TABLE",
+                "value": "corner-shop-DataStack-OrdersTable-f7b3d24fe325"
+              },
+              {
+                "name": "TFM_ASSET",
+                "value": "a1receiptindexer"
+              },
+              {
+                "name": "TFM_HANDLER",
+                "value": "index.handler"
+              },
+              {
+                "name": "TFM_RUNTIME",
+                "value": "nodejs22.x"
+              }
+            ],
+            "image": "fridge-node:24",
+            "name": "receipt-indexer",
+            "resources": {
+              "requests": {
+                "memory": "256Mi"
+              }
+            },
+            "volumeMounts": [
+              {
+                "mountPath": "/var/task",
+                "name": "a1receiptindexer"
+              }
+            ]
+          }
+        ],
+        "volumes": [
+          {
+            "name": "a1receiptindexer",
+            "persistentVolumeClaim": {
+              "claimName": "a1receiptindexer"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

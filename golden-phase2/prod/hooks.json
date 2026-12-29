@@ -1,0 +1,56 @@
+{
+  "hooks": [
+    {
+      "dependsOn": [],
+      "isComplete": null,
+      "logicalId": "FrameworkDatabaseLoginD6767A56",
+      "name": "framework-database-login",
+      "onEvent": "framework-database-login-handler",
+      "physicalResourceId": "FrameworkDatabaseLoginD6767A56-0c45fb021cf6",
+      "placeholders": [
+        "task-board-prod-RdsStack/PostgresDatabase0A8A7373.DbiResourceId"
+      ],
+      "properties": {
+        "Database": "app_db",
+        "Host": "postgres-database",
+        "Login": "app_user",
+        "PermissionsVersion": 2,
+        "Port": "5432",
+        "ResourceId": "dbiresourceid-2429b846d05213cf2",
+        "SecretArn": "PostgresDatabaseSecretAttachment25D11930-1e9bc250f667"
+      },
+      "protocol": "provider-framework",
+      "stack": "task-board-prod-RdsStack",
+      "type": "Custom::DatabaseLogin",
+      "unbacked": []
+    },
+    {
+      "dependsOn": [],
+      "isComplete": null,
+      "logicalId": "FrontendRoutingRoutingEntries12B6E75A",
+      "name": "frontend-routing-entries",
+      "onEvent": "frontend-routing-handler",
+      "physicalResourceId": "FrontendRoutingRoutingEntries12B6E75A-55f1f952b8cf",
+      "placeholders": [],
+      "properties": {
+        "Entries": [
+          {
+            "Key": "http-api",
+            "Value": "ce1442b085.execute-api.us-east-1.amazonaws.com"
+          },
+          {
+            "Key": "agent:/chat/example",
+            "Value": "arn:aws:bedrockagentcore:us-east-1:111111111111:runtime/AgentCoreRuntimesExampleAgentE0FC9998-3ca8a0f2e435"
+          }
+        ],
+        "StoreArn": "arn:aws:cloudfront::111111111111:key-value-store/task-board-prod-FrontendWebsiteS3Stack-FrontendRoutingStore-3d24d77761a4"
+      },
+      "protocol": "provider-framework",
+      "stack": "task-board-prod-HttpApiGatewayStack",
+      "type": "Custom::FrontendRouting",
+      "unbacked": [
+        "task-board-prod-WorkflowsStack/AgentCoreRuntimesExampleAgentE0FC9998.AgentRuntimeArn"
+      ]
+    }
+  ]
+}

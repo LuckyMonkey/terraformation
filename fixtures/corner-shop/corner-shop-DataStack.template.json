@@ -1,0 +1,319 @@
+{
+ "Description": "Corner shop: tables, queues and the receipts bucket (synthetic fixture)",
+ "Resources": {
+  "OrdersTable": {
+   "Type": "AWS::DynamoDB::Table",
+   "Properties": {
+    "KeySchema": [
+     {
+      "AttributeName": "pk",
+      "KeyType": "HASH"
+     },
+     {
+      "AttributeName": "sk",
+      "KeyType": "RANGE"
+     }
+    ],
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "pk",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "sk",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "customer",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "placedAt",
+      "AttributeType": "N"
+     }
+    ],
+    "GlobalSecondaryIndexes": [
+     {
+      "IndexName": "byCustomer",
+      "KeySchema": [
+       {
+        "AttributeName": "customer",
+        "KeyType": "HASH"
+       },
+       {
+        "AttributeName": "placedAt",
+        "KeyType": "RANGE"
+       }
+      ],
+      "Projection": {
+       "ProjectionType": "INCLUDE",
+       "NonKeyAttributes": [
+        "total"
+       ]
+      }
+     }
+    ],
+    "LocalSecondaryIndexes": [
+     {
+      "IndexName": "byPlacedAt",
+      "KeySchema": [
+       {
+        "AttributeName": "pk",
+        "KeyType": "HASH"
+       },
+       {
+        "AttributeName": "placedAt",
+        "KeyType": "RANGE"
+       }
+      ],
+      "Projection": {
+       "ProjectionType": "KEYS_ONLY"
+      }
+     }
+    ],
+    "BillingMode": "PAY_PER_REQUEST",
+    "TimeToLiveSpecification": {
+     "AttributeName": "expiresAt",
+     "Enabled": true
+    },
+    "StreamSpecification": {
+     "StreamViewType": "NEW_AND_OLD_IMAGES"
+    }
+   }
+  },
+  "ConnectionsTable": {
+   "Type": "AWS::DynamoDB::GlobalTable",
+   "Properties": {
+    "TableName": "corner-shop-connections",
+    "KeySchema": [
+     {
+      "AttributeName": "connectionId",
+      "KeyType": "HASH"
+     }
+    ],
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "connectionId",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingMode": "PAY_PER_REQUEST",
+    "Replicas": [
+     {
+      "Region": "eu-west-2"
+     }
+    ],
+    "TimeToLiveSpecification": {
+     "AttributeName": "ttl",
+     "Enabled": true
+    }
+   }
+  },
+  "StockTable": {
+   "Type": "AWS::DynamoDB::Table",
+   "Properties": {
+    "KeySchema": [
+     {
+      "AttributeName": "sku",
+      "KeyType": "HASH"
+     }
+    ],
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "sku",
+      "AttributeType": "S"
+     }
+    ],
+    "ProvisionedThroughput": {
+     "ReadCapacityUnits": 2,
+     "WriteCapacityUnits": 1
+    },
+    "TimeToLiveSpecification": {
+     "AttributeName": "unused",
+     "Enabled": false
+    }
+   }
+  },
+  "OrdersDeadLetters": {
+   "Type": "AWS::SQS::Queue",
+   "Properties": {
+    "FifoQueue": true,
+    "MessageRetentionPeriod": 1209600
+   }
+  },
+  "OrdersQueue": {
+   "Type": "AWS::SQS::Queue",
+   "Properties": {
+    "FifoQueue": true,
+    "ContentBasedDeduplication": true,
+    "VisibilityTimeout": 45,
+    "RedrivePolicy": {
+     "deadLetterTargetArn": {
+      "Fn::GetAtt": [
+       "OrdersDeadLetters",
+       "Arn"
+      ]
+     },
+     "maxReceiveCount": 3
+    }
+   }
+  },
+  "FunctionRole": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Version": "2012-10-17",
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ]
+    }
+   }
+  },
+  "ReceiptIndexer": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Code": {
+     "S3Bucket": "cdk-assets-222222222222-eu-west-2",
+     "S3Key": "a1receiptindexer.zip"
+    },
+    "Handler": "index.handler",
+    "Runtime": "nodejs22.x",
+    "MemorySize": 256,
+    "Role": {
+     "Fn::GetAtt": [
+      "FunctionRole",
+      "Arn"
+     ]
+    },
+    "Environment": {
+     "Variables": {
+      "ORDERS_TABLE": {
+       "Ref": "OrdersTable"
+      }
+     }
+    }
+   }
+  },
+  "ReceiptsBucket": {
+   "Type": "AWS::S3::Bucket",
+   "Properties": {
+    "VersioningConfiguration": {
+     "Status": "Enabled"
+    }
+   }
+  },
+  "BucketNotificationsHandler050a0587b7544547bf325f094a3db834": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Code": {
+     "S3Bucket": "cdk-assets-222222222222-eu-west-2",
+     "S3Key": "a2notificationshandler.zip"
+    },
+    "Handler": "index.handler",
+    "Runtime": "nodejs22.x",
+    "MemorySize": 256,
+    "Role": {
+     "Fn::GetAtt": [
+      "FunctionRole",
+      "Arn"
+     ]
+    }
+   }
+  },
+  "ReceiptsBucketNotifications": {
+   "Type": "Custom::S3BucketNotifications",
+   "Properties": {
+    "ServiceToken": {
+     "Fn::GetAtt": [
+      "BucketNotificationsHandler050a0587b7544547bf325f094a3db834",
+      "Arn"
+     ]
+    },
+    "BucketName": {
+     "Ref": "ReceiptsBucket"
+    },
+    "Managed": true,
+    "NotificationConfiguration": {
+     "LambdaFunctionConfigurations": [
+      {
+       "Events": [
+        "s3:ObjectCreated:Put"
+       ],
+       "LambdaFunctionArn": {
+        "Fn::GetAtt": [
+         "ReceiptIndexer",
+         "Arn"
+        ]
+       },
+       "Filter": {
+        "Key": {
+         "FilterRules": [
+          {
+           "Name": "suffix",
+           "Value": ".pdf"
+          }
+         ]
+        }
+       }
+      }
+     ]
+    }
+   }
+  },
+  "CDKMetadata": {
+   "Type": "AWS::CDK::Metadata",
+   "Properties": {
+    "Analytics": "v2:deflate64:synthetic"
+   }
+  }
+ },
+ "Outputs": {
+  "OrdersTableName": {
+   "Value": {
+    "Ref": "OrdersTable"
+   },
+   "Export": {
+    "Name": "corner-shop-DataStack:OrdersTableName"
+   }
+  },
+  "OrdersTableStreamArn": {
+   "Value": {
+    "Fn::GetAtt": [
+     "OrdersTable",
+     "StreamArn"
+    ]
+   },
+   "Export": {
+    "Name": "corner-shop-DataStack:OrdersTableStreamArn"
+   }
+  },
+  "ConnectionsTableName": {
+   "Value": {
+    "Ref": "ConnectionsTable"
+   },
+   "Export": {
+    "Name": "corner-shop-DataStack:ConnectionsTableName"
+   }
+  },
+  "StockTableName": {
+   "Value": {
+    "Ref": "StockTable"
+   },
+   "Export": {
+    "Name": "corner-shop-DataStack:StockTableName"
+   }
+  },
+  "OrdersQueueUrl": {
+   "Value": {
+    "Ref": "OrdersQueue"
+   },
+   "Description": "FIFO queue the till writes orders to"
+  }
+ }
+}

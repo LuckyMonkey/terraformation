@@ -27,7 +27,7 @@ const server = http.createServer(async (request, response) => {
     const result = await handler(event, context);
     response.writeHead(200, { 'content-type': 'application/json' }); response.end(JSON.stringify(result ?? null));
   } catch (error) {
-    response.writeHead(500, { 'content-type': 'application/json' }); response.end(JSON.stringify({ error: error.message }));
+    response.writeHead(500, { 'content-type': 'application/json' }); response.end(JSON.stringify({ error: error.message, errorType: error.name }));
   }
 });
 server.listen(port, '0.0.0.0', () => console.log(`lambda runner listening on ${port}`));
