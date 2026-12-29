@@ -6,7 +6,7 @@ function stable(value) {
   if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort().map(k => [k, stable(value[k])]));
   return value;
 }
-function dump(value) { return `${JSON.stringify(stable(value), null, 2)}\n`; }
+export function dump(value) { return `${JSON.stringify(stable(value), null, 2)}\n`; }
 function hcl(value) { return JSON.stringify(value); }
 
 function mainTf(plan) {
@@ -55,7 +55,7 @@ function envEntries(workload) {
   if (workload.passwordSecret) entries.push({ name: 'POSTGRES_PASSWORD', valueFrom: { secretKeyRef: { name: workload.passwordSecret, key: 'password' } } });
   return entries.sort((a, b) => a.name.localeCompare(b.name));
 }
-function deployment(workload) {
+export function deployment(workload) {
   const labels = { app: workload.name };
   if (workload.asset) labels['fridge.run/asset'] = workload.asset;
   if (workload.runtime) labels['fridge.run/runtime'] = workload.runtime;
@@ -72,7 +72,7 @@ function deployment(workload) {
   const podLabels = { ...labels, ...(workload.scaleToZero ? { 'fridge.run/scale-to-zero': 'true' } : {}) };
   return { apiVersion: 'apps/v1', kind: 'Deployment', metadata: { name: workload.name, labels }, spec: { replicas: workload.scaleToZero ? 0 : 1, selector: { matchLabels: { app: workload.name } }, template: { metadata: { labels: podLabels }, spec: { containers: [container], ...(volumes.length ? { volumes } : {}) } } } };
 }
-function service(workload) { return { apiVersion: 'v1', kind: 'Service', metadata: { name: workload.name }, spec: { selector: { app: workload.name }, ports: workload.service?.ports ?? [] } }; }
+export function service(workload) { return { apiVersion: 'v1', kind: 'Service', metadata: { name: workload.name }, spec: { selector: { app: workload.name }, ports: workload.service?.ports ?? [] } }; }
 export function report(plan) {
   const lines = ['# Terraformation report', '', '| Stack | Logical id | Type | Outcome | Into / reason |', '|---|---|---|---|---|'];
   for (const r of plan.rows) lines.push(`| ${r.stack} | ${r.logicalId} | ${r.type} | ${r.outcome} | ${r.detail} |`);
@@ -104,6 +104,8 @@ export async function writePlan(plan, outDir, deploymentName = 'default', option
     }
     await fs.writeFile(path.join(root, 'router.json'), dump({ apis: plan.apis, sites: plan.sites, functions, keyValueStores: plan.keyValueStores, policies: plan.sitePolicies }));
   }
+  if (plan.hooks) await fs.writeFile(path.join(root, 'hooks.json'), dump({ hooks: plan.hooks }));
+  if (plan.machines) await fs.writeFile(path.join(root, 'machines.json'), dump({ machines: plan.machines }));
   await fs.writeFile(path.join(root, 'secrets.json'), dump({ secrets: plan.secrets ?? [] }));
   if (options.record) await fs.writeFile(path.join(root, 'stacks.json'), dump(options.record));
   await fs.writeFile(path.join(root, 'REPORT.md'), report(plan));

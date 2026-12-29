@@ -1,0 +1,81 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "labels": {
+      "app": "reserve-stock",
+      "fridge.run/asset": "c1reservestock",
+      "fridge.run/handler": "index.handler",
+      "fridge.run/runtime": "nodejs22.x"
+    },
+    "name": "reserve-stock"
+  },
+  "spec": {
+    "replicas": 0,
+    "selector": {
+      "matchLabels": {
+        "app": "reserve-stock"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "reserve-stock",
+          "fridge.run/asset": "c1reservestock",
+          "fridge.run/handler": "index.handler",
+          "fridge.run/runtime": "nodejs22.x",
+          "fridge.run/scale-to-zero": "true"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "command": [
+              "node",
+              "/tfm/lambda-runner.mjs"
+            ],
+            "env": [
+              {
+                "name": "STOCK_TABLE",
+                "value": "corner-shop-DataStack-StockTable-1b04e58bce10"
+              },
+              {
+                "name": "TFM_ASSET",
+                "value": "c1reservestock"
+              },
+              {
+                "name": "TFM_HANDLER",
+                "value": "index.handler"
+              },
+              {
+                "name": "TFM_RUNTIME",
+                "value": "nodejs22.x"
+              }
+            ],
+            "image": "fridge-node:24",
+            "name": "reserve-stock",
+            "resources": {
+              "requests": {
+                "memory": "256Mi"
+              }
+            },
+            "volumeMounts": [
+              {
+                "mountPath": "/var/task",
+                "name": "c1reservestock"
+              }
+            ]
+          }
+        ],
+        "volumes": [
+          {
+            "name": "c1reservestock",
+            "persistentVolumeClaim": {
+              "claimName": "c1reservestock"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

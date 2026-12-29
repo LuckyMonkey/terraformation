@@ -53,7 +53,7 @@ export class Resolver {
     if (entries.length === 1) {
       const [key, arg] = entries[0];
       if (key === 'Ref') return this.ref(arg, ctx);
-      if (key === 'Fn::GetAtt') { const [n, a] = Array.isArray(arg) ? arg : String(arg).split('.', 2); return this.getAtt(n, a, ctx); }
+      if (key === 'Fn::GetAtt') { const [n, a] = Array.isArray(arg) ? arg : [String(arg).split('.')[0], String(arg).split('.').slice(1).join('.')]; return this.getAtt(n, a, ctx); }
       if (key === 'Fn::Join') { const [sep, vals] = arg; return this.resolve(vals, ctx, local).filter(v => v !== NO_VALUE).join(sep); }
       if (key === 'Fn::Select') { const [index, vals] = arg; const v = this.resolve(vals, ctx, local); return v[index]; }
       if (key === 'Fn::Split') { const [sep, source] = arg; return String(this.resolve(source, ctx, local)).split(sep); }
@@ -64,7 +64,7 @@ export class Resolver {
       if (key === 'Fn::Sub') {
         const [template, vars = {}] = Array.isArray(arg) ? arg : [arg, {}];
         return String(template).replace(/\${([A-Za-z0-9_:.-]+)}/g, (_, token) => {
-          const val = token.includes('.') ? this.getAtt(...token.split('.', 2), ctx) : (token in vars ? this.resolve(vars[token], ctx, local) : this.ref(token, ctx));
+          const val = token.includes('.') ? this.getAtt(token.split('.')[0], token.split('.').slice(1).join('.'), ctx) : (token in vars ? this.resolve(vars[token], ctx, local) : this.ref(token, ctx));
           if (val === NO_VALUE || val === undefined) contextError(ctx, `unresolvable Sub ${token}`); return String(val);
         });
       }

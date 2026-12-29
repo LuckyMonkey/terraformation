@@ -1,0 +1,58 @@
+{
+ "version": "48.0.0",
+ "artifacts": {
+  "Tree": {
+   "type": "cdk:tree",
+   "properties": {
+    "file": "tree.json"
+   }
+  },
+  "corner-shop-DataStack": {
+   "type": "aws:cloudformation:stack",
+   "environment": "aws://222222222222/eu-west-2",
+   "displayName": "corner-shop-DataStack",
+   "dependencies": [],
+   "properties": {
+    "templateFile": "corner-shop-DataStack.template.json",
+    "stackName": "corner-shop-DataStack",
+    "tags": {
+     "app": "corner-shop",
+     "stage": "fixture"
+    }
+   }
+  },
+  "corner-shop-RealtimeStack": {
+   "type": "aws:cloudformation:stack",
+   "environment": "aws://222222222222/eu-west-2",
+   "displayName": "corner-shop-RealtimeStack",
+   "dependencies": [
+    "corner-shop-DataStack"
+   ],
+   "properties": {
+    "templateFile": "corner-shop-RealtimeStack.template.json",
+    "stackName": "corner-shop-RealtimeStack",
+    "tags": {
+     "app": "corner-shop",
+     "stage": "fixture"
+    }
+   }
+  },
+  "corner-shop-WorkflowStack": {
+   "type": "aws:cloudformation:stack",
+   "environment": "aws://222222222222/eu-west-2",
+   "displayName": "corner-shop-WorkflowStack",
+   "dependencies": [
+    "corner-shop-DataStack",
+    "corner-shop-RealtimeStack"
+   ],
+   "properties": {
+    "templateFile": "corner-shop-WorkflowStack.template.json",
+    "stackName": "corner-shop-WorkflowStack",
+    "tags": {
+     "app": "corner-shop",
+     "stage": "fixture"
+    }
+   }
+  }
+ }
+}

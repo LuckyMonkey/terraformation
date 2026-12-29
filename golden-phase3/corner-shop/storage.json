@@ -1,0 +1,9 @@
+{
+  "buckets": [
+    {
+      "adapter": "s3",
+      "bucket": "corner-shop-datastack-receiptsbucket-681fca558c54",
+      "name": "receipts-bucket"
+    }
+  ]
+}

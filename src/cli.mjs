@@ -1,20 +1,32 @@
 #!/usr/bin/env node
 import { readAssembly } from './assembly.mjs';
 import { mapFridge } from './targets/fridge.mjs';
-import { writePlan, report } from './write.mjs';
+import { writePlan, report, dump } from './write.mjs';
 import { deploymentRecord } from './record.mjs';
 import { phase2 } from './targets/phase2.mjs';
+import { phase3 } from './targets/phase3.mjs';
+import { dryRun } from './apply.mjs';
 
+const USAGE = `usage: terraformation plan <assembly-dir> --target fridge --out <dir> [--deployment <name>] [--endpoint <aws-url>=<fridge-url> ...]
+       terraformation apply <assembly-dir> --dry-run [--deployment <name>] [--endpoint <aws-url>=<fridge-url> ...]
+       terraformation report <assembly-dir>`;
 const [, , command, assemblyDir, ...args] = process.argv;
 function option(name, fallback) { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : fallback; }
-if (!['plan', 'report'].includes(command) || !assemblyDir) { console.error('usage: terraformation plan <assembly-dir> --target fridge --out <dir> [--deployment <name>] [--endpoint <aws-url>=<fridge-url> ...] | report <assembly-dir>'); process.exitCode = 2; }
+// What the stand-ins really answer for attributes the record would otherwise invent: a database is reached at its
+// workload's service name.
+function standInAttributes(plan) {
+  return Object.fromEntries(plan.workloads.filter(w => w.kind === 'postgres').map(w => [`${w.stack}/${w.logicalId}`,
+    { 'Endpoint.Address': w.name, 'Endpoint.Port': String(w.service.ports[0]?.port ?? 5432) }]));
+}
+if (!['plan', 'report', 'apply'].includes(command) || !assemblyDir) { console.error(USAGE); process.exitCode = 2; }
+else if (command === 'apply' && !args.includes('--dry-run')) { console.error('terraformation apply changes nothing yet: only apply --dry-run exists (it lists what each stand-in would be given).'); process.exitCode = 2; }
 else {
   try {
     const assembly = await readAssembly(assemblyDir); const plan = mapFridge(assembly);
-    if (command === 'report') { phase2(plan, deploymentRecord(assembly)); process.stdout.write(report(plan)); }
+    if (command === 'report') { const record = deploymentRecord(assembly, { attributes: standInAttributes(plan) }); phase2(plan, record); phase3(plan, record); process.stdout.write(report(plan)); }
     else { if (option('--target', 'fridge') !== 'fridge') throw new Error('only --target fridge is supported'); const clients = assembly.stacks.flatMap(st => Object.entries(st.template.Resources ?? {}).filter(([, r]) => r.Type === 'AWS::Cognito::UserPoolClient').map(([id]) => `${st.name}/${id}`));
       const endpoints = Object.fromEntries(args.flatMap((a, i) => a === '--endpoint' && args[i + 1]?.includes('=') ? [[args[i + 1].slice(0, args[i + 1].indexOf('=')), args[i + 1].slice(args[i + 1].indexOf('=') + 1)]] : []));
-      const record = deploymentRecord(assembly, { endpoints, cognitoClientIds: clients.length === 1 && plan.cognito?.clientId ? { [clients[0]]: plan.cognito.clientId } : {} });
+      const record = deploymentRecord(assembly, { endpoints, attributes: standInAttributes(plan), cognitoClientIds: clients.length === 1 && plan.cognito?.clientId ? { [clients[0]]: plan.cognito.clientId } : {} });
       // Keyclognito's configuration takes the same ids the deployment record publishes.
       if (plan.cognito) {
         plan.cognito = record.fill(plan.cognito);
@@ -27,9 +39,10 @@ else {
         if (pool && (!plan.cognito.issuer || /^https:\/\/\/?$/.test(plan.cognito.issuer))) plan.cognito.issuer = `https://cognito-idp.${region}.amazonaws.com/${pool}`;
       }
       phase2(plan, record);
+      phase3(plan, record);
       for (const field of ['workloads', 'storage', 'allowedConnections']) plan[field] = record.fill(plan[field]);
       delete record.fill;
-      const root = await writePlan(plan, option('--out', 'out'), option('--deployment', 'default'), { environment: option('--environment', 'dev'), record }); process.stdout.write(`${root}\n`); }
+      if (command === 'apply') process.stdout.write(dump(dryRun(plan, record, option('--deployment', 'default'))));
+      else { const root = await writePlan(plan, option('--out', 'out'), option('--deployment', 'default'), { environment: option('--environment', 'dev'), record }); process.stdout.write(`${root}\n`); } }
   } catch (error) { console.error(error.message); process.exitCode = 1; }
 }
-

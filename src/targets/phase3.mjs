@@ -1,0 +1,130 @@
+// Phase 3: deploy-time hooks (custom resources) and state machines.
+// A hook is mapped only when the function that does its work is a mapped workload; a state machine only when the
+// runner (runtime/state-machine-runner.mjs) implements every state it uses and every task calls a mapped workload.
+// Everything else keeps the outcome not-mapped, with the reason in plain words.
+import { kebab } from './fridge.mjs';
+
+const isCustom = type => type.startsWith('Custom::') || type === 'AWS::CloudFormation::CustomResource';
+const TOKEN = /\$\{tfm:([^}]+)\}/g;
+const tokensIn = value => [...new Set([...JSON.stringify(value ?? null).matchAll(TOKEN)].map(m => m[1]))].sort();
+const tokenKey = token => { const dot = token.indexOf('.', token.lastIndexOf('/')); return dot < 0 ? token : token.slice(0, dot); };
+const LAMBDA_ARN = /arn:aws:lambda:[a-z0-9-]+:\d{12}:function:[A-Za-z0-9_-]+/;
+const PATH = /^\$(\.[A-Za-z_][A-Za-z0-9_-]*)*$/;
+
+// What the runner implements. Anything outside these lists makes a machine not-mapped.
+const COMMON = ['Type', 'Comment', 'Next', 'End', 'InputPath', 'OutputPath'];
+const FIELDS = {
+  Pass: ['Result', 'ResultPath', 'Parameters'], Task: ['Resource', 'Parameters', 'ResultPath', 'Retry', 'Catch', 'TimeoutSeconds'],
+  Choice: ['Choices', 'Default'], Wait: ['Seconds', 'SecondsPath'], Succeed: [], Fail: ['Error', 'Cause'],
+};
+export const COMPARISONS = ['StringEquals', 'NumericEquals', 'NumericGreaterThan', 'NumericGreaterThanEquals', 'NumericLessThan', 'NumericLessThanEquals', 'BooleanEquals', 'IsPresent', 'IsNull'];
+export const LAMBDA_INVOKE = 'arn:aws:states:::lambda:invoke';
+
+// Reads a state machine definition: which function each Task calls, and what the runner cannot do.
+export function analyzeMachine(definition) {
+  const problems = [], tasks = {};
+  const path = (value, where) => { if (value !== null && value !== undefined && !PATH.test(String(value))) problems.push(`path ${value} in ${where}`); };
+  const parameters = (value, where) => {
+    for (const [k, v] of Object.entries(value ?? {})) {
+      if (k.endsWith('.$')) { if (String(v).startsWith('States.')) problems.push(`intrinsic function in ${where}`); else path(v, where); }
+      else if (v && typeof v === 'object' && !Array.isArray(v)) parameters(v, where);
+    }
+  };
+  const rule = (r, where) => {
+    for (const k of ['And', 'Or']) if (r[k]) return r[k].forEach(x => rule(x, where));
+    if (r.Not) return rule(r.Not, where);
+    path(r.Variable, where);
+    const used = Object.keys(r).filter(k => !['Variable', 'Next', 'Comment'].includes(k));
+    if (used.length !== 1 || !COMPARISONS.includes(used[0])) problems.push(`comparison ${used.join('+') || '(none)'} in ${where}`);
+  };
+  if (definition.QueryLanguage && definition.QueryLanguage !== 'JSONPath') problems.push(`${definition.QueryLanguage} query language`);
+  if (!definition.States?.[definition.StartAt]) problems.push('StartAt names no state');
+  for (const [name, state] of Object.entries(definition.States ?? {})) {
+    const allowed = FIELDS[state.Type];
+    if (!allowed) { problems.push(`${state.Type} state (${name})`); continue; }
+    for (const field of Object.keys(state)) if (!COMMON.includes(field) && !allowed.includes(field)) problems.push(`${field} on ${name}`);
+    for (const field of ['InputPath', 'OutputPath', 'ResultPath', 'SecondsPath']) path(state[field], name);
+    parameters(state.Parameters, name);
+    for (const c of state.Catch ?? []) path(c.ResultPath, name);
+    for (const c of state.Choices ?? []) rule(c, name);
+    if (state.Type !== 'Task') continue;
+    const resource = String(state.Resource ?? '');
+    if (resource === LAMBDA_INVOKE) tasks[name] = LAMBDA_ARN.exec(String(state.Parameters?.FunctionName ?? ''))?.[0] ?? null;
+    else if (LAMBDA_ARN.test(resource)) tasks[name] = LAMBDA_ARN.exec(resource)[0];
+    else { tasks[name] = null; problems.push(`service integration ${resource || '(none)'} (${name})`); }
+  }
+  return { tasks, problems: [...new Set(problems)] };
+}
+
+export function phase3(plan, record) {
+  const { assembly, resolver } = plan;
+  const items = assembly.stacks.flatMap(stack => Object.entries(stack.template.Resources ?? {}).map(([id, r]) => ({ stack, id, r })));
+  const key = i => `${i.stack.name}/${i.id}`;
+  const raw = i => resolver.resolve(i.r.Properties ?? {}, resolver.ctx(i.stack, i.id, `Resources.${i.id}.Properties`));
+  const rec = i => record.stacks.find(s => s.StackName === (i.stack.properties.stackName ?? i.stack.name)).Resources.find(r => r.LogicalResourceId === i.id);
+  const row = i => plan.rows.find(r => r.stack === i.stack.name && r.logicalId === i.id);
+  const outcome = (i, status, detail) => Object.assign(row(i), { outcome: status, detail });
+  const byKey = new Map(items.map(i => [key(i), i]));
+  const functions = new Map(items.filter(i => i.r.Type === 'AWS::Lambda::Function').map(i => [rec(i).Attributes.Arn, i]));
+  const functionIn = text => functions.get(LAMBDA_ARN.exec(String(text ?? ''))?.[0]) ?? null;
+  const workloadOf = i => plan.workloads.find(w => w.stack === i.stack.name && w.logicalId === i.id)?.name ?? null;
+  const synthetic = new Set(record.synthetic);
+
+  // Phase 1 wrote "phase N" into reasons; by now a type either has a stand-in or it does not.
+  for (const r of plan.rows) if (r.outcome === 'not-mapped' && !isCustom(r.type) && r.type !== 'AWS::StepFunctions::StateMachine')
+    r.detail = r.type.startsWith('AWS::BedrockAgentCore::') ? 'no platform stand-in: AWS-only service' : 'no platform stand-in for this type';
+  const noStandIn = new Set(plan.rows.filter(r => r.outcome === 'not-mapped' && !isCustom(r.type) && r.type !== 'AWS::StepFunctions::StateMachine').map(r => `${r.stack}/${r.logicalId}`));
+
+  plan.hooks = [];
+  for (const i of items.filter(i => isCustom(i.r.Type))) {
+    if (row(i).outcome !== 'not-mapped') continue;                       // phase 2 placed it (S3 notifications, auto-delete)
+    if (i.r.Type === 'Custom::VpcRestrictDefaultSG') { outcome(i, 'folded', 'no-op: the platform has no VPC default security group'); continue; }
+    const { ServiceToken, ...inputs } = raw(i);
+    const tokenFunction = functionIn(record.fill(ServiceToken));
+    if (!tokenFunction) { outcome(i, 'not-mapped', 'deploy-time hook: its ServiceToken is not a function in this assembly'); continue; }
+    // Either the token is the function that does the work, or it is CDK's provider framework, which names the
+    // functions that do (onEvent, and isComplete when the hook is polled).
+    let protocol = 'response-url', onEvent = workloadOf(tokenFunction), isComplete = null;
+    if (!onEvent) {
+      const env = record.fill(raw(tokenFunction).Environment?.Variables ?? {});
+      const user = functionIn(env.USER_ON_EVENT_FUNCTION_ARN), poll = functionIn(env.USER_IS_COMPLETE_FUNCTION_ARN);
+      protocol = 'provider-framework'; onEvent = user && workloadOf(user); isComplete = poll ? workloadOf(poll) : null;
+      if (!onEvent || (poll && !isComplete)) { outcome(i, 'not-mapped', 'deploy-time hook: its handler is provider code, not a mapped function'); continue; }
+    }
+    const unbackedIn = value => tokensIn(value).filter(t => noStandIn.has(tokenKey(t)));
+    const unbacked = unbackedIn(inputs), names = Object.keys(inputs);
+    if (names.length && names.every(n => unbackedIn(inputs[n]).length)) {
+      const types = [...new Set(unbacked.map(t => byKey.get(tokenKey(t)).r.Type))].sort();
+      outcome(i, 'not-mapped', `deploy-time hook: every input comes from a resource with no stand-in (${types.join(', ')})`); continue;
+    }
+    plan.hooks.push({ name: kebab(i.id), stack: i.stack.name, logicalId: i.id, type: i.r.Type, protocol, onEvent, isComplete,
+      physicalResourceId: rec(i).PhysicalResourceId, properties: record.fill(inputs), dependsOn: [].concat(i.r.DependsOn ?? []).filter(d => isCustom(i.stack.template.Resources[d]?.Type ?? '')),
+      // Inputs the run cannot trust yet: from a resource with no stand-in, or a placeholder no stand-in defines
+      // (another hook's answer is one: the runner has it only after that hook has run).
+      unbacked, placeholders: tokensIn(inputs).filter(t => synthetic.has(t) && !unbacked.includes(t)) });
+    outcome(i, 'mapped', `deploy-time hook via ${onEvent}${isComplete ? ` (polled via ${isComplete})` : ''}${unbacked.length ? `; ${unbacked.length} input(s) from a resource with no stand-in` : ''}`);
+  }
+
+  plan.machines = [];
+  for (const i of items.filter(i => i.r.Type === 'AWS::StepFunctions::StateMachine')) {
+    const p = record.fill(raw(i));
+    let text = typeof p.DefinitionString === 'string' ? p.DefinitionString : p.Definition && typeof p.Definition === 'object' ? JSON.stringify(p.Definition) : null, definition = null;
+    for (const [name, value] of Object.entries(p.DefinitionSubstitutions ?? {})) text = text?.replaceAll('${' + name + '}', String(value));
+    try { definition = text && JSON.parse(text); } catch { /* reported below */ }
+    if (!definition) { outcome(i, 'not-mapped', 'state machine: its definition is not readable from the assembly'); continue; }
+    const { tasks, problems } = analyzeMachine(definition);
+    const called = Object.values(tasks).map(arn => functions.get(arn) ?? null);
+    const owners = new Set(called.map(f => (f && plan.helperTargets.get(key(f))) ?? null));
+    // CDK's provider framework brings its own waiter machine: it shares the fate of the hook it waits for.
+    if (called.length && owners.size === 1 && !owners.has(null)) { outcome(i, 'folded', `provider-framework waiter; into ${[...owners][0]}`); continue; }
+    const workloads = {};
+    for (const [state, arn] of Object.entries(tasks)) {
+      const f = functions.get(arn), w = f && workloadOf(f);
+      if (w) workloads[state] = w; else if (arn || definition.States[state].Resource === LAMBDA_INVOKE) problems.push(`task ${state} does not call a mapped function`);
+    }
+    if (problems.length) { outcome(i, 'not-mapped', `state machine: the runner cannot run it: ${problems.join('; ')}`); continue; }
+    const r = rec(i);
+    plan.machines.push({ name: kebab(i.id), stack: i.stack.name, logicalId: i.id, arn: r.Attributes.Arn, machineName: r.Attributes.Name, type: p.StateMachineType ?? 'STANDARD', definition, tasks: workloads });
+    outcome(i, 'mapped', `state machine on the runner (${Object.keys(definition.States).length} states)`);
+  }
+}

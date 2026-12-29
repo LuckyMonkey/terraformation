@@ -49,7 +49,7 @@
               },
               {
                 "name": "PRIMARY_DATABASE_URL",
-                "value": "postgresql://app_user@endpoint-2244356b6ca33ea60:endpoint-60cc94cd4af5a01de/app_db"
+                "value": "postgresql://app_user@postgres-database:5432/app_db"
               },
               {
                 "name": "TFM_ASSET",

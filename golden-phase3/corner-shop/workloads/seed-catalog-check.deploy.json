@@ -1,0 +1,77 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "labels": {
+      "app": "seed-catalog-check",
+      "fridge.run/asset": "c4seedcheck",
+      "fridge.run/handler": "index.handler",
+      "fridge.run/runtime": "nodejs22.x"
+    },
+    "name": "seed-catalog-check"
+  },
+  "spec": {
+    "replicas": 0,
+    "selector": {
+      "matchLabels": {
+        "app": "seed-catalog-check"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "seed-catalog-check",
+          "fridge.run/asset": "c4seedcheck",
+          "fridge.run/handler": "index.handler",
+          "fridge.run/runtime": "nodejs22.x",
+          "fridge.run/scale-to-zero": "true"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "command": [
+              "node",
+              "/tfm/lambda-runner.mjs"
+            ],
+            "env": [
+              {
+                "name": "TFM_ASSET",
+                "value": "c4seedcheck"
+              },
+              {
+                "name": "TFM_HANDLER",
+                "value": "index.handler"
+              },
+              {
+                "name": "TFM_RUNTIME",
+                "value": "nodejs22.x"
+              }
+            ],
+            "image": "fridge-node:24",
+            "name": "seed-catalog-check",
+            "resources": {
+              "requests": {
+                "memory": "256Mi"
+              }
+            },
+            "volumeMounts": [
+              {
+                "mountPath": "/var/task",
+                "name": "c4seedcheck"
+              }
+            ]
+          }
+        ],
+        "volumes": [
+          {
+            "name": "c4seedcheck",
+            "persistentVolumeClaim": {
+              "claimName": "c4seedcheck"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

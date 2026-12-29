@@ -1,0 +1,682 @@
+{
+  "cognito": {},
+  "missingParameters": [],
+  "provision": {
+    "buckets": [
+      {
+        "cors": [],
+        "logicalId": "ReceiptsBucket",
+        "name": "corner-shop-datastack-receiptsbucket-681fca558c54",
+        "stack": "corner-shop-DataStack",
+        "versioning": true
+      }
+    ],
+    "notifications": [
+      {
+        "arn": "arn:aws:lambda:eu-west-2:222222222222:function:corner-shop-DataStack-ReceiptIndexer-61f185a60e7a",
+        "bucket": "corner-shop-datastack-receiptsbucket-681fca558c54",
+        "events": [
+          "s3:ObjectCreated:Put"
+        ],
+        "filter": {
+          "Key": {
+            "FilterRules": [
+              {
+                "Name": "suffix",
+                "Value": ".pdf"
+              }
+            ]
+          }
+        },
+        "logicalId": "ReceiptsBucketNotifications",
+        "stack": "corner-shop-DataStack",
+        "target": "lambda"
+      }
+    ],
+    "queues": [
+      {
+        "arn": "arn:aws:sqs:eu-west-2:222222222222:corner-shop-DataStack-OrdersDeadLetters-0eab3d76325b.fifo",
+        "fifo": true,
+        "logicalId": "OrdersDeadLetters",
+        "messageRetentionPeriod": 1209600,
+        "name": "corner-shop-DataStack-OrdersDeadLetters-0eab3d76325b.fifo",
+        "redrive": null,
+        "stack": "corner-shop-DataStack",
+        "url": "https://sqs.eu-west-2.amazonaws.com/222222222222/corner-shop-DataStack-OrdersDeadLetters-0eab3d76325b.fifo",
+        "visibilityTimeout": 30
+      },
+      {
+        "arn": "arn:aws:sqs:eu-west-2:222222222222:corner-shop-DataStack-OrdersQueue-7b2ffb3a4f15.fifo",
+        "fifo": true,
+        "logicalId": "OrdersQueue",
+        "messageRetentionPeriod": 345600,
+        "name": "corner-shop-DataStack-OrdersQueue-7b2ffb3a4f15.fifo",
+        "redrive": {
+          "deadLetterTargetArn": "arn:aws:sqs:eu-west-2:222222222222:corner-shop-DataStack-OrdersDeadLetters-0eab3d76325b.fifo",
+          "maxReceiveCount": 3
+        },
+        "stack": "corner-shop-DataStack",
+        "url": "https://sqs.eu-west-2.amazonaws.com/222222222222/corner-shop-DataStack-OrdersQueue-7b2ffb3a4f15.fifo",
+        "visibilityTimeout": 45
+      }
+    ],
+    "secrets": [],
+    "tables": [
+      {
+        "attributeDefinitions": [
+          {
+            "AttributeName": "pk",
+            "AttributeType": "S"
+          },
+          {
+            "AttributeName": "sk",
+            "AttributeType": "S"
+          },
+          {
+            "AttributeName": "customer",
+            "AttributeType": "S"
+          },
+          {
+            "AttributeName": "placedAt",
+            "AttributeType": "N"
+          }
+        ],
+        "billingMode": "PAY_PER_REQUEST",
+        "globalSecondaryIndexes": [
+          {
+            "IndexName": "byCustomer",
+            "KeySchema": [
+              {
+                "AttributeName": "customer",
+                "KeyType": "HASH"
+              },
+              {
+                "AttributeName": "placedAt",
+                "KeyType": "RANGE"
+              }
+            ],
+            "Projection": {
+              "NonKeyAttributes": [
+                "total"
+              ],
+              "ProjectionType": "INCLUDE"
+            }
+          }
+        ],
+        "keySchema": [
+          {
+            "AttributeName": "pk",
+            "KeyType": "HASH"
+          },
+          {
+            "AttributeName": "sk",
+            "KeyType": "RANGE"
+          }
+        ],
+        "localSecondaryIndexes": [
+          {
+            "IndexName": "byPlacedAt",
+            "KeySchema": [
+              {
+                "AttributeName": "pk",
+                "KeyType": "HASH"
+              },
+              {
+                "AttributeName": "placedAt",
+                "KeyType": "RANGE"
+              }
+            ],
+            "Projection": {
+              "ProjectionType": "KEYS_ONLY"
+            }
+          }
+        ],
+        "logicalId": "OrdersTable",
+        "name": "corner-shop-DataStack-OrdersTable-f7b3d24fe325",
+        "stack": "corner-shop-DataStack",
+        "stream": "NEW_AND_OLD_IMAGES",
+        "ttlAttribute": "expiresAt"
+      },
+      {
+        "attributeDefinitions": [
+          {
+            "AttributeName": "connectionId",
+            "AttributeType": "S"
+          }
+        ],
+        "billingMode": "PAY_PER_REQUEST",
+        "globalSecondaryIndexes": [],
+        "keySchema": [
+          {
+            "AttributeName": "connectionId",
+            "KeyType": "HASH"
+          }
+        ],
+        "localSecondaryIndexes": [],
+        "logicalId": "ConnectionsTable",
+        "name": "corner-shop-connections",
+        "stack": "corner-shop-DataStack",
+        "stream": null,
+        "ttlAttribute": "ttl"
+      },
+      {
+        "attributeDefinitions": [
+          {
+            "AttributeName": "sku",
+            "AttributeType": "S"
+          }
+        ],
+        "billingMode": "PROVISIONED",
+        "globalSecondaryIndexes": [],
+        "keySchema": [
+          {
+            "AttributeName": "sku",
+            "KeyType": "HASH"
+          }
+        ],
+        "localSecondaryIndexes": [],
+        "logicalId": "StockTable",
+        "name": "corner-shop-DataStack-StockTable-1b04e58bce10",
+        "stack": "corner-shop-DataStack",
+        "stream": null,
+        "ttlAttribute": null
+      }
+    ]
+  },
+  "stacks": [
+    {
+      "CreationTime": "2026-01-01T00:00:00.000Z",
+      "Description": "Corner shop: tables, queues and the receipts bucket (synthetic fixture)",
+      "DisableRollback": false,
+      "DriftInformation": {
+        "StackDriftStatus": "NOT_CHECKED"
+      },
+      "LastUpdatedTime": "2026-01-01T00:00:00.000Z",
+      "Outputs": [
+        {
+          "ExportName": "corner-shop-DataStack:OrdersTableName",
+          "OutputKey": "OrdersTableName",
+          "OutputValue": "corner-shop-DataStack-OrdersTable-f7b3d24fe325"
+        },
+        {
+          "ExportName": "corner-shop-DataStack:OrdersTableStreamArn",
+          "OutputKey": "OrdersTableStreamArn",
+          "OutputValue": "arn:aws:dynamodb:eu-west-2:222222222222:table/corner-shop-DataStack-OrdersTable-f7b3d24fe325/stream/2026-01-01T00:00:00.000"
+        },
+        {
+          "ExportName": "corner-shop-DataStack:ConnectionsTableName",
+          "OutputKey": "ConnectionsTableName",
+          "OutputValue": "corner-shop-connections"
+        },
+        {
+          "ExportName": "corner-shop-DataStack:StockTableName",
+          "OutputKey": "StockTableName",
+          "OutputValue": "corner-shop-DataStack-StockTable-1b04e58bce10"
+        },
+        {
+          "Description": "FIFO queue the till writes orders to",
+          "OutputKey": "OrdersQueueUrl",
+          "OutputValue": "https://sqs.eu-west-2.amazonaws.com/222222222222/corner-shop-DataStack-OrdersQueue-7b2ffb3a4f15.fifo"
+        }
+      ],
+      "Parameters": [],
+      "Resources": [
+        {
+          "Attributes": {
+            "Arn": "arn:aws:dynamodb:eu-west-2:222222222222:table/corner-shop-DataStack-OrdersTable-f7b3d24fe325",
+            "StreamArn": "arn:aws:dynamodb:eu-west-2:222222222222:table/corner-shop-DataStack-OrdersTable-f7b3d24fe325/stream/2026-01-01T00:00:00.000",
+            "TableId": "5410d638e8a8468830d46790b361adb6"
+          },
+          "LogicalResourceId": "OrdersTable",
+          "PhysicalResourceId": "corner-shop-DataStack-OrdersTable-f7b3d24fe325",
+          "ResourceType": "AWS::DynamoDB::Table"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:dynamodb:eu-west-2:222222222222:table/corner-shop-connections",
+            "StreamArn": "arn:aws:dynamodb:eu-west-2:222222222222:table/corner-shop-connections/stream/2026-01-01T00:00:00.000",
+            "TableId": "63e94f8ec0906539990b7dc18221f70b"
+          },
+          "LogicalResourceId": "ConnectionsTable",
+          "PhysicalResourceId": "corner-shop-connections",
+          "ResourceType": "AWS::DynamoDB::GlobalTable"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:dynamodb:eu-west-2:222222222222:table/corner-shop-DataStack-StockTable-1b04e58bce10",
+            "StreamArn": "arn:aws:dynamodb:eu-west-2:222222222222:table/corner-shop-DataStack-StockTable-1b04e58bce10/stream/2026-01-01T00:00:00.000",
+            "TableId": "fcd12206556f56e243c7c4d1748b50ed"
+          },
+          "LogicalResourceId": "StockTable",
+          "PhysicalResourceId": "corner-shop-DataStack-StockTable-1b04e58bce10",
+          "ResourceType": "AWS::DynamoDB::Table"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:sqs:eu-west-2:222222222222:corner-shop-DataStack-OrdersDeadLetters-0eab3d76325b.fifo",
+            "QueueName": "corner-shop-DataStack-OrdersDeadLetters-0eab3d76325b.fifo",
+            "QueueUrl": "https://sqs.eu-west-2.amazonaws.com/222222222222/corner-shop-DataStack-OrdersDeadLetters-0eab3d76325b.fifo"
+          },
+          "LogicalResourceId": "OrdersDeadLetters",
+          "PhysicalResourceId": "https://sqs.eu-west-2.amazonaws.com/222222222222/corner-shop-DataStack-OrdersDeadLetters-0eab3d76325b.fifo",
+          "ResourceType": "AWS::SQS::Queue"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:sqs:eu-west-2:222222222222:corner-shop-DataStack-OrdersQueue-7b2ffb3a4f15.fifo",
+            "QueueName": "corner-shop-DataStack-OrdersQueue-7b2ffb3a4f15.fifo",
+            "QueueUrl": "https://sqs.eu-west-2.amazonaws.com/222222222222/corner-shop-DataStack-OrdersQueue-7b2ffb3a4f15.fifo"
+          },
+          "LogicalResourceId": "OrdersQueue",
+          "PhysicalResourceId": "https://sqs.eu-west-2.amazonaws.com/222222222222/corner-shop-DataStack-OrdersQueue-7b2ffb3a4f15.fifo",
+          "ResourceType": "AWS::SQS::Queue"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::222222222222:role/corner-shop-DataStack-FunctionRole-6a129ea2cdc1",
+            "RoleId": "AROAD0EE3A9F17F9621FB"
+          },
+          "LogicalResourceId": "FunctionRole",
+          "PhysicalResourceId": "corner-shop-DataStack-FunctionRole-6a129ea2cdc1",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:eu-west-2:222222222222:function:corner-shop-DataStack-ReceiptIndexer-61f185a60e7a"
+          },
+          "LogicalResourceId": "ReceiptIndexer",
+          "PhysicalResourceId": "corner-shop-DataStack-ReceiptIndexer-61f185a60e7a",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:s3:::corner-shop-datastack-receiptsbucket-681fca558c54",
+            "DomainName": "corner-shop-datastack-receiptsbucket-681fca558c54.s3.amazonaws.com",
+            "DualStackDomainName": "corner-shop-datastack-receiptsbucket-681fca558c54.s3.dualstack.eu-west-2.amazonaws.com",
+            "RegionalDomainName": "corner-shop-datastack-receiptsbucket-681fca558c54.s3.eu-west-2.amazonaws.com",
+            "WebsiteURL": "http://corner-shop-datastack-receiptsbucket-681fca558c54.s3-website-eu-west-2.amazonaws.com"
+          },
+          "LogicalResourceId": "ReceiptsBucket",
+          "PhysicalResourceId": "corner-shop-datastack-receiptsbucket-681fca558c54",
+          "ResourceType": "AWS::S3::Bucket"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:eu-west-2:222222222222:function:corner-shop-DataStack-BucketNotificationsHandler050-ac38cb098533"
+          },
+          "LogicalResourceId": "BucketNotificationsHandler050a0587b7544547bf325f094a3db834",
+          "PhysicalResourceId": "corner-shop-DataStack-BucketNotificationsHandler050-ac38cb098533",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "ReceiptsBucketNotifications",
+          "PhysicalResourceId": "ReceiptsBucketNotifications-9feb9ec33b91",
+          "ResourceType": "Custom::S3BucketNotifications"
+        }
+      ],
+      "StackId": "arn:aws:cloudformation:eu-west-2:222222222222:stack/corner-shop-DataStack/7a2b538e-b2e4-c63c-2f8c-f8a643049236",
+      "StackName": "corner-shop-DataStack",
+      "StackStatus": "CREATE_COMPLETE",
+      "Tags": [
+        {
+          "Key": "app",
+          "Value": "corner-shop"
+        },
+        {
+          "Key": "stage",
+          "Value": "fixture"
+        }
+      ],
+      "templateFile": "corner-shop-DataStack.template.json"
+    },
+    {
+      "CreationTime": "2026-01-01T00:00:00.000Z",
+      "Description": "Corner shop: the till WebSocket (synthetic fixture)",
+      "DisableRollback": false,
+      "DriftInformation": {
+        "StackDriftStatus": "NOT_CHECKED"
+      },
+      "LastUpdatedTime": "2026-01-01T00:00:00.000Z",
+      "Outputs": [
+        {
+          "OutputKey": "SocketUrl",
+          "OutputValue": "wss://2c0c4dae03.execute-api.eu-west-2.amazonaws.com/live"
+        },
+        {
+          "ExportName": "corner-shop-RealtimeStack:WarmCacheFnArn",
+          "OutputKey": "WarmCacheFnArn",
+          "OutputValue": "arn:aws:lambda:eu-west-2:222222222222:function:corner-shop-RealtimeStack-WarmCacheFn-a68aa41b0251"
+        },
+        {
+          "ExportName": "corner-shop-RealtimeStack:NotifyFnArn",
+          "OutputKey": "NotifyFnArn",
+          "OutputValue": "arn:aws:lambda:eu-west-2:222222222222:function:corner-shop-RealtimeStack-NotifyFn-ee8bb4f8d635"
+        }
+      ],
+      "Parameters": [],
+      "Resources": [
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::222222222222:role/corner-shop-RealtimeStack-FunctionRole-22ee0b2337b2",
+            "RoleId": "AROA7B0EA653D0A26C757"
+          },
+          "LogicalResourceId": "FunctionRole",
+          "PhysicalResourceId": "corner-shop-RealtimeStack-FunctionRole-22ee0b2337b2",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:eu-west-2:222222222222:function:corner-shop-RealtimeStack-ConnectFn-ab5c40f8b92a"
+          },
+          "LogicalResourceId": "ConnectFn",
+          "PhysicalResourceId": "corner-shop-RealtimeStack-ConnectFn-ab5c40f8b92a",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:eu-west-2:222222222222:function:corner-shop-RealtimeStack-DisconnectFn-1d1dd7f4aef3"
+          },
+          "LogicalResourceId": "DisconnectFn",
+          "PhysicalResourceId": "corner-shop-RealtimeStack-DisconnectFn-1d1dd7f4aef3",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:eu-west-2:222222222222:function:corner-shop-RealtimeStack-DefaultFn-ae0de7af3c75"
+          },
+          "LogicalResourceId": "DefaultFn",
+          "PhysicalResourceId": "corner-shop-RealtimeStack-DefaultFn-ae0de7af3c75",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:eu-west-2:222222222222:function:corner-shop-RealtimeStack-NotifyFn-ee8bb4f8d635"
+          },
+          "LogicalResourceId": "NotifyFn",
+          "PhysicalResourceId": "corner-shop-RealtimeStack-NotifyFn-ee8bb4f8d635",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:eu-west-2:222222222222:function:corner-shop-RealtimeStack-SocketAuthFn-f1fc78da77ef"
+          },
+          "LogicalResourceId": "SocketAuthFn",
+          "PhysicalResourceId": "corner-shop-RealtimeStack-SocketAuthFn-f1fc78da77ef",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:eu-west-2:222222222222:function:corner-shop-RealtimeStack-WarmCacheFn-a68aa41b0251"
+          },
+          "LogicalResourceId": "WarmCacheFn",
+          "PhysicalResourceId": "corner-shop-RealtimeStack-WarmCacheFn-a68aa41b0251",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "ApiEndpoint": "wss://2c0c4dae03.execute-api.eu-west-2.amazonaws.com"
+          },
+          "LogicalResourceId": "SocketApi",
+          "PhysicalResourceId": "2c0c4dae03",
+          "ResourceType": "AWS::ApiGatewayV2::Api"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "SocketAuthorizer",
+          "PhysicalResourceId": "SocketAuthorizer-9955cf11f68e",
+          "ResourceType": "AWS::ApiGatewayV2::Authorizer"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "ConnectIntegration",
+          "PhysicalResourceId": "ConnectIntegration-f3ab38bc0774",
+          "ResourceType": "AWS::ApiGatewayV2::Integration"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "DisconnectIntegration",
+          "PhysicalResourceId": "DisconnectIntegration-270496173d81",
+          "ResourceType": "AWS::ApiGatewayV2::Integration"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "DefaultIntegration",
+          "PhysicalResourceId": "DefaultIntegration-3b60ef43bd29",
+          "ResourceType": "AWS::ApiGatewayV2::Integration"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "NotifyIntegration",
+          "PhysicalResourceId": "NotifyIntegration-dd7bcf35307d",
+          "ResourceType": "AWS::ApiGatewayV2::Integration"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "ConnectRoute",
+          "PhysicalResourceId": "ConnectRoute-8c41eea09c4c",
+          "ResourceType": "AWS::ApiGatewayV2::Route"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "DisconnectRoute",
+          "PhysicalResourceId": "DisconnectRoute-322ef942a30b",
+          "ResourceType": "AWS::ApiGatewayV2::Route"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "DefaultRoute",
+          "PhysicalResourceId": "DefaultRoute-4c7e6affef76",
+          "ResourceType": "AWS::ApiGatewayV2::Route"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "NotifyRoute",
+          "PhysicalResourceId": "NotifyRoute-7860b2a7c213",
+          "ResourceType": "AWS::ApiGatewayV2::Route"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "NotifyRouteResponse",
+          "PhysicalResourceId": "NotifyRouteResponse-01d59833c3b5",
+          "ResourceType": "AWS::ApiGatewayV2::RouteResponse"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "LiveStage",
+          "PhysicalResourceId": "LiveStage-190c896bb7e9",
+          "ResourceType": "AWS::ApiGatewayV2::Stage"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "ConnectPermission",
+          "PhysicalResourceId": "ConnectPermission-b874508ea92e",
+          "ResourceType": "AWS::Lambda::Permission"
+        }
+      ],
+      "StackId": "arn:aws:cloudformation:eu-west-2:222222222222:stack/corner-shop-RealtimeStack/df345b35-229f-63fe-f4c9-f05f670d1bb5",
+      "StackName": "corner-shop-RealtimeStack",
+      "StackStatus": "CREATE_COMPLETE",
+      "Tags": [
+        {
+          "Key": "app",
+          "Value": "corner-shop"
+        },
+        {
+          "Key": "stage",
+          "Value": "fixture"
+        }
+      ],
+      "templateFile": "corner-shop-RealtimeStack.template.json"
+    },
+    {
+      "CreationTime": "2026-01-01T00:00:00.000Z",
+      "Description": "Corner shop: order flow, nightly report and deploy-time hooks (synthetic fixture)",
+      "DisableRollback": false,
+      "DriftInformation": {
+        "StackDriftStatus": "NOT_CHECKED"
+      },
+      "LastUpdatedTime": "2026-01-01T00:00:00.000Z",
+      "Outputs": [
+        {
+          "OutputKey": "OrderFlowArn",
+          "OutputValue": "arn:aws:states:eu-west-2:222222222222:stateMachine:corner-shop-order-flow"
+        },
+        {
+          "OutputKey": "CatalogVersion",
+          "OutputValue": "catalogversion-250a5567be0f709c1"
+        }
+      ],
+      "Parameters": [
+        {
+          "ParameterKey": "LegacyTopicArn",
+          "ParameterValue": "arn:aws:sns:eu-west-2:222222222222:legacy-provisioning"
+        }
+      ],
+      "Resources": [
+        {
+          "Attributes": {
+            "Arn": "arn:aws:iam::222222222222:role/corner-shop-WorkflowStack-FunctionRole-96aa5538bf1f",
+            "RoleId": "AROA8E789A099ECDD07D5"
+          },
+          "LogicalResourceId": "FunctionRole",
+          "PhysicalResourceId": "corner-shop-WorkflowStack-FunctionRole-96aa5538bf1f",
+          "ResourceType": "AWS::IAM::Role"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:eu-west-2:222222222222:function:corner-shop-WorkflowStack-ReserveStock-f333730f3b63"
+          },
+          "LogicalResourceId": "ReserveStock",
+          "PhysicalResourceId": "corner-shop-WorkflowStack-ReserveStock-f333730f3b63",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:eu-west-2:222222222222:function:corner-shop-WorkflowStack-ChargeCard-65e7b72da3a1"
+          },
+          "LogicalResourceId": "ChargeCard",
+          "PhysicalResourceId": "corner-shop-WorkflowStack-ChargeCard-65e7b72da3a1",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:eu-west-2:222222222222:function:corner-shop-WorkflowStack-SeedCatalogHandler-93e23b145ba8"
+          },
+          "LogicalResourceId": "SeedCatalogHandler",
+          "PhysicalResourceId": "corner-shop-WorkflowStack-SeedCatalogHandler-93e23b145ba8",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:eu-west-2:222222222222:function:corner-shop-WorkflowStack-SeedCatalogCheck-5fdb7e51d2cf"
+          },
+          "LogicalResourceId": "SeedCatalogCheck",
+          "PhysicalResourceId": "corner-shop-WorkflowStack-SeedCatalogCheck-5fdb7e51d2cf",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:eu-west-2:222222222222:function:corner-shop-WorkflowStack-SeedProviderframeworkonEv-3adabef36de6"
+          },
+          "LogicalResourceId": "SeedProviderframeworkonEvent",
+          "PhysicalResourceId": "corner-shop-WorkflowStack-SeedProviderframeworkonEv-3adabef36de6",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:eu-west-2:222222222222:function:corner-shop-WorkflowStack-SeedProviderframeworkisCo-dd25d8163774"
+          },
+          "LogicalResourceId": "SeedProviderframeworkisComplete",
+          "PhysicalResourceId": "corner-shop-WorkflowStack-SeedProviderframeworkisCo-dd25d8163774",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:lambda:eu-west-2:222222222222:function:corner-shop-WorkflowStack-SeedProviderframeworkonTi-554a0e893f03"
+          },
+          "LogicalResourceId": "SeedProviderframeworkonTimeout",
+          "PhysicalResourceId": "corner-shop-WorkflowStack-SeedProviderframeworkonTi-554a0e893f03",
+          "ResourceType": "AWS::Lambda::Function"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:states:eu-west-2:222222222222:stateMachine:corner-shop-WorkflowStack-SeedProviderwaiterstatemachine-ee2ae0c420e5",
+            "Name": "corner-shop-WorkflowStack-SeedProviderwaiterstatemachine-ee2ae0c420e5"
+          },
+          "LogicalResourceId": "SeedProviderwaiterstatemachine",
+          "PhysicalResourceId": "arn:aws:states:eu-west-2:222222222222:stateMachine:corner-shop-WorkflowStack-SeedProviderwaiterstatemachine-ee2ae0c420e5",
+          "ResourceType": "AWS::StepFunctions::StateMachine"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "SeedCatalog",
+          "PhysicalResourceId": "SeedCatalog-f02a20862540",
+          "ResourceType": "Custom::SeedCatalog"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "WarmCache",
+          "PhysicalResourceId": "WarmCache-67827a5b675f",
+          "ResourceType": "Custom::WarmCache"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "LegacyProvisioning",
+          "PhysicalResourceId": "LegacyProvisioning-dde62c43f18c",
+          "ResourceType": "Custom::LegacyProvisioning"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "AssistantRuntime",
+          "PhysicalResourceId": "AssistantRuntime-bb07899a5c1b",
+          "ResourceType": "AWS::BedrockAgentCore::Runtime"
+        },
+        {
+          "Attributes": {},
+          "LogicalResourceId": "AssistantRegistration",
+          "PhysicalResourceId": "AssistantRegistration-1b89c1cfcc45",
+          "ResourceType": "AWS::CloudFormation::CustomResource"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:states:eu-west-2:222222222222:stateMachine:corner-shop-order-flow",
+            "Name": "corner-shop-order-flow"
+          },
+          "LogicalResourceId": "OrderFlow",
+          "PhysicalResourceId": "arn:aws:states:eu-west-2:222222222222:stateMachine:corner-shop-order-flow",
+          "ResourceType": "AWS::StepFunctions::StateMachine"
+        },
+        {
+          "Attributes": {
+            "Arn": "arn:aws:states:eu-west-2:222222222222:stateMachine:corner-shop-WorkflowStack-NightlyReport-7186caa9d13d",
+            "Name": "corner-shop-WorkflowStack-NightlyReport-7186caa9d13d"
+          },
+          "LogicalResourceId": "NightlyReport",
+          "PhysicalResourceId": "arn:aws:states:eu-west-2:222222222222:stateMachine:corner-shop-WorkflowStack-NightlyReport-7186caa9d13d",
+          "ResourceType": "AWS::StepFunctions::StateMachine"
+        }
+      ],
+      "StackId": "arn:aws:cloudformation:eu-west-2:222222222222:stack/corner-shop-WorkflowStack/adacbc08-02d9-4f23-3209-1cb7320e09a9",
+      "StackName": "corner-shop-WorkflowStack",
+      "StackStatus": "CREATE_COMPLETE",
+      "Tags": [
+        {
+          "Key": "app",
+          "Value": "corner-shop"
+        },
+        {
+          "Key": "stage",
+          "Value": "fixture"
+        }
+      ],
+      "templateFile": "corner-shop-WorkflowStack.template.json"
+    }
+  ],
+  "synthetic": [
+    "corner-shop-WorkflowStack/AssistantRuntime.AgentRuntimeId",
+    "corner-shop-WorkflowStack/SeedCatalog.CatalogVersion"
+  ],
+  "unresolved": [],
+  "version": 1
+}

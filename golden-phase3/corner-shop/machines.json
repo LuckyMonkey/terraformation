@@ -1,0 +1,101 @@
+{
+  "machines": [
+    {
+      "arn": "arn:aws:states:eu-west-2:222222222222:stateMachine:corner-shop-order-flow",
+      "definition": {
+        "Comment": "Take an order: reserve stock, charge the card, tell the till",
+        "StartAt": "Reserve",
+        "States": {
+          "Charge": {
+            "Next": "Tell",
+            "Parameters": {
+              "FunctionName": "arn:aws:lambda:eu-west-2:222222222222:function:corner-shop-WorkflowStack-ChargeCard-65e7b72da3a1",
+              "Payload": {
+                "amount.$": "$.total",
+                "currency": "GBP",
+                "order.$": "$.orderId"
+              }
+            },
+            "Resource": "arn:aws:states:::lambda:invoke",
+            "ResultPath": "$.charge",
+            "Type": "Task"
+          },
+          "Done": {
+            "Type": "Succeed"
+          },
+          "InStock": {
+            "Choices": [
+              {
+                "And": [
+                  {
+                    "BooleanEquals": true,
+                    "Variable": "$.reservation.reserved"
+                  },
+                  {
+                    "NumericGreaterThan": 0,
+                    "Variable": "$.total"
+                  }
+                ],
+                "Next": "Settle"
+              }
+            ],
+            "Default": "Rejected",
+            "Type": "Choice"
+          },
+          "Rejected": {
+            "Cause": "stock or payment",
+            "Error": "OrderRejected",
+            "Type": "Fail"
+          },
+          "Reserve": {
+            "Catch": [
+              {
+                "ErrorEquals": [
+                  "States.ALL"
+                ],
+                "Next": "Rejected",
+                "ResultPath": "$.failure"
+              }
+            ],
+            "Next": "InStock",
+            "Resource": "arn:aws:lambda:eu-west-2:222222222222:function:corner-shop-WorkflowStack-ReserveStock-f333730f3b63",
+            "ResultPath": "$.reservation",
+            "Retry": [
+              {
+                "BackoffRate": 2,
+                "ErrorEquals": [
+                  "OutOfReach"
+                ],
+                "IntervalSeconds": 2,
+                "MaxAttempts": 2
+              }
+            ],
+            "Type": "Task"
+          },
+          "Settle": {
+            "Next": "Charge",
+            "Seconds": 1,
+            "Type": "Wait"
+          },
+          "Tell": {
+            "InputPath": "$.charge.Payload",
+            "Next": "Done",
+            "Resource": "arn:aws:lambda:eu-west-2:222222222222:function:corner-shop-RealtimeStack-NotifyFn-ee8bb4f8d635",
+            "ResultPath": null,
+            "Type": "Task"
+          }
+        }
+      },
+      "logicalId": "OrderFlow",
+      "machineName": "corner-shop-order-flow",
+      "name": "order-flow",
+      "stack": "corner-shop-WorkflowStack",
+      "tasks": {
+        "Charge": "charge-card",
+        "Reserve": "reserve-stock",
+        "Tell": "notify-fn"
+      },
+      "type": "STANDARD"
+    }
+  ]
+}

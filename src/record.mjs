@@ -11,10 +11,10 @@ import { Resolver, NO_VALUE } from './resolve.mjs';
 const hash = (s, n = 12) => createHash('sha256').update(s).digest('hex').slice(0, n);
 const TOKEN = /\$\{tfm:([^}]+)\}/g;
 const LIMITS = { 'AWS::S3::Bucket': 63, 'AWS::SQS::Queue': 80, 'AWS::Lambda::Function': 64, 'AWS::IAM::Role': 64,
-  'AWS::DynamoDB::Table': 255, 'AWS::DynamoDB::GlobalTable': 255, 'AWS::Logs::LogGroup': 512 };
+  'AWS::DynamoDB::Table': 255, 'AWS::DynamoDB::GlobalTable': 255, 'AWS::Logs::LogGroup': 512, 'AWS::StepFunctions::StateMachine': 80 };
 const NAME_PROPERTY = { 'AWS::S3::Bucket': 'BucketName', 'AWS::SQS::Queue': 'QueueName', 'AWS::Lambda::Function': 'FunctionName',
   'AWS::IAM::Role': 'RoleName', 'AWS::DynamoDB::Table': 'TableName', 'AWS::DynamoDB::GlobalTable': 'TableName',
-  'AWS::Logs::LogGroup': 'LogGroupName', 'AWS::Cognito::UserPool': 'UserPoolName' };
+  'AWS::Logs::LogGroup': 'LogGroupName', 'AWS::Cognito::UserPool': 'UserPoolName', 'AWS::StepFunctions::StateMachine': 'StateMachineName' };
 
 function stackEnv(stack) {
   const [account, region] = String(stack.environment ?? '').replace(/^aws:\/\//, '').split('/');
@@ -82,7 +82,10 @@ export function deploymentRecord(assembly, options = {}) {
       else if (type === 'AWS::Cognito::UserPoolClient') { const given = clientIds[`${stack.name}/${id}`]; ref = typeof given === 'string' && given && !given.includes('${tfm:') ? given : hash(`${stack.name}/${id}`, 26); attrs = { ClientId: ref, Name: props.ClientName ?? id }; }
       else if (type === 'AWS::Cognito::UserPoolDomain') { const d = resolver.resolve(props.Domain ?? id, ctx); ref = typeof d === 'string' ? d : generatedName(stack, id, type);
         attrs = { CloudFrontDistribution: `${hash(ref, 14)}.cloudfront.net` }; }
+      else if (type === 'AWS::StepFunctions::StateMachine') { const name = ref; ref = `arn:aws:states:${region}:${account}:stateMachine:${name}`; attrs = { Arn: ref, Name: name }; }
       else ref = explicit ?? `${id}-${hash(`${stack.name}/${id}`, 12)}`;
+      // What a stand-in really answers for an attribute (a database's host and port), given by the target.
+      Object.assign(attrs, options.attributes?.[`${stack.name}/${id}`]);
       physical.set(`${stack.name}/${id}`, ref);
       attributes.set(`${stack.name}/${id}`, attrs);
     }
@@ -92,7 +95,8 @@ export function deploymentRecord(assembly, options = {}) {
   const synthetic = new Set();
   const typeOf = key => { const st = assembly.stacks.find(x => key.startsWith(x.name + '/')); return st?.template.Resources?.[key.slice(st.name.length + 1)]?.Type; };
   const lookup = token => {
-    const [key, attr] = token.split(/\.(?=[^/]+$)/);
+    // An attribute name may itself contain dots (Endpoint.Address): the key ends at the first dot after the stack.
+    const dot = token.indexOf('.', token.lastIndexOf('/')), key = dot < 0 ? token : token.slice(0, dot), attr = dot < 0 ? '' : token.slice(dot + 1);
     if (!attr) return physical.get(token);
     const a = attributes.get(key);
     if (a && a[attr] !== undefined) return a[attr];

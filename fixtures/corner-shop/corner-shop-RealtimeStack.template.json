@@ -1,0 +1,474 @@
+{
+ "Description": "Corner shop: the till WebSocket (synthetic fixture)",
+ "Resources": {
+  "FunctionRole": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Version": "2012-10-17",
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ]
+    }
+   }
+  },
+  "ConnectFn": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Code": {
+     "S3Bucket": "cdk-assets-222222222222-eu-west-2",
+     "S3Key": "b1connect.zip"
+    },
+    "Handler": "index.handler",
+    "Runtime": "nodejs22.x",
+    "MemorySize": 256,
+    "Role": {
+     "Fn::GetAtt": [
+      "FunctionRole",
+      "Arn"
+     ]
+    },
+    "Environment": {
+     "Variables": {
+      "CONNECTIONS_TABLE": {
+       "Fn::ImportValue": "corner-shop-DataStack:ConnectionsTableName"
+      }
+     }
+    }
+   }
+  },
+  "DisconnectFn": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Code": {
+     "S3Bucket": "cdk-assets-222222222222-eu-west-2",
+     "S3Key": "b2disconnect.zip"
+    },
+    "Handler": "index.handler",
+    "Runtime": "nodejs22.x",
+    "MemorySize": 256,
+    "Role": {
+     "Fn::GetAtt": [
+      "FunctionRole",
+      "Arn"
+     ]
+    },
+    "Environment": {
+     "Variables": {
+      "CONNECTIONS_TABLE": {
+       "Fn::ImportValue": "corner-shop-DataStack:ConnectionsTableName"
+      }
+     }
+    }
+   }
+  },
+  "DefaultFn": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Code": {
+     "S3Bucket": "cdk-assets-222222222222-eu-west-2",
+     "S3Key": "b3default.zip"
+    },
+    "Handler": "index.handler",
+    "Runtime": "nodejs22.x",
+    "MemorySize": 256,
+    "Role": {
+     "Fn::GetAtt": [
+      "FunctionRole",
+      "Arn"
+     ]
+    }
+   }
+  },
+  "NotifyFn": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Code": {
+     "S3Bucket": "cdk-assets-222222222222-eu-west-2",
+     "S3Key": "b4notify.zip"
+    },
+    "Handler": "index.handler",
+    "Runtime": "nodejs22.x",
+    "MemorySize": 256,
+    "Role": {
+     "Fn::GetAtt": [
+      "FunctionRole",
+      "Arn"
+     ]
+    },
+    "Environment": {
+     "Variables": {
+      "CONNECTIONS_TABLE": {
+       "Fn::ImportValue": "corner-shop-DataStack:ConnectionsTableName"
+      },
+      "CALLBACK_URL": {
+       "Fn::Join": [
+        "",
+        [
+         "https://",
+         {
+          "Ref": "SocketApi"
+         },
+         ".execute-api.eu-west-2.",
+         {
+          "Ref": "AWS::URLSuffix"
+         },
+         "/live"
+        ]
+       ]
+      }
+     }
+    }
+   }
+  },
+  "SocketAuthFn": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Code": {
+     "S3Bucket": "cdk-assets-222222222222-eu-west-2",
+     "S3Key": "b5socketauth.zip"
+    },
+    "Handler": "index.handler",
+    "Runtime": "nodejs22.x",
+    "MemorySize": 256,
+    "Role": {
+     "Fn::GetAtt": [
+      "FunctionRole",
+      "Arn"
+     ]
+    }
+   }
+  },
+  "WarmCacheFn": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Code": {
+     "S3Bucket": "cdk-assets-222222222222-eu-west-2",
+     "S3Key": "b6warmcache.zip"
+    },
+    "Handler": "index.handler",
+    "Runtime": "nodejs22.x",
+    "MemorySize": 256,
+    "Role": {
+     "Fn::GetAtt": [
+      "FunctionRole",
+      "Arn"
+     ]
+    },
+    "Environment": {
+     "Variables": {
+      "STOCK_TABLE": {
+       "Fn::ImportValue": "corner-shop-DataStack:StockTableName"
+      }
+     }
+    }
+   }
+  },
+  "SocketApi": {
+   "Type": "AWS::ApiGatewayV2::Api",
+   "Properties": {
+    "Name": "corner-shop-till",
+    "ProtocolType": "WEBSOCKET",
+    "RouteSelectionExpression": "$request.body.action"
+   }
+  },
+  "SocketAuthorizer": {
+   "Type": "AWS::ApiGatewayV2::Authorizer",
+   "Properties": {
+    "ApiId": {
+     "Ref": "SocketApi"
+    },
+    "AuthorizerType": "REQUEST",
+    "Name": "till-token",
+    "IdentitySource": [
+     "route.request.querystring.token"
+    ],
+    "AuthorizerUri": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:aws:apigateway:eu-west-2:lambda:path/2015-03-31/functions/",
+       {
+        "Fn::GetAtt": [
+         "SocketAuthFn",
+         "Arn"
+        ]
+       },
+       "/invocations"
+      ]
+     ]
+    }
+   }
+  },
+  "ConnectIntegration": {
+   "Type": "AWS::ApiGatewayV2::Integration",
+   "Properties": {
+    "ApiId": {
+     "Ref": "SocketApi"
+    },
+    "IntegrationType": "AWS_PROXY",
+    "IntegrationUri": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:aws:apigateway:eu-west-2:lambda:path/2015-03-31/functions/",
+       {
+        "Fn::GetAtt": [
+         "ConnectFn",
+         "Arn"
+        ]
+       },
+       "/invocations"
+      ]
+     ]
+    }
+   }
+  },
+  "DisconnectIntegration": {
+   "Type": "AWS::ApiGatewayV2::Integration",
+   "Properties": {
+    "ApiId": {
+     "Ref": "SocketApi"
+    },
+    "IntegrationType": "AWS_PROXY",
+    "IntegrationUri": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:aws:apigateway:eu-west-2:lambda:path/2015-03-31/functions/",
+       {
+        "Fn::GetAtt": [
+         "DisconnectFn",
+         "Arn"
+        ]
+       },
+       "/invocations"
+      ]
+     ]
+    }
+   }
+  },
+  "DefaultIntegration": {
+   "Type": "AWS::ApiGatewayV2::Integration",
+   "Properties": {
+    "ApiId": {
+     "Ref": "SocketApi"
+    },
+    "IntegrationType": "AWS_PROXY",
+    "IntegrationUri": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:aws:apigateway:eu-west-2:lambda:path/2015-03-31/functions/",
+       {
+        "Fn::GetAtt": [
+         "DefaultFn",
+         "Arn"
+        ]
+       },
+       "/invocations"
+      ]
+     ]
+    }
+   }
+  },
+  "NotifyIntegration": {
+   "Type": "AWS::ApiGatewayV2::Integration",
+   "Properties": {
+    "ApiId": {
+     "Ref": "SocketApi"
+    },
+    "IntegrationType": "AWS_PROXY",
+    "IntegrationUri": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:aws:apigateway:eu-west-2:lambda:path/2015-03-31/functions/",
+       {
+        "Fn::GetAtt": [
+         "NotifyFn",
+         "Arn"
+        ]
+       },
+       "/invocations"
+      ]
+     ]
+    }
+   }
+  },
+  "ConnectRoute": {
+   "Type": "AWS::ApiGatewayV2::Route",
+   "Properties": {
+    "ApiId": {
+     "Ref": "SocketApi"
+    },
+    "RouteKey": "$connect",
+    "Target": {
+     "Fn::Join": [
+      "",
+      [
+       "integrations/",
+       {
+        "Ref": "ConnectIntegration"
+       }
+      ]
+     ]
+    },
+    "AuthorizationType": "CUSTOM",
+    "AuthorizerId": {
+     "Ref": "SocketAuthorizer"
+    }
+   }
+  },
+  "DisconnectRoute": {
+   "Type": "AWS::ApiGatewayV2::Route",
+   "Properties": {
+    "ApiId": {
+     "Ref": "SocketApi"
+    },
+    "RouteKey": "$disconnect",
+    "Target": {
+     "Fn::Join": [
+      "",
+      [
+       "integrations/",
+       {
+        "Ref": "DisconnectIntegration"
+       }
+      ]
+     ]
+    }
+   }
+  },
+  "DefaultRoute": {
+   "Type": "AWS::ApiGatewayV2::Route",
+   "Properties": {
+    "ApiId": {
+     "Ref": "SocketApi"
+    },
+    "RouteKey": "$default",
+    "Target": {
+     "Fn::Join": [
+      "",
+      [
+       "integrations/",
+       {
+        "Ref": "DefaultIntegration"
+       }
+      ]
+     ]
+    }
+   }
+  },
+  "NotifyRoute": {
+   "Type": "AWS::ApiGatewayV2::Route",
+   "Properties": {
+    "ApiId": {
+     "Ref": "SocketApi"
+    },
+    "RouteKey": "notify",
+    "Target": {
+     "Fn::Join": [
+      "",
+      [
+       "integrations/",
+       {
+        "Ref": "NotifyIntegration"
+       }
+      ]
+     ]
+    },
+    "RouteResponseSelectionExpression": "$default"
+   }
+  },
+  "NotifyRouteResponse": {
+   "Type": "AWS::ApiGatewayV2::RouteResponse",
+   "Properties": {
+    "ApiId": {
+     "Ref": "SocketApi"
+    },
+    "RouteId": {
+     "Ref": "NotifyRoute"
+    },
+    "RouteResponseKey": "$default"
+   }
+  },
+  "LiveStage": {
+   "Type": "AWS::ApiGatewayV2::Stage",
+   "Properties": {
+    "ApiId": {
+     "Ref": "SocketApi"
+    },
+    "StageName": "live",
+    "AutoDeploy": true
+   }
+  },
+  "ConnectPermission": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ConnectFn",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com"
+   }
+  },
+  "CDKMetadata": {
+   "Type": "AWS::CDK::Metadata",
+   "Properties": {
+    "Analytics": "v2:deflate64:synthetic"
+   }
+  }
+ },
+ "Outputs": {
+  "SocketUrl": {
+   "Value": {
+    "Fn::Join": [
+     "",
+     [
+      "wss://",
+      {
+       "Ref": "SocketApi"
+      },
+      ".execute-api.eu-west-2.",
+      {
+       "Ref": "AWS::URLSuffix"
+      },
+      "/live"
+     ]
+    ]
+   }
+  },
+  "WarmCacheFnArn": {
+   "Value": {
+    "Fn::GetAtt": [
+     "WarmCacheFn",
+     "Arn"
+    ]
+   },
+   "Export": {
+    "Name": "corner-shop-RealtimeStack:WarmCacheFnArn"
+   }
+  },
+  "NotifyFnArn": {
+   "Value": {
+    "Fn::GetAtt": [
+     "NotifyFn",
+     "Arn"
+    ]
+   },
+   "Export": {
+    "Name": "corner-shop-RealtimeStack:NotifyFnArn"
+   }
+  }
+ }
+}
