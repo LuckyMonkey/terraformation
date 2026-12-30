@@ -4,7 +4,7 @@ import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { TextDecoder } from 'node:util';
 
-const MAX = 128 * 1024, decoder = new TextDecoder('utf-8', { fatal: true });
+const MAX = 128 * 1024, decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const validText = b => { try { return decoder.decode(b); } catch { return null; } };
 function frame(op, data = Buffer.alloc(0)) {
   data = Buffer.from(data); const n = data.length;
@@ -15,13 +15,15 @@ function frame(op, data = Buffer.alloc(0)) {
 const codeValid = n => n >= 1000 && n < 5000 && ![1004, 1005, 1006, 1015].includes(n) && !(n >= 1016 && n < 3000);
 
 // Servers can be given ephemeral ports and an invoke function for local integration tests.
-export async function startGateway(api, { secret, invoke, host = '0.0.0.0', port = 8080, managementPort = 8081, maxConnections = 10000, idleMs = 600000, totalMs = 7200000 } = {}) {
+export async function startGateway(api, { secret, invoke, host = '0.0.0.0', port = 8080, managementPort = 8081, maxConnections = 10000, idleMs = 600000, totalMs = 7200000, closeMs = 5000 } = {}) {
   if (!secret) throw new Error('TFM_WEBSOCKET_SECRET is required');
   if (!invoke) throw new Error('invoke is required');
   const sockets = new Set();
   let pending = 0;
   const connections = new Map(), stages = api.stages?.length ? api.stages : ['$default'];
   const route = key => api.routes.find(r => r.routeKey === key);
+  // The API's own name, never the caller's Host header: functions build the address of @connections from it.
+  const domainName = /^wss?:\/\/([^/]+)/.exec(api.endpoint ?? '')?.[1] ?? 'localhost';
   const management = http.createServer((req, res) => {
     const supplied = Buffer.from(req.headers['x-tfm-secret'] ?? ''), expected = Buffer.from(secret);
     if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) { res.writeHead(403).end(); return; }
@@ -40,14 +42,16 @@ export async function startGateway(api, { secret, invoke, host = '0.0.0.0', port
   server.on('upgrade', async (req, socket, head) => {
     sockets.add(socket); socket.once('close', () => sockets.delete(socket));
     socket.on('error', () => {});
-    const url = new URL(req.url, 'http://localhost'), stage = stages.find(s => url.pathname === (s === '$default' ? '/' : `/${s}`));
+    let url; try { url = new URL(req.url, 'http://localhost'); } catch { socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n'); return; }
+    const stage = stages.find(s => url.pathname === (s === '$default' ? '/' : `/${s}`));
     const key = req.headers['sec-websocket-key'];
     if (!stage || req.method !== 'GET' || req.headers.upgrade?.toLowerCase() !== 'websocket' || !String(req.headers.connection).toLowerCase().split(/\s*,\s*/).includes('upgrade') || req.headers['sec-websocket-version'] !== '13' || !key || !/^[A-Za-z0-9+/]{22}==$/.test(key) || connections.size + pending >= maxConnections) { socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n'); return; }
     const id = randomUUID(), connectedAt = Date.now(), ip = socket.remoteAddress;
-    const context = (routeKey, eventType) => ({ routeKey, eventType, connectionId: id, stage, connectedAt, requestTimeEpoch: Date.now(), domainName: req.headers.host, apiId: api.name, identity: { sourceIp: ip } });
+    let identity;                                     // what the authorizer said about the caller: goes with every later event
+    const context = (routeKey, eventType) => ({ routeKey, eventType, connectionId: id, stage, connectedAt, requestTimeEpoch: Date.now(), domainName, apiId: api.name, identity: { sourceIp: ip }, ...(identity ? { authorizer: identity } : {}) });
     const queryStringParameters = Object.fromEntries(url.searchParams);
     const connectEvent = { requestContext: context('$connect', 'CONNECT'), headers: req.headers, queryStringParameters };
-    pending++;
+    pending++; socket.pause();                        // nothing the client does now may pass unheard: read again below
     try {
       const auth = route('$connect')?.authorization;
       if (auth) {
@@ -55,25 +59,28 @@ export async function startGateway(api, { secret, invoke, host = '0.0.0.0', port
         const methodArn = `arn:aws:execute-api:local:local:${api.name}/${stage}/$connect`;
         const result = await invoke(auth.workload, { type: 'REQUEST', methodArn, ...connectEvent });
         const statements = result?.policyDocument?.Statement;
-        const matches = (patterns, value) => (Array.isArray(patterns) ? patterns : [patterns]).some(p => typeof p === 'string' && new RegExp('^' + p.split('*').map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$', 'i').test(value));
+        const matches = (patterns, value) => (Array.isArray(patterns) ? patterns : [patterns]).some(p => typeof p === 'string' && new RegExp('^' + p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replaceAll('*', '.*').replaceAll('?', '.') + '$', 'i').test(value));
         const applies = s => matches(s.Action, 'execute-api:Invoke') && matches(s.Resource, methodArn);
-        if (!Array.isArray(statements) || !statements.some(s => s.Effect === 'Allow' && applies(s)) || statements.some(s => s.Effect === 'Deny' && applies(s))) throw new Error('unauthorized');
-        connectEvent.requestContext.authorizer = result.context ?? {};
+        // Conditions, NotAction and the like are not evaluated here, so a policy that uses them is refused, not guessed at.
+        const known = s => ['Allow', 'Deny'].includes(s?.Effect) && Object.keys(s).every(k => ['Sid', 'Effect', 'Action', 'Resource'].includes(k));
+        if (!Array.isArray(statements) || !statements.every(known) || !statements.some(s => s.Effect === 'Allow' && applies(s)) || statements.some(s => s.Effect === 'Deny' && applies(s))) throw new Error('unauthorized');
+        identity = result.context ?? {}; connectEvent.requestContext.authorizer = identity;
       }
       if (route('$connect')?.workload) { const result = await invoke(route('$connect').workload, connectEvent); if (result?.statusCode >= 400) throw new Error('connection rejected'); }
     } catch { socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); return; } finally { pending--; }
-    if (socket.destroyed) return;
+    const goodbye = () => { const r = route('$disconnect'); if (r?.workload) void invoke(r.workload, { requestContext: context('$disconnect', 'DISCONNECT') }).catch(() => {}); };
+    if (socket.destroyed || socket.readableEnded) { goodbye(); socket.destroy(); return; }      // left while $connect ran: the function still hears about it
     socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64')}\r\n\r\n`);
     let buffer = Buffer.alloc(0), parts = [], size = 0, opcode = 0, done = false, queuedBytes = 0, queuedCount = 0, queue = Promise.resolve();
     const c = { connectedAt, lastActive: connectedAt, ip, closed: false, send: b => { if (c.closed || socket.destroyed || socket.writableLength + b.length > MAX * 2) return false; socket.write(b); return true; }, close: (code = 1000, reason = '') => { if (c.closed) return; const b = Buffer.alloc(2); b.writeUInt16BE(code); c.send(frame(8, Buffer.concat([b, Buffer.from(reason)]))); socket.end(); finish(); } };
-    function finish() { if (done) return; done = true; c.closed = true; connections.delete(id); clearTimeout(idle); clearTimeout(total); const r = route('$disconnect'); if (r?.workload) void invoke(r.workload, { requestContext: context('$disconnect', 'DISCONNECT') }).catch(() => {}); }
+    function finish() { if (done) return; done = true; c.closed = true; connections.delete(id); clearTimeout(idle); clearTimeout(total); setTimeout(() => socket.destroy(), closeMs).unref(); goodbye(); }
     let idle; const reset = () => { clearTimeout(idle); c.lastActive = Date.now(); idle = setTimeout(() => c.close(1001), idleMs); }; reset();
     const total = setTimeout(() => c.close(1001), totalMs); connections.set(id, c);
     socket.on('close', finish); socket.on('end', finish);
     const message = (op, payload) => {
       if (op === 2) { c.close(1003); return; }
       const body = validText(payload); if (body === null) { c.close(1007); return; }
-      let chosen = '$default'; try { const value = JSON.parse(body); const match = /^\$request\.body\.([\w.-]+)$/.exec(api.routeSelectionExpression ?? ''); const v = match?.[1].split('.').reduce((o, k) => o?.[k], value); if (v !== undefined && route(String(v))) chosen = String(v); } catch {}
+      let chosen = '$default'; try { const value = JSON.parse(body); const match = /^\$request\.body\.([\w.-]+)$/.exec(api.routeSelectionExpression ?? ''); const v = match?.[1].split('.').reduce((o, k) => o?.[k], value); if (v !== undefined && !String(v).startsWith('$') && route(String(v))) chosen = String(v); } catch {}
       const r = route(chosen); if (!r?.workload) return;
       if (queuedBytes + payload.length > MAX || queuedCount >= 100) { c.close(1013); return; }
       queuedBytes += payload.length; queuedCount++;
@@ -93,11 +100,11 @@ export async function startGateway(api, { secret, invoke, host = '0.0.0.0', port
         if (op === 8) { if (len === 1 || (len >= 2 && (!codeValid(payload.readUInt16BE(0)) || validText(payload.subarray(2)) === null))) { c.close(len >= 2 && validText(payload.subarray(2)) === null ? 1007 : 1002); return; } c.close(len >= 2 ? payload.readUInt16BE(0) : 1000); return; }
         if (op === 9) { if (!c.send(frame(10, payload))) c.close(1011); continue; } if (op === 10) continue;
         if ((op === 0 && !opcode) || (op !== 0 && opcode)) { c.close(1002); return; }
-        if (op) opcode = op; parts.push(payload); size += len;
+        if (op) opcode = op; parts.push(payload); size += len; if (parts.length > 1024) { c.close(1008); return; }
         if (fin) { const data = Buffer.concat(parts); const current = opcode; parts = []; size = 0; opcode = 0; message(current, data); }
       }
     }
-    socket.on('data', consume); if (head.length) consume(head);
+    socket.on('data', consume); if (head.length) consume(head); socket.resume();
   });
   await new Promise((resolve, reject) => { management.once('error', reject); management.listen(managementPort, host, resolve); });
   try { await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, host, resolve); }); } catch (e) { management.close(); throw e; }
