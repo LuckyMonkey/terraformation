@@ -1,0 +1,52 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "labels": {
+      "app": "ws-my-web-socket-api-ca2ff911"
+    },
+    "name": "ws-my-web-socket-api-ca2ff911"
+  },
+  "spec": {
+    "replicas": 1,
+    "selector": {
+      "matchLabels": {
+        "app": "ws-my-web-socket-api-ca2ff911"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "ws-my-web-socket-api-ca2ff911"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "command": [
+              "node",
+              "/tfm/websocket-gateway.mjs"
+            ],
+            "env": [
+              {
+                "name": "TFM_WEBSOCKET_API",
+                "value": "{\"name\":\"MyWebSocketAPI\",\"protocol\":\"WEBSOCKET\",\"endpoint\":\"wss://ca2ff9115b.execute-api.us-east-1.amazonaws.com\",\"cors\":null,\"stages\":[\"prod\"],\"routes\":[{\"routeKey\":\"$connect\",\"workload\":\"connect-route-function\",\"authorization\":{\"type\":\"request\",\"workload\":\"authorizer-function\",\"identitySource\":[\"route.request.querystring.token\"]},\"routeResponse\":false},{\"routeKey\":\"$default\",\"workload\":\"default-route-function\",\"authorization\":null,\"routeResponse\":true},{\"routeKey\":\"$disconnect\",\"workload\":\"disconnect-route-function\",\"authorization\":null,\"routeResponse\":false},{\"routeKey\":\"customAction\",\"workload\":\"custom-action-route-function\",\"authorization\":null,\"routeResponse\":true}],\"routeSelectionExpression\":\"$request.body.action\",\"callbackUrl\":\"http://ws-my-web-socket-api-ca2ff911:8081/@connections\",\"gateway\":\"ws-my-web-socket-api-ca2ff911\"}"
+              },
+              {
+                "name": "TFM_WEBSOCKET_SECRET",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "key": "secret",
+                    "name": "ws-my-web-socket-api-ca2ff911-auth"
+                  }
+                }
+              }
+            ],
+            "image": "fridge-node:24",
+            "name": "ws-my-web-socket-api-ca2ff911"
+          }
+        ]
+      }
+    }
+  }
+}

@@ -210,7 +210,7 @@
 | task-board-prod-WebSocketApiStack | CDKMetadata | AWS::CDK::Metadata | folded | workload or platform target |
 | task-board-prod-WebSocketApiStack | CustomActionRouteResponse | AWS::ApiGatewayV2::RouteResponse | folded | API gateway description |
 | task-board-prod-WebSocketApiStack | DefaultRouteResponse | AWS::ApiGatewayV2::RouteResponse | folded | API gateway description |
-| task-board-prod-WebSocketApiStack | MyWebSocketAPIA7752B07 | AWS::ApiGatewayV2::Api | mapped | WebSocket gateway description |
+| task-board-prod-WebSocketApiStack | MyWebSocketAPIA7752B07 | AWS::ApiGatewayV2::Api | mapped | WebSocket gateway workload |
 | task-board-prod-WebSocketApiStack | MyWebSocketAPIconnectRoute7AC38BDE | AWS::ApiGatewayV2::Route | folded | API gateway description |
 | task-board-prod-WebSocketApiStack | MyWebSocketAPIconnectRouteConnectIntegration3087C5AA | AWS::ApiGatewayV2::Integration | folded | API gateway description |
 | task-board-prod-WebSocketApiStack | MyWebSocketAPIconnectRouteConnectIntegrationPermission60879DF1 | AWS::Lambda::Permission | folded | workload or platform target |

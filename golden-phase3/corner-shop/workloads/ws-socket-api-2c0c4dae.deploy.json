@@ -1,0 +1,52 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "labels": {
+      "app": "ws-socket-api-2c0c4dae"
+    },
+    "name": "ws-socket-api-2c0c4dae"
+  },
+  "spec": {
+    "replicas": 1,
+    "selector": {
+      "matchLabels": {
+        "app": "ws-socket-api-2c0c4dae"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "ws-socket-api-2c0c4dae"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "command": [
+              "node",
+              "/tfm/websocket-gateway.mjs"
+            ],
+            "env": [
+              {
+                "name": "TFM_WEBSOCKET_API",
+                "value": "{\"name\":\"corner-shop-till\",\"protocol\":\"WEBSOCKET\",\"endpoint\":\"wss://2c0c4dae03.execute-api.eu-west-2.amazonaws.com\",\"cors\":null,\"stages\":[\"live\"],\"routes\":[{\"routeKey\":\"$connect\",\"workload\":\"connect-fn\",\"authorization\":{\"type\":\"request\",\"workload\":\"socket-auth-fn\",\"identitySource\":[\"route.request.querystring.token\"]},\"routeResponse\":false},{\"routeKey\":\"$disconnect\",\"workload\":\"disconnect-fn\",\"authorization\":null,\"routeResponse\":false},{\"routeKey\":\"$default\",\"workload\":\"default-fn\",\"authorization\":null,\"routeResponse\":false},{\"routeKey\":\"notify\",\"workload\":\"notify-fn\",\"authorization\":null,\"routeResponse\":true}],\"routeSelectionExpression\":\"$request.body.action\",\"callbackUrl\":\"http://ws-socket-api-2c0c4dae:8081/@connections\",\"gateway\":\"ws-socket-api-2c0c4dae\"}"
+              },
+              {
+                "name": "TFM_WEBSOCKET_SECRET",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "key": "secret",
+                    "name": "ws-socket-api-2c0c4dae-auth"
+                  }
+                }
+              }
+            ],
+            "image": "fridge-node:24",
+            "name": "ws-socket-api-2c0c4dae"
+          }
+        ]
+      }
+    }
+  }
+}

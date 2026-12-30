@@ -210,9 +210,10 @@
       ]
     },
     {
-      "callbackUrl": "https://ca2ff9115b.execute-api.us-east-1.amazonaws.com/prod/@connections",
+      "callbackUrl": "http://ws-my-web-socket-api-ca2ff911:8081/@connections",
       "cors": null,
       "endpoint": "wss://ca2ff9115b.execute-api.us-east-1.amazonaws.com",
+      "gateway": "ws-my-web-socket-api-ca2ff911",
       "name": "MyWebSocketAPI",
       "protocol": "WEBSOCKET",
       "routeSelectionExpression": "$request.body.action",
@@ -226,21 +227,25 @@
             "workload": "authorizer-function"
           },
           "routeKey": "$connect",
+          "routeResponse": false,
           "workload": "connect-route-function"
         },
         {
           "authorization": null,
           "routeKey": "$default",
+          "routeResponse": true,
           "workload": "default-route-function"
         },
         {
           "authorization": null,
           "routeKey": "$disconnect",
+          "routeResponse": false,
           "workload": "disconnect-route-function"
         },
         {
           "authorization": null,
           "routeKey": "customAction",
+          "routeResponse": true,
           "workload": "custom-action-route-function"
         }
       ],

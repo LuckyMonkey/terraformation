@@ -82,7 +82,12 @@ test('corner shop: the WebSocket API is described with its routes, authorizer, s
   assert.deepEqual(api.routes.find(r => r.routeKey === '$connect').authorization, { type: 'request', workload: 'socket-auth-fn', identitySource: ['route.request.querystring.token'] });
   assert.ok(api.routes.filter(r => r.routeKey !== '$connect').every(r => r.authorization === null));
   assert.match(api.endpoint, /^wss:\/\/[0-9a-f]{10}\.execute-api\.eu-west-2\.amazonaws\.com$/);
-  assert.equal(api.callbackUrl, `${api.endpoint.replace('wss:', 'https:')}/live/@connections`);
+  assert.equal(api.callbackUrl, `http://${api.gateway}:8081/@connections`);
+  assert.equal(api.routes.find(r => r.routeKey === 'notify').routeResponse, true);
+  assert.equal(api.routes.find(r => r.routeKey === '$default').routeResponse, false);
+  const gateway = JSON.parse(first[`workloads/${api.gateway}.deploy.json`]).spec.template.spec.containers[0];
+  assert.deepEqual(gateway.command, ['node', '/tfm/websocket-gateway.mjs']);
+  assert.deepEqual(gateway.env.find(e => e.name === 'TFM_WEBSOCKET_SECRET').valueFrom.secretKeyRef, { name: `${api.gateway}-auth`, key: 'secret' });
   const record = JSON.parse(first['stacks.json']);
   assert.equal(record.stacks.flatMap(s => s.Outputs).find(o => o.OutputKey === 'SocketUrl').OutputValue, `${api.endpoint}/live`);
   const notify = JSON.parse(first['workloads/notify-fn.deploy.json']).spec.template.spec.containers[0].env.find(e => e.name === 'CALLBACK_URL').value;

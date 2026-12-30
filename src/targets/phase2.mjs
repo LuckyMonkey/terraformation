@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { kebab } from './fridge.mjs';
 // Translate adapter-facing resources using the same physical identities as the deployment record.
 export function phase2(plan, record) {
   const { assembly, resolver } = plan;
@@ -28,11 +30,18 @@ export function phase2(plan, record) {
       const rp = props(r), integration = integrations.get(String(rp.Target ?? '').replace(/^integrations\//, ''));
       const auth = authorizers.get(rp.AuthorizerId);
       const issuer = auth?.JwtConfiguration?.Issuer?.includes('cognito-idp.') ? plan.cognito.issuer : auth?.JwtConfiguration?.Issuer;
-      const authorization = auth?.AuthorizerType === 'JWT' ? { type: 'jwt', issuer, jwks: `${String(issuer ?? '').replace(/\/$/, '')}/.well-known/jwks.json`, audience: auth.JwtConfiguration?.Audience ?? [], identitySource: auth.IdentitySource ?? [], scopes: rp.AuthorizationScopes ?? [] } : auth ? { type: 'request', workload: workloadFor(auth.AuthorizerUri), identitySource: auth.IdentitySource ?? [] } : null;
-      return { routeKey: rp.RouteKey, workload: workloadFor(integration?.IntegrationUri), authorization };
+      const authorization = auth?.AuthorizerType === 'JWT' ? { type: 'jwt', issuer, jwks: `${String(issuer ?? '').replace(/\/$/, '')}/.well-known/jwks.json`, audience: auth.JwtConfiguration?.Audience ?? [], identitySource: auth.IdentitySource ?? [], scopes: rp.AuthorizationScopes ?? [] } : auth ? { type: 'request', workload: workloadFor(auth.AuthorizerUri), identitySource: auth.IdentitySource ?? [] } : rp.AuthorizationType === 'CUSTOM' ? { type: 'request', workload: null, identitySource: [] } : null;
+      const response = all('AWS::ApiGatewayV2::RouteResponse').some(x => props(x).RouteId === rec(r).PhysicalResourceId && props(x).RouteResponseKey === '$default');
+      return { routeKey: rp.RouteKey, workload: workloadFor(integration?.IntegrationUri), authorization, ...(p.ProtocolType === 'WEBSOCKET' ? { routeResponse: response } : {}) };
     });
-    outcome(i, 'mapped', p.ProtocolType === 'WEBSOCKET' ? 'WebSocket gateway description' : 'HTTP router');
-    return plan.sources.set(key(i), { name: p.Name ?? id, protocol: p.ProtocolType, endpoint: rec(i).Attributes.ApiEndpoint, cors: p.CorsConfiguration ?? null, stages, routes, ...(p.ProtocolType === 'WEBSOCKET' ? { routeSelectionExpression: p.RouteSelectionExpression, callbackUrl: `${rec(i).Attributes.ApiEndpoint.replace(/^wss:/, 'https:')}/${stages.find(s => s !== '$default') ?? ''}/@connections`.replace(/([^:]\/)\//g, '$1') } : {}) }).get(key(i));
+    outcome(i, 'mapped', p.ProtocolType === 'WEBSOCKET' ? 'WebSocket gateway workload' : 'HTTP router');
+    const gateway = `ws-${kebab(i.id).slice(0, 45)}-${createHash('sha256').update(key(i)).digest('hex').slice(0, 8)}`;
+    const api = { name: p.Name ?? id, protocol: p.ProtocolType, endpoint: rec(i).Attributes.ApiEndpoint, cors: p.CorsConfiguration ?? null, stages, routes, ...(p.ProtocolType === 'WEBSOCKET' ? { routeSelectionExpression: p.RouteSelectionExpression, callbackUrl: `http://${gateway}:8081/@connections`, gateway } : {}) };
+    if (p.ProtocolType === 'WEBSOCKET') {
+      plan.workloads.push({ name: gateway, stack: i.stack.name, logicalId: i.id, kind: 'websocket', image: 'fridge-node:24', command: ['node', '/tfm/websocket-gateway.mjs'], environment: { TFM_WEBSOCKET_API: JSON.stringify(api) }, secretEnv: { TFM_WEBSOCKET_SECRET: { name: `${gateway}-auth`, key: 'secret' } }, service: { ports: [{ name: 'websocket', port: 8080, protocol: 'TCP' }, { name: 'management', port: 8081, protocol: 'TCP' }] }, volumes: [], scaleToZero: false });
+      plan.websocketCallbacks ??= []; plan.websocketCallbacks.push({ from: `${rec(i).Attributes.ApiEndpoint.replace(/^wss:/, 'https:')}/${stages.find(s => s !== '$default') ?? ''}`.replace(/\/$/, ''), to: `http://${gateway}:8081` });
+    }
+    return plan.sources.set(key(i), api).get(key(i));
   });
   for (const i of items.filter(i => i.r.Type.startsWith('AWS::ApiGatewayV2::') && i.r.Type !== 'AWS::ApiGatewayV2::Api')) {
     if (['AWS::ApiGatewayV2::Route', 'AWS::ApiGatewayV2::Integration', 'AWS::ApiGatewayV2::Stage', 'AWS::ApiGatewayV2::Authorizer', 'AWS::ApiGatewayV2::RouteResponse'].includes(i.r.Type)) outcome(i, 'folded', 'API gateway description');

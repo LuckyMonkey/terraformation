@@ -1,9 +1,10 @@
 {
   "apis": [
     {
-      "callbackUrl": "https://2c0c4dae03.execute-api.eu-west-2.amazonaws.com/live/@connections",
+      "callbackUrl": "http://ws-socket-api-2c0c4dae:8081/@connections",
       "cors": null,
       "endpoint": "wss://2c0c4dae03.execute-api.eu-west-2.amazonaws.com",
+      "gateway": "ws-socket-api-2c0c4dae",
       "name": "corner-shop-till",
       "protocol": "WEBSOCKET",
       "routeSelectionExpression": "$request.body.action",
@@ -17,21 +18,25 @@
             "workload": "socket-auth-fn"
           },
           "routeKey": "$connect",
+          "routeResponse": false,
           "workload": "connect-fn"
         },
         {
           "authorization": null,
           "routeKey": "$disconnect",
+          "routeResponse": false,
           "workload": "disconnect-fn"
         },
         {
           "authorization": null,
           "routeKey": "$default",
+          "routeResponse": false,
           "workload": "default-fn"
         },
         {
           "authorization": null,
           "routeKey": "notify",
+          "routeResponse": true,
           "workload": "notify-fn"
         }
       ],

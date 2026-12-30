@@ -52,6 +52,7 @@ function envEntries(workload) {
   if (workload.kind === 'lambda') {
     entries.push({ name: 'TFM_ASSET', value: workload.asset ?? '' }, { name: 'TFM_HANDLER', value: workload.handler ?? 'index.handler' }, { name: 'TFM_RUNTIME', value: workload.runtime ?? '' });
   }
+  for (const [name, secretKeyRef] of Object.entries(workload.secretEnv ?? {})) entries.push({ name, valueFrom: { secretKeyRef } });
   if (workload.passwordSecret) entries.push({ name: 'POSTGRES_PASSWORD', valueFrom: { secretKeyRef: { name: workload.passwordSecret, key: 'password' } } });
   return entries.sort((a, b) => a.name.localeCompare(b.name));
 }
