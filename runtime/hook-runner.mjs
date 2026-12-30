@@ -45,8 +45,38 @@ export async function runHook(hook, { invoke, requestType = 'Create', sleep = ms
 }
 
 export async function runHooks(hooks, options) {
-  const results = [];
-  for (const hook of hooks) results.push({ name: hook.name, logicalId: hook.logicalId, ...await runHook(hook, options) });
+  const results = [], done = new Map(), visiting = new Set();
+  const byKey = new Map(hooks.map(h => [`${h.stack}/${h.logicalId}`, h]));
+  const token = /__TFM_HOOK_([0-9a-f]+)__/g;
+  const decode = hex => Buffer.from(hex, 'hex').toString();
+  const visit = async hook => {
+    const key = `${hook.stack}/${hook.logicalId}`;
+    if (done.has(key)) return;
+    if (visiting.has(key)) throw new Error(`hook dependency cycle at ${key}`);
+    visiting.add(key);
+    const refs = [...JSON.stringify(hook.properties).matchAll(token)].map(m => decode(m[1]));
+    const dependencies = [...refs.map(ref => ref.slice(0, ref.indexOf('.', ref.lastIndexOf('/')))), ...(hook.dependsOn ?? []).map(id => `${hook.stack}/${id}`)];
+    for (const dep of dependencies) {
+      const target = byKey.get(dep);
+      if (!target) throw new Error(`${key}: missing hook dependency ${dep}`);
+      await visit(target);
+    }
+    const resolve = value => {
+      if (typeof value === 'string') return value.replace(token, (_, hex) => {
+        const ref = decode(hex);
+        const dot = ref.indexOf('.', ref.lastIndexOf('/')), dep = ref.slice(0, dot), attr = ref.slice(dot + 1);
+        const data = done.get(dep)?.Data;
+        if (!data || !Object.hasOwn(data, attr)) throw new Error(`${key}: missing attribute ${ref}`);
+        return String(data[attr]);
+      });
+      if (Array.isArray(value)) return value.map(resolve);
+      if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, resolve(v)]));
+      return value;
+    };
+    const result = { name: hook.name, logicalId: hook.logicalId, ...await runHook({ ...hook, properties: resolve(hook.properties) }, options) };
+    visiting.delete(key); done.set(key, result); results.push(result);
+  };
+  for (const hook of hooks) await visit(hook);
   return results;
 }
 

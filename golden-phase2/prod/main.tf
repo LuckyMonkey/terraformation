@@ -362,3 +362,14 @@ module "postgres-database" {
   service = jsondecode(file("workloads/postgres-database.svc.json"))
   volumes = jsondecode(file("workloads/postgres-database.deploy.json")).spec.template.spec.volumes
 }
+
+module "ws-my-web-socket-api-ca2ff911" {
+  source = "../../modules/fridge-app"
+  name = "ws-my-web-socket-api-ca2ff911"
+  namespace = var.namespace
+  environment = var.environment
+  image = "fridge-node:24"
+  deployment = jsondecode(file("workloads/ws-my-web-socket-api-ca2ff911.deploy.json"))
+  service = jsondecode(file("workloads/ws-my-web-socket-api-ca2ff911.svc.json"))
+  volumes = jsondecode(file("workloads/ws-my-web-socket-api-ca2ff911.deploy.json")).spec.template.spec.volumes
+}

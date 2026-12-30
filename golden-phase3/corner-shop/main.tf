@@ -142,3 +142,14 @@ module "seed-catalog-check" {
   service = jsondecode(file("workloads/seed-catalog-check.svc.json"))
   volumes = jsondecode(file("workloads/seed-catalog-check.deploy.json")).spec.template.spec.volumes
 }
+
+module "ws-socket-api-2c0c4dae" {
+  source = "../../modules/fridge-app"
+  name = "ws-socket-api-2c0c4dae"
+  namespace = var.namespace
+  environment = var.environment
+  image = "fridge-node:24"
+  deployment = jsondecode(file("workloads/ws-socket-api-2c0c4dae.deploy.json"))
+  service = jsondecode(file("workloads/ws-socket-api-2c0c4dae.svc.json"))
+  volumes = jsondecode(file("workloads/ws-socket-api-2c0c4dae.deploy.json")).spec.template.spec.volumes
+}

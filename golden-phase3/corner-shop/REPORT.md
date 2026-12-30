@@ -30,7 +30,7 @@
 | corner-shop-RealtimeStack | NotifyIntegration | AWS::ApiGatewayV2::Integration | folded | API gateway description |
 | corner-shop-RealtimeStack | NotifyRoute | AWS::ApiGatewayV2::Route | folded | API gateway description |
 | corner-shop-RealtimeStack | NotifyRouteResponse | AWS::ApiGatewayV2::RouteResponse | folded | API gateway description |
-| corner-shop-RealtimeStack | SocketApi | AWS::ApiGatewayV2::Api | mapped | WebSocket gateway description |
+| corner-shop-RealtimeStack | SocketApi | AWS::ApiGatewayV2::Api | mapped | WebSocket gateway workload |
 | corner-shop-RealtimeStack | SocketAuthFn | AWS::Lambda::Function | mapped | Lambda workload socket-auth-fn |
 | corner-shop-RealtimeStack | SocketAuthorizer | AWS::ApiGatewayV2::Authorizer | folded | API gateway description |
 | corner-shop-RealtimeStack | WarmCacheFn | AWS::Lambda::Function | mapped | Lambda workload warm-cache-fn |

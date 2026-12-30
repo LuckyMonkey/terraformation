@@ -82,7 +82,12 @@ test('corner shop: the WebSocket API is described with its routes, authorizer, s
   assert.deepEqual(api.routes.find(r => r.routeKey === '$connect').authorization, { type: 'request', workload: 'socket-auth-fn', identitySource: ['route.request.querystring.token'] });
   assert.ok(api.routes.filter(r => r.routeKey !== '$connect').every(r => r.authorization === null));
   assert.match(api.endpoint, /^wss:\/\/[0-9a-f]{10}\.execute-api\.eu-west-2\.amazonaws\.com$/);
-  assert.equal(api.callbackUrl, `${api.endpoint.replace('wss:', 'https:')}/live/@connections`);
+  assert.equal(api.callbackUrl, `http://${api.gateway}:8081/@connections`);
+  assert.equal(api.routes.find(r => r.routeKey === 'notify').routeResponse, true);
+  assert.equal(api.routes.find(r => r.routeKey === '$default').routeResponse, false);
+  const gateway = JSON.parse(first[`workloads/${api.gateway}.deploy.json`]).spec.template.spec.containers[0];
+  assert.deepEqual(gateway.command, ['node', '/tfm/websocket-gateway.mjs']);
+  assert.deepEqual(gateway.env.find(e => e.name === 'TFM_WEBSOCKET_SECRET').valueFrom.secretKeyRef, { name: `${api.gateway}-auth`, key: 'secret' });
   const record = JSON.parse(first['stacks.json']);
   assert.equal(record.stacks.flatMap(s => s.Outputs).find(o => o.OutputKey === 'SocketUrl').OutputValue, `${api.endpoint}/live`);
   const notify = JSON.parse(first['workloads/notify-fn.deploy.json']).spec.template.spec.containers[0].env.find(e => e.name === 'CALLBACK_URL').value;
@@ -269,6 +274,7 @@ test('hook runner: the planned hooks run in order; the polled one waits for IsCo
     calls.push([workload, event.RequestType, event.LogicalResourceId]);
     if (workload === 'seed-catalog-handler') return { PhysicalResourceId: 'catalog-3', Data: { CatalogVersion: String(event.ResourceProperties.Version) } };
     if (workload === 'seed-catalog-check') return ++checks < 3 ? { IsComplete: false } : { IsComplete: true, Data: { Shelves: event.ResourceProperties.Shelves.length } };
+    assert.equal(event.ResourceProperties.SeededBy, '3');
     await fetch(event.ResponseURL, { method: 'PUT', body: JSON.stringify({ Status: 'SUCCESS', PhysicalResourceId: 'warm-1', Data: { Warmed: event.ResourceProperties.TableName } }) });
   };
   const sleeps = [], results = await runHooks(hooks, { invoke, sleep: async ms => { sleeps.push(ms); } });
@@ -294,4 +300,18 @@ test('hook runner over HTTP: a plain custom-resource function reports to the Res
     assert.deepEqual(await runHook(hook, { invoke }), { PhysicalResourceId: 'warm-1', Data: { Warmed: 'stock' } });
     await assert.rejects(runHook({ ...hook, properties: { Fail: true } }, { invoke }), /warm-cache: fixture/);
   } finally { child.kill('SIGTERM'); }
+});
+
+
+test('hook runner orders references and reports cycles and missing attributes', async () => {
+  const marker = ref => `__TFM_HOOK_${Buffer.from(ref).toString('hex')}__`;
+  const base = { stack: 'S', type: 'Custom::X', protocol: 'provider-framework', onEvent: 'w', properties: {} };
+  const a = { ...base, name: 'a', logicalId: 'A' };
+  const b = { ...base, name: 'b', logicalId: 'B', properties: { value: marker('S/A.Answer') } };
+  const seen = [];
+  await runHooks([b, a], { invoke: async (_, event) => { seen.push(event); return { Data: { Answer: 'ready' } }; } });
+  assert.deepEqual(seen.map(e => e.LogicalResourceId), ['A', 'B']);
+  assert.equal(seen[1].ResourceProperties.value, 'ready');
+  await assert.rejects(runHooks([a, b], { invoke: async () => ({ Data: {} }) }), /missing attribute S\/A.Answer/);
+  await assert.rejects(runHooks([{ ...a, properties: { value: marker('S/B.Answer') } }, b], { invoke: async () => ({}) }), /dependency cycle/);
 });

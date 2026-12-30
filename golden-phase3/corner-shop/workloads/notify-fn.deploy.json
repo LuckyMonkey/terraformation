@@ -37,7 +37,7 @@
             "env": [
               {
                 "name": "CALLBACK_URL",
-                "value": "https://2c0c4dae03.execute-api.eu-west-2.amazonaws.com/live"
+                "value": "http://ws-socket-api-2c0c4dae:8081"
               },
               {
                 "name": "CONNECTIONS_TABLE",

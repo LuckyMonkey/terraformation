@@ -38,7 +38,7 @@ for (const env of ['dev', 'prod']) test(`phase 2 ${env} CLI output matches golde
       assert.equal(http.routes.find(r => r.routeKey === 'GET /graphql').workload, 'graph-ql-api');
       assert.ok(http.routes.find(r => r.routeKey === 'GET /graphql').authorization.jwks.endsWith('/.well-known/jwks.json'));
       assert.deepEqual(ws.routes.map(r => r.routeKey), ['$connect', '$default', '$disconnect', 'customAction']);
-      assert.ok(ws.routes.every(r => r.workload)); assert.match(ws.callbackUrl, /\/prod\/@connections$/);
+      assert.ok(ws.routes.every(r => r.workload)); assert.equal(ws.callbackUrl, `http://${ws.gateway}:8081/@connections`);
       assert.ok(router.sites[0].origins.find(o => o.storage)); assert.ok(router.functions.every(f => first[f.file]));
     }
   } finally { await fs.rm(temp, { recursive: true, force: true }); }

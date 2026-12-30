@@ -35,7 +35,7 @@
         "corner-shop-WorkflowStack/SeedCatalog.CatalogVersion"
       ],
       "properties": {
-        "SeededBy": "catalogversion-250a5567be0f709c1",
+        "SeededBy": "__TFM_HOOK_636f726e65722d73686f702d576f726b666c6f77537461636b2f53656564436174616c6f672e436174616c6f6756657273696f6e__",
         "TableName": "corner-shop-DataStack-StockTable-1b04e58bce10"
       },
       "protocol": "response-url",

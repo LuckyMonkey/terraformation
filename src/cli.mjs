@@ -41,6 +41,7 @@ else {
       phase2(plan, record);
       phase3(plan, record);
       for (const field of ['workloads', 'storage', 'allowedConnections']) plan[field] = record.fill(plan[field]);
+      for (const w of plan.workloads.filter(w => w.kind === 'lambda')) for (const [name, value] of Object.entries(w.environment ?? {})) if (typeof value === 'string') for (const callback of plan.websocketCallbacks ?? []) if (value.startsWith(callback.from)) w.environment[name] = callback.to + value.slice(callback.from.length);
       delete record.fill;
       if (command === 'apply') process.stdout.write(dump(dryRun(plan, record, option('--deployment', 'default'))));
       else { const root = await writePlan(plan, option('--out', 'out'), option('--deployment', 'default'), { environment: option('--environment', 'dev'), record }); process.stdout.write(`${root}\n`); } }
