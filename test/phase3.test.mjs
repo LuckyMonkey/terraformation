@@ -269,6 +269,7 @@ test('hook runner: the planned hooks run in order; the polled one waits for IsCo
     calls.push([workload, event.RequestType, event.LogicalResourceId]);
     if (workload === 'seed-catalog-handler') return { PhysicalResourceId: 'catalog-3', Data: { CatalogVersion: String(event.ResourceProperties.Version) } };
     if (workload === 'seed-catalog-check') return ++checks < 3 ? { IsComplete: false } : { IsComplete: true, Data: { Shelves: event.ResourceProperties.Shelves.length } };
+    assert.equal(event.ResourceProperties.SeededBy, '3');
     await fetch(event.ResponseURL, { method: 'PUT', body: JSON.stringify({ Status: 'SUCCESS', PhysicalResourceId: 'warm-1', Data: { Warmed: event.ResourceProperties.TableName } }) });
   };
   const sleeps = [], results = await runHooks(hooks, { invoke, sleep: async ms => { sleeps.push(ms); } });
@@ -294,4 +295,18 @@ test('hook runner over HTTP: a plain custom-resource function reports to the Res
     assert.deepEqual(await runHook(hook, { invoke }), { PhysicalResourceId: 'warm-1', Data: { Warmed: 'stock' } });
     await assert.rejects(runHook({ ...hook, properties: { Fail: true } }, { invoke }), /warm-cache: fixture/);
   } finally { child.kill('SIGTERM'); }
+});
+
+
+test('hook runner orders references and reports cycles and missing attributes', async () => {
+  const marker = ref => `__TFM_HOOK_${Buffer.from(ref).toString('hex')}__`;
+  const base = { stack: 'S', type: 'Custom::X', protocol: 'provider-framework', onEvent: 'w', properties: {} };
+  const a = { ...base, name: 'a', logicalId: 'A' };
+  const b = { ...base, name: 'b', logicalId: 'B', properties: { value: marker('S/A.Answer') } };
+  const seen = [];
+  await runHooks([b, a], { invoke: async (_, event) => { seen.push(event); return { Data: { Answer: 'ready' } }; } });
+  assert.deepEqual(seen.map(e => e.LogicalResourceId), ['A', 'B']);
+  assert.equal(seen[1].ResourceProperties.value, 'ready');
+  await assert.rejects(runHooks([a, b], { invoke: async () => ({ Data: {} }) }), /missing attribute S\/A.Answer/);
+  await assert.rejects(runHooks([{ ...a, properties: { value: marker('S/B.Answer') } }, b], { invoke: async () => ({}) }), /dependency cycle/);
 });

@@ -97,8 +97,12 @@ export function phase3(plan, record) {
       const types = [...new Set(unbacked.map(t => byKey.get(tokenKey(t)).r.Type))].sort();
       outcome(i, 'not-mapped', `deploy-time hook: every input comes from a resource with no stand-in (${types.join(', ')})`); continue;
     }
+    // Keep references to custom-resource answers for the runner; fill all other values normally.
+    const hookTokens = tokensIn(inputs).filter(t => { const target = byKey.get(tokenKey(t)); return target && isCustom(target.r.Type) && t !== tokenKey(t); });
+    const protectedInputs = JSON.stringify(inputs).replace(TOKEN, (match, token) => hookTokens.includes(token) ? `__TFM_HOOK_${Buffer.from(token).toString('hex')}__` : match);
+    const properties = record.fill(JSON.parse(protectedInputs));
     plan.hooks.push({ name: kebab(i.id), stack: i.stack.name, logicalId: i.id, type: i.r.Type, protocol, onEvent, isComplete,
-      physicalResourceId: rec(i).PhysicalResourceId, properties: record.fill(inputs), dependsOn: [].concat(i.r.DependsOn ?? []).filter(d => isCustom(i.stack.template.Resources[d]?.Type ?? '')),
+      physicalResourceId: rec(i).PhysicalResourceId, properties, dependsOn: [].concat(i.r.DependsOn ?? []).filter(d => isCustom(i.stack.template.Resources[d]?.Type ?? '')),
       // Inputs the run cannot trust yet: from a resource with no stand-in, or a placeholder no stand-in defines
       // (another hook's answer is one: the runner has it only after that hook has run).
       unbacked, placeholders: tokensIn(inputs).filter(t => synthetic.has(t) && !unbacked.includes(t)) });
