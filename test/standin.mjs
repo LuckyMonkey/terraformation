@@ -5,12 +5,14 @@ import { createHash, createHmac, generateKeyPairSync, sign } from 'node:crypto';
 // like Cognito: any other attribute name comes back as custom:<name>
 const STANDARD = new Set(['address','birthdate','email','email_verified','family_name','gender','given_name','locale','middle_name','name','nickname','phone_number','phone_number_verified','picture','preferred_username','profile','updated_at','website','zoneinfo']);
 export async function standin() {
+  let found; // found.discovery: answer like moto, which names its own address for the keys
   const tables = new Map(), queues = new Map(), buckets = new Set(), requests = [], streams = new Map(), errors = new Map(), topics = new Map(), subscriptions = [], secrets = new Map(), parameters = new Map(), pools = new Map(), clients = new Map(), domains = new Map(), users = new Map(), accessTokens=new Map();
   const {publicKey,privateKey} = generateKeyPairSync('rsa',{modulusLength:2048});
   let serial = 0;
   const server = http.createServer(async (req,res) => {
     const fail = (code, status = 400) => { res.writeHead(status, {'content-type':'application/x-amz-json-1.0'}); res.end(JSON.stringify({__type: code})); };
     try {
+      if (req.method === 'GET' && found.discovery && req.url.endsWith('/.well-known/openid-configuration')) { res.end(JSON.stringify({issuer:`https://cognito-idp.us-east-1.amazonaws.com/${req.url.split('/')[1]}`,jwks_uri:`${found.url}/${req.url.split('/')[1]}/.well-known/jwks.json`})); return; }
       if (req.method === 'GET' && /^\/[^/]+\/\.well-known\/jwks\.json$/.test(req.url)) { res.end(JSON.stringify({keys:[{...publicKey.export({format:'jwk'}),kid:'test',alg:'RS256',use:'sig'}]})); return; }
       if (req.headers['x-amz-target'] === 'AWSCognitoIdentityProviderService.InitiateAuth') {
         const chunks=[]; for await (const chunk of req) chunks.push(chunk); const p=JSON.parse(Buffer.concat(chunks)); const client=clients.get(p.ClientId), refresh=p.AuthParameters.REFRESH_TOKEN, name=refresh?.slice(8) ?? p.AuthParameters.USERNAME, user=client && users.get(`${client.UserPoolId}/${name}`);
@@ -101,6 +103,6 @@ export async function standin() {
       res.writeHead(200, {'content-type':'application/x-amz-json-1.0'}).end(JSON.stringify(out));
     } catch (e) { res.writeHead(400).end(JSON.stringify({__type:'InvalidRequest'})); }
   });
-  await new Promise(r => server.listen(0,'127.0.0.1',r)); return {server, url:`http://127.0.0.1:${server.address().port}`, requests, tables, queues, streams, errors, topics, subscriptions, secrets, parameters, pools, clients, domains, users};
+  await new Promise(r => server.listen(0,'127.0.0.1',r)); return found = {server, url:`http://127.0.0.1:${server.address().port}`, requests, tables, queues, streams, errors, topics, subscriptions, secrets, parameters, pools, clients, domains, users};
 }
 

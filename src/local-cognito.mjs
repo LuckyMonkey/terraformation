@@ -88,7 +88,9 @@ export async function startCognito({ pools, clients, config, invoke }) {
     const fail = (code, message, status = 400) => send({ status, body: JSON.stringify({ __type: code, message }) });
     try {
       if (req.method === 'GET' && /^\/[A-Za-z0-9_-]+\/\.well-known\/(?:jwks\.json|openid-configuration)$/.test(req.url)) {
-        const done = await passed(await aws.pass(req.url)); if (!done.ok || !req.url.endsWith('jwks.json')) return send(done.reply);
+        const done = await passed(await aws.pass(req.url)); if (!done.ok) return send(done.reply);
+        // moto names its own address for the keys
+        if (!req.url.endsWith('jwks.json')) return send({ ...done.reply, body: JSON.stringify({ ...done.json(), jwks_uri: `http://${req.headers.host}/${req.url.split('/')[1]}/.well-known/jwks.json` }) });
         const keys = done.json(); return send({ ...done.reply, body: JSON.stringify({ ...keys, keys: [...(keys.keys ?? []), publicJwk()] }) });
       }
       const chunks = []; let size = 0; for await (const chunk of req) { size += chunk.length; if (size > maximum) return fail('RequestEntityTooLargeException', 'At most 1 MB', 413); chunks.push(chunk); }
