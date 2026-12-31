@@ -265,7 +265,10 @@ export async function runLocal(assembly, config = {}, { signal, seat } = {}) {
         }
         if (Object.keys(triggers).length) pools.set(id, { ...pool, triggers });
       }
-      if (pools.size) { cognito = await startCognito({ pools, clients: provisionResult.clients, config, invoke }); servers.push(cognito.server); result.addresses.push({ resource: 'Cognito', address: await through('Cognito', cognito) }); seedUsers = () => provisionResult.seed(cognito.seeding); }
+      if (pools.size) { cognito = await startCognito({ pools, clients: provisionResult.clients, config, invoke }); servers.push(cognito.server); result.addresses.push({ resource: 'Cognito', address: await through('Cognito', cognito) });
+        // Tokens that a trigger changes are signed here, so the keys are read here too.
+        for (const [id, pool] of pools) if (pool.triggers.PreTokenGeneration && config.issuers[pool.issuer] === provisionResult.issuers[pool.issuer]) config.issuers[pool.issuer] = `${result.addresses.at(-1).address}/${id}`;
+        seedUsers = () => provisionResult.seed(cognito.seeding); }
       else await provisionResult.seed();
       result.provision = { created: provisionResult.created, existing: provisionResult.existing, unavailable, retainedOnExit: true };
       unavailable.push(...provisionResult.unavailable);

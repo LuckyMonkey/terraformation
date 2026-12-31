@@ -15,12 +15,12 @@ const own = await fs.mkdtemp(path.join(os.tmpdir(), 'tfm-cognito-test-')); proce
 const all = ['PreSignUp', 'PostConfirmation', 'PreAuthentication', 'PostAuthentication'], secret = 'Long-Passw0rd-xyz';
 
 // An app with a pool; `code` is the trigger function. What it was asked is in `got`.
-async function app({ triggers = all, code = '', config = {} } = {}) {
+async function app({ triggers = all, code = '', config = {}, lambdaConfig = {} } = {}) {
   const fake = await standin(), dir = await fs.mkdtemp(path.join(own, 'app-')), file = path.join(dir, 'stack.json'), got = []; await fs.cp('fixtures/local', dir, { recursive: true });
   const seen = http.createServer(async (q, r) => { let s = ''; for await (const c of q) s += c; got.push(JSON.parse(s)); r.end(); }); seen.listen(0, '127.0.0.1').unref(); await once(seen, 'listening');
   const template = JSON.parse(await fs.readFile(file, 'utf8')), r = template.Resources; for (const id of Object.keys(r)) if (!['Function', 'Api', 'Integration', 'Route', 'Stage'].includes(id)) delete r[id];
   r.Function.Properties.Timeout = 10; r.Function.Properties.Environment = { Variables: { SEEN: `http://127.0.0.1:${seen.address().port}/`, CLIENT: { Ref: 'Client' } } };
-  r.Pool = { Type: 'AWS::Cognito::UserPool', Properties: { UserPoolName: 'p', LambdaConfig: Object.fromEntries(triggers.map(t => [t, { 'Fn::GetAtt': ['Trigger', 'Arn'] }])) } }; r.Client = { Type: 'AWS::Cognito::UserPoolClient', Properties: { UserPoolId: { Ref: 'Pool' }, ClientName: 'c' } };
+  r.Pool = { Type: 'AWS::Cognito::UserPool', Properties: { UserPoolName: 'p', LambdaConfig: Object.fromEntries(triggers.map(t => [t, { 'Fn::GetAtt': ['Trigger', 'Arn'] }])) } }; Object.assign(r.Pool.Properties.LambdaConfig, lambdaConfig); r.Client = { Type: 'AWS::Cognito::UserPoolClient', Properties: { UserPoolId: { Ref: 'Pool' }, ClientName: 'c' } };
   r.Trigger = structuredClone(r.Function); r.Trigger.Properties.Handler = 'index.cjs.trigger'; r.Trigger.Properties.Environment.Variables = { SEEN: r.Function.Properties.Environment.Variables.SEEN };
   await fs.writeFile(file, JSON.stringify(template));
   await fs.writeFile(path.join(dir, 'asset.local/index.cjs'), `exports.handler = async () => ({ statusCode: 200, body: process.env.AWS_ENDPOINT_URL_COGNITO_IDENTITY_PROVIDER ?? 'none' });\nexports.trigger = async e => { await fetch(process.env.SEEN, { method: 'POST', body: JSON.stringify(e) }); const name = e.triggerSource.split('_')[0]; ${code}\nreturn e; };`);
@@ -73,9 +73,9 @@ test('a trigger that refuses, crashes or does not answer stops the call, and not
 });
 
 test('what has no trigger is passed on unchanged; signatures and sizes are checked', async () => {
-  const x = await app({ triggers: ['PreSignUp', 'PreTokenGeneration'] });
+  const x = await app({ triggers: ['PreSignUp', 'CustomMessage'] });
   try {
-    await x.start(); assert.ok(x.run.result.unavailable.some(u => u.resource === 'Local/Pool' && u.reason === 'Cognito triggers not called locally: PreTokenGeneration'));
+    await x.start(); assert.ok(x.run.result.unavailable.some(u => u.resource === 'Local/Pool' && u.reason === 'Cognito triggers not called locally: CustomMessage'));
     const same = await x.ask('ForgotPassword', { ClientId: 'client1', Username: 'a' }); assert.equal(same.text, '{ "Unknown" : 1 }'); assert.equal(same.status, 200); assert.equal((await x.signUp('b@x.test', { ClientId: 'elsewhere' })).status, 200); assert.deepEqual(x.got, []);
     assert.ok((await (await fetch(`${x.url}/us-east-1_pool1/.well-known/jwks.json`)).json()).keys.length); assert.equal((await fetch(`${x.url}/other`)).status, 400);
     assert.equal((await x.ask('AdminGetUser', { UserPoolId: 'us-east-1_pool1', Username: 'a' })).json.__type, 'MissingAuthenticationTokenException');
@@ -102,5 +102,49 @@ test('without triggers there is no endpoint; --watch keeps its address and does 
     await x.start(watchLocal, { quiet: 60, say: l => lines.push(l) }); const url = x.url; assert.equal(x.got.length, 2); const file = path.join(x.dir, 'asset.local/index.cjs');
     await fs.writeFile(file, (await fs.readFile(file, 'utf8')).replace("const name = e.triggerSource.split('_')[0];", "$& throw Error('second version');")); for (let i = 0; i < 200 && !lines.some(l => l.includes('Local/Trigger: new code')); i++) await new Promise(r => setTimeout(r, 25));
     assert.equal(x.run.result.addresses.find(a => a.resource === 'Cognito').address, url); assert.equal(x.got.length, 2); await quietly(async () => assert.match((await x.signUp('n@x.test')).json.message, /second version/));
+  } finally { await x.close(); }
+});
+
+const claims = token => JSON.parse(Buffer.from(token.split('.')[1], 'base64url')), seeded = { users: { 'Local/Pool': [{ email: 't@x.test', password: secret }] } };
+// Puts a JWT authorizer before the route, and signs in.
+async function guarded(o) {
+  const x = await app({ ...o, config: seeded }), r = x.template.Resources;
+  r.Guard = { Type: 'AWS::ApiGatewayV2::Authorizer', Properties: { ApiId: { Ref: 'Api' }, AuthorizerType: 'JWT', Name: 'g', IdentitySource: ['$request.header.Authorization'], JwtConfiguration: { Audience: [{ Ref: 'Client' }], Issuer: { 'Fn::GetAtt': ['Pool', 'ProviderURL'] } } } };
+  Object.assign(r.Route.Properties, { AuthorizationType: 'JWT', AuthorizerId: { Ref: 'Guard' } }); await fs.writeFile(x.file, JSON.stringify(x.template));
+  const auth = async (AuthFlow, AuthParameters) => (await x.ask('InitiateAuth', { AuthFlow, ClientId: 'client1', AuthParameters, ClientMetadata: { k: 'v' } })).json;
+  x.signIn = () => auth('USER_PASSWORD_AUTH', { USERNAME: 't@x.test', PASSWORD: secret }); x.refresh = () => auth('REFRESH_TOKEN_AUTH', { REFRESH_TOKEN: 'refresh-t@x.test' });
+  x.open = async token => (await fetch(x.run.result.addresses.find(a => a.resource === 'local-api').address, { headers: { authorization: token } })).status;
+  return x;
+}
+
+test('PreTokenGeneration version 1 changes the ID token, and only the groups of the access token; both are accepted', async () => {
+  const x = await guarded({ triggers: ['PreTokenGeneration'], code: "e.response = { claimsOverrideDetails: { claimsToAddOrOverride: { team: 'blue', sub: 'other', aud: 'x', 'cognito:username': 'other' }, claimsToSuppress: ['iss', 'gone'], groupOverrideDetails: { groupsToOverride: ['staff'], iamRolesToOverride: [], preferredRole: null } } };" });
+  try {
+    await x.start(); x.user('t@x.test').groups = ['old']; const { AuthenticationResult: a } = await x.signIn(), id = claims(a.IdToken), access = claims(a.AccessToken);
+    assert.equal(id.team, 'blue'); assert.equal(id.sub, 't@x.test'); assert.equal(id.aud, 'client1'); assert.ok(id.iss); assert.equal(id['cognito:username'], undefined); assert.deepEqual(id['cognito:groups'], ['staff']); assert.deepEqual(access['cognito:groups'], ['staff']); assert.equal(access.team, undefined); assert.equal(a.RefreshToken, 'refresh-t@x.test');
+    const event = x.got[0]; assert.equal(event.version, '1'); assert.equal(event.triggerSource, 'TokenGeneration_Authentication'); assert.deepEqual(event.request.groupConfiguration, { groupsToOverride: ['old'], iamRolesToOverride: [], preferredRole: null }); assert.equal(event.request.clientMetadata, undefined); assert.equal(event.request.scopes, undefined); assert.equal(event.request.userAttributes.email, 't@x.test');
+    assert.equal(await x.open(a.IdToken), 200); assert.equal(await x.open(a.AccessToken), 200); const parts = a.IdToken.split('.'); parts[1] = Buffer.from(JSON.stringify({ ...id, team: 'red' })).toString('base64url'); assert.equal(await x.open(parts.join('.')), 401);
+    assert.equal((await x.ask('GetUser', { AccessToken: a.AccessToken })).json.Username, 't@x.test'); assert.equal((await x.ask('GetUser', { AccessToken: 'made up' })).json.__type, 'NotAuthorizedException');
+    assert.equal(claims((await x.refresh()).AuthenticationResult.IdToken).team, 'blue'); assert.equal(x.got.at(-1).triggerSource, 'TokenGeneration_RefreshTokens');
+  } finally { await x.close(); }
+});
+
+test('version 2 also changes claims and scopes of the access token; an answer without changes keeps the tokens', async () => {
+  const x = await guarded({ triggers: [], lambdaConfig: { PreTokenGenerationConfig: { LambdaVersion: 'V2_0', LambdaArn: { 'Fn::GetAtt': ['Trigger', 'Arn'] } } }, code: "if (e.triggerSource.endsWith('Authentication')) e.response = { claimsAndScopeOverrideDetails: { idTokenGeneration: { claimsToAddOrOverride: { n: [1, true] } }, accessTokenGeneration: { claimsToAddOrOverride: { plan: { a: 1 }, aud: 'client1', username: 'other', both: 1 }, claimsToSuppress: ['both'], scopesToAdd: ['tasks/read', 'not ok'], scopesToSuppress: ['aws.cognito.signin.user.admin'] }, groupOverrideDetails: null } };" });
+  try {
+    await x.start(); assert.deepEqual(x.run.result.unavailable.filter(u => u.resource === 'Local/Pool'), []); x.user('t@x.test').groups = ['old'];
+    const { AuthenticationResult: a } = await x.signIn(), id = claims(a.IdToken), access = claims(a.AccessToken); assert.equal(x.got[0].version, '2'); assert.deepEqual(x.got[0].request.scopes, ['aws.cognito.signin.user.admin']);
+    assert.deepEqual(id.n, [1, true]); assert.equal(id['cognito:groups'], undefined); assert.deepEqual(access.plan, { a: 1 }); assert.equal(access.aud, 'client1'); assert.equal(access.username, 't@x.test'); assert.equal(access.both, undefined); assert.equal(access.scope, 'tasks/read'); assert.equal(await x.open(a.AccessToken), 200);
+    const same = (await x.refresh()).AuthenticationResult; assert.equal(JSON.parse(Buffer.from(same.IdToken.split('.')[0], 'base64url')).kid, 'test'); assert.deepEqual(claims(same.IdToken)['cognito:groups'], ['old']); assert.equal(await x.open(same.IdToken), 200);
+  } finally { await x.close(); }
+});
+
+test('a token trigger that throws refuses the sign-in; after a reload with --watch older tokens still work', async () => {
+  const x = await guarded({ triggers: ['PreTokenGeneration'], code: "e.response = { claimsOverrideDetails: { claimsToAddOrOverride: { v: 'one' } } };" }), lines = [];
+  try {
+    await x.start(watchLocal, { quiet: 60, say: l => lines.push(l) }); const first = (await x.signIn()).AuthenticationResult; assert.equal(await x.open(first.IdToken), 200); const file = path.join(x.dir, 'asset.local/index.cjs');
+    await fs.writeFile(file, (await fs.readFile(file, 'utf8')).replace("v: 'one' } } };", "v: 'two' } } }; if (e.request.userAttributes.stop) throw Error('no tokens');")); for (let i = 0; i < 200 && !lines.some(l => l.includes('Local/Trigger: new code')); i++) await new Promise(r => setTimeout(r, 25));
+    const second = (await x.signIn()).AuthenticationResult; assert.equal(claims(second.IdToken).v, 'two'); for (const y of [first, second]) assert.equal(await x.open(y.IdToken), 200);
+    x.user('t@x.test').UserAttributes.push({ Name: 'stop', Value: '1' }); await quietly(async () => { const no = await x.signIn(); assert.equal(no.message, 'PreTokenGeneration failed with error no tokens.'); assert.equal(no.AuthenticationResult, undefined); });
   } finally { await x.close(); }
 });

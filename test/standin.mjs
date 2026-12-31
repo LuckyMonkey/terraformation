@@ -5,7 +5,7 @@ import { createHash, createHmac, generateKeyPairSync, sign } from 'node:crypto';
 // like Cognito: any other attribute name comes back as custom:<name>
 const STANDARD = new Set(['address','birthdate','email','email_verified','family_name','gender','given_name','locale','middle_name','name','nickname','phone_number','phone_number_verified','picture','preferred_username','profile','updated_at','website','zoneinfo']);
 export async function standin() {
-  const tables = new Map(), queues = new Map(), buckets = new Set(), requests = [], streams = new Map(), errors = new Map(), topics = new Map(), subscriptions = [], secrets = new Map(), parameters = new Map(), pools = new Map(), clients = new Map(), domains = new Map(), users = new Map();
+  const tables = new Map(), queues = new Map(), buckets = new Set(), requests = [], streams = new Map(), errors = new Map(), topics = new Map(), subscriptions = [], secrets = new Map(), parameters = new Map(), pools = new Map(), clients = new Map(), domains = new Map(), users = new Map(), accessTokens=new Map();
   const {publicKey,privateKey} = generateKeyPairSync('rsa',{modulusLength:2048});
   let serial = 0;
   const server = http.createServer(async (req,res) => {
@@ -13,11 +13,13 @@ export async function standin() {
     try {
       if (req.method === 'GET' && /^\/[^/]+\/\.well-known\/jwks\.json$/.test(req.url)) { res.end(JSON.stringify({keys:[{...publicKey.export({format:'jwk'}),kid:'test',alg:'RS256',use:'sig'}]})); return; }
       if (req.headers['x-amz-target'] === 'AWSCognitoIdentityProviderService.InitiateAuth') {
-        const chunks=[]; for await (const chunk of req) chunks.push(chunk); const p=JSON.parse(Buffer.concat(chunks)); const client=clients.get(p.ClientId), user=client && users.get(`${client.UserPoolId}/${p.AuthParameters.USERNAME}`);
-        if (!user || user.password !== p.AuthParameters.PASSWORD) return fail('NotAuthorizedException');
-        const issuer=`https://cognito-idp.us-east-1.amazonaws.com/${client.UserPoolId}`, body=[{alg:'RS256',kid:'test'},{iss:issuer,aud:p.ClientId,sub:p.AuthParameters.USERNAME,exp:Math.floor(Date.now()/1000)+300}].map(x=>Buffer.from(JSON.stringify(x)).toString('base64url')).join('.');
-        res.end(JSON.stringify({AuthenticationResult:{IdToken:`${body}.${sign('RSA-SHA256',Buffer.from(body),privateKey).toString('base64url')}`}})); return;
+        const chunks=[]; for await (const chunk of req) chunks.push(chunk); const p=JSON.parse(Buffer.concat(chunks)); const client=clients.get(p.ClientId), refresh=p.AuthParameters.REFRESH_TOKEN, name=refresh?.slice(8) ?? p.AuthParameters.USERNAME, user=client && users.get(`${client.UserPoolId}/${name}`);
+        if (!user || (!refresh && user.password !== p.AuthParameters.PASSWORD)) return fail('NotAuthorizedException');
+        const issuer=`https://cognito-idp.us-east-1.amazonaws.com/${client.UserPoolId}`, exp=Math.floor(Date.now()/1000)+300, jwt=claims=>{ const body=[{alg:'RS256',kid:'test'},claims].map(x=>Buffer.from(JSON.stringify(x)).toString('base64url')).join('.'); return `${body}.${sign('RSA-SHA256',Buffer.from(body),privateKey).toString('base64url')}`; };
+        const groups=user.groups ? {'cognito:groups':user.groups} : {}, AccessToken=jwt({iss:issuer,client_id:p.ClientId,sub:name,username:name,token_use:'access',scope:'aws.cognito.signin.user.admin',exp,...groups}); accessTokens.set(AccessToken,name);
+        res.end(JSON.stringify({AuthenticationResult:{IdToken:jwt({iss:issuer,aud:p.ClientId,sub:name,exp,...groups}),AccessToken,...(refresh ? {} : {RefreshToken:`refresh-${name}`})}})); return;
       }
+      if (req.headers['x-amz-target'] === 'AWSCognitoIdentityProviderService.GetUser') { const chunks=[]; for await (const chunk of req) chunks.push(chunk); const name=accessTokens.get(JSON.parse(Buffer.concat(chunks)).AccessToken); if (!name) return fail('NotAuthorizedException'); res.end(JSON.stringify({Username:name})); return; }
       if (/\.(SignUp|ConfirmSignUp|ForgotPassword)$/.test(req.headers['x-amz-target'] ?? '') && !req.headers.authorization) {
         const op=req.headers['x-amz-target'].split('.')[1], chunks=[]; for await (const chunk of req) chunks.push(chunk); const p=JSON.parse(Buffer.concat(chunks)), key=`${clients.get(p.ClientId)?.UserPoolId}/${p.Username}`; requests.push(op);
         res.setHeader('x-stand-in','yes');

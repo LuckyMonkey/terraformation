@@ -88,7 +88,7 @@ export async function provision(assembly, plan, record, config) {
   for (const item of active.filter(x => x.resource.Type === 'AWS::Cognito::UserPool')) {
     const p = props(item), name = p.UserPoolName ?? entry(item).PhysicalResourceId;
     reportIgnored(item,p,['UserPoolName','LambdaConfig',...poolKeys]);
-    const others = Object.keys(p.LambdaConfig ?? {}).filter(k => !calledTriggers.includes(k)); if (others.length) unavailable.push({resource:item.key, reason:`Cognito triggers not called locally: ${others.join(', ')}`});
+    const others = Object.keys(p.LambdaConfig ?? {}).filter(k => ![...calledTriggers, 'PreTokenGenerationConfig'].includes(k)); if (others.length) unavailable.push({resource:item.key, reason:`Cognito triggers not called locally: ${others.join(', ')}`});
     let pools = [], token; do { const page = await client.call('cognito-idp','ListUserPools',{MaxResults:60,...(token ? {NextToken:token} : {})}); pools.push(...(page.UserPools ?? []).filter(x => x.Name === name)); token = page.NextToken; } while (token);
     if (pools.length > 1) throw Error(`${item.key}: multiple user pools have the same name`);
     const exists = pools.length > 0, input = {PoolName:name,...pick(p,poolKeys)};
@@ -99,7 +99,8 @@ export async function provision(assembly, plan, record, config) {
     const region = String(item.stack.environment ?? '').split('/').pop();
     const provider = `cognito-idp.${region && region !== 'unknown-region' ? region : 'us-east-1'}.amazonaws.com/${pool.Id}`, issuer = `https://${provider}`;
     values.set(item.key,{Ref:pool.Id, Arn:pool.Arn, ProviderName:provider, ProviderURL:issuer});
-    poolsById.set(pool.Id, {resource:item.key, region:provider.split('.')[1], triggers:pick(p.LambdaConfig ?? {}, calledTriggers)});
+    const tokenConfig = p.LambdaConfig?.PreTokenGenerationConfig;
+    poolsById.set(pool.Id, {resource:item.key, region:provider.split('.')[1], triggers:{...pick(p.LambdaConfig ?? {}, calledTriggers), ...(tokenConfig ? {PreTokenGeneration:tokenConfig.LambdaArn} : {})}, tokenVersion:/^V([123])_0$/.exec(tokenConfig?.LambdaVersion)?.[1] ?? '1', issuer});
     issuers[issuer] = `${config.AWS_ENDPOINT_URL.replace(/\/$/,'')}/${pool.Id}`;
     (exists ? existing : created).push(item.key);
   }
