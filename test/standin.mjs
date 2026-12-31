@@ -22,11 +22,13 @@ export async function standin() {
         res.end(JSON.stringify({AuthenticationResult:{IdToken:jwt({iss:issuer,aud:p.ClientId,sub:name,exp,...groups}),AccessToken,...(refresh ? {} : {RefreshToken:`refresh-${name}`})}})); return;
       }
       if (req.headers['x-amz-target'] === 'AWSCognitoIdentityProviderService.GetUser') { const chunks=[]; for await (const chunk of req) chunks.push(chunk); const name=accessTokens.get(JSON.parse(Buffer.concat(chunks)).AccessToken); if (!name) return fail('NotAuthorizedException'); res.end(JSON.stringify({Username:name})); return; }
-      if (/\.(SignUp|ConfirmSignUp|ForgotPassword)$/.test(req.headers['x-amz-target'] ?? '') && !req.headers.authorization) {
+      if (/\.(SignUp|ConfirmSignUp|ForgotPassword|ConfirmForgotPassword)$/.test(req.headers['x-amz-target'] ?? '') && !req.headers.authorization) {
         const op=req.headers['x-amz-target'].split('.')[1], chunks=[]; for await (const chunk of req) chunks.push(chunk); const p=JSON.parse(Buffer.concat(chunks)), key=`${clients.get(p.ClientId)?.UserPoolId}/${p.Username}`; requests.push(op);
         res.setHeader('x-stand-in','yes');
         if (op === 'SignUp') { if (users.has(key)) return fail('UsernameExistsException'); users.set(key,{...p,password:p.Password,status:'UNCONFIRMED'}); res.end(JSON.stringify({UserConfirmed:false,UserSub:'sub-1',CodeDeliveryDetails:{Destination:'t***'}})); return; }
         if (op === 'ConfirmSignUp') { if (!users.has(key) || p.ConfirmationCode !== '123456') return fail('CodeMismatchException'); users.get(key).status='CONFIRMED'; res.end('{}'); return; }
+        if (op === 'ConfirmForgotPassword') { if (!users.has(key) || p.ConfirmationCode !== '123456') return fail('CodeMismatchException'); users.get(key).password=p.Password; res.end('{}'); return; }
+        if (users.has(key)) { res.end(JSON.stringify({CodeDeliveryDetails:{Destination:'t***'}})); return; }
         res.end('{ "Unknown" : 1 }'); return;
       }
       assert.match(req.headers.authorization ?? '', /^AWS4-HMAC-SHA256 Credential=test-key\//); assert.ok(req.headers['x-amz-date']);
@@ -71,8 +73,9 @@ export async function standin() {
         else if (op === 'AdminConfirmSignUp') { users.get(`${p.UserPoolId}/${p.Username}`).status='CONFIRMED'; out={}; }
         else if (op === 'AdminDeleteUser') { users.delete(`${p.UserPoolId}/${p.Username}`); out={}; }
         else if (op === 'AdminUpdateUserAttributes') { const u=users.get(`${p.UserPoolId}/${p.Username}`); u.UserAttributes=[...(u.UserAttributes ?? []),...p.UserAttributes]; out={}; }
-        else if (op === 'AdminCreateUser') { assert.equal(p.MessageAction,'SUPPRESS'); users.set(`${p.UserPoolId}/${p.Username}`,p); out={}; }
-        else if (op === 'AdminSetUserPassword') { assert.equal(p.Permanent,true); users.get(`${p.UserPoolId}/${p.Username}`).password=p.Password; out={}; }
+        else if (op === 'AdminResetUserPassword') { const u=users.get(`${p.UserPoolId}/${p.Username}`); if (!u.UserAttributes?.some(x=>/_verified$/.test(x.Name) && x.Value === 'true')) return fail('InvalidParameterException'); u.status='RESET_REQUIRED'; out={}; }
+        else if (op === 'AdminCreateUser') { if (users.has(`${p.UserPoolId}/${p.Username}`)) return fail('UsernameExistsException'); users.set(`${p.UserPoolId}/${p.Username}`,p); out={}; }
+        else if (op === 'AdminSetUserPassword') { assert.equal(p.Permanent,true); if (p.Password.length < 8) return fail('InvalidPasswordException'); const u=users.get(`${p.UserPoolId}/${p.Username}`); u.password=p.Password; u.status='CONFIRMED'; out={}; }
         else throw Error();
       } else if (service === 'secretsmanager') {
         if (op === 'DescribeSecret') { const secret=secrets.get(p.SecretId); if (!secret) return fail('ResourceNotFoundException'); out={ARN:secret.ARN}; }

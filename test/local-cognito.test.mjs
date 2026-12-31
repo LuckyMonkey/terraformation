@@ -73,9 +73,9 @@ test('a trigger that refuses, crashes or does not answer stops the call, and not
 });
 
 test('what has no trigger is passed on unchanged; signatures and sizes are checked', async () => {
-  const x = await app({ triggers: ['PreSignUp', 'CustomMessage'] });
+  const x = await app({ triggers: ['PreSignUp', 'DefineAuthChallenge'] });
   try {
-    await x.start(); assert.ok(x.run.result.unavailable.some(u => u.resource === 'Local/Pool' && u.reason === 'Cognito triggers not called locally: CustomMessage'));
+    await x.start(); assert.ok(x.run.result.unavailable.some(u => u.resource === 'Local/Pool' && u.reason === 'Cognito triggers not called locally: DefineAuthChallenge'));
     const same = await x.ask('ForgotPassword', { ClientId: 'client1', Username: 'a' }); assert.equal(same.text, '{ "Unknown" : 1 }'); assert.equal(same.status, 200); assert.equal((await x.signUp('b@x.test', { ClientId: 'elsewhere' })).status, 200); assert.deepEqual(x.got, []);
     assert.ok((await (await fetch(`${x.url}/us-east-1_pool1/.well-known/jwks.json`)).json()).keys.length); assert.equal((await fetch(`${x.url}/other`)).status, 400);
     assert.equal((await x.ask('AdminGetUser', { UserPoolId: 'us-east-1_pool1', Username: 'a' })).json.__type, 'MissingAuthenticationTokenException');
@@ -146,5 +146,53 @@ test('a token trigger that throws refuses the sign-in; after a reload with --wat
     await fs.writeFile(file, (await fs.readFile(file, 'utf8')).replace("v: 'one' } } };", "v: 'two' } } }; if (e.request.userAttributes.stop) throw Error('no tokens');")); for (let i = 0; i < 200 && !lines.some(l => l.includes('Local/Trigger: new code')); i++) await new Promise(r => setTimeout(r, 25));
     const second = (await x.signIn()).AuthenticationResult; assert.equal(claims(second.IdToken).v, 'two'); for (const y of [first, second]) assert.equal(await x.open(y.IdToken), 200);
     x.user('t@x.test').UserAttributes.push({ Name: 'stop', Value: '1' }); await quietly(async () => { const no = await x.signIn(); assert.equal(no.message, 'PreTokenGeneration failed with error no tokens.'); assert.equal(no.AuthenticationResult, undefined); });
+  } finally { await x.close(); }
+});
+
+const signIn = (x, USERNAME, PASSWORD, more = {}) => x.ask('InitiateAuth', { AuthFlow: 'USER_PASSWORD_AUTH', ClientId: 'client1', AuthParameters: { USERNAME, PASSWORD }, ...more });
+const moves = `if (name === 'UserMigration') { if (e.userName.startsWith('nobody')) return e; if (e.request.password && e.request.password !== '${secret}' && e.request.password !== 'short') throw Error('Bad password');
+  await new Promise(r => setTimeout(r, 100)); e.response = { userAttributes: { email: e.userName, ...(e.userName.startsWith('unverified') ? {} : { email_verified: 'true' }) }, ...(e.userName.startsWith('old') || e.userName.startsWith('unverified') ? {} : { finalUserStatus: 'CONFIRMED' }) }; }`;
+
+test('UserMigration makes a user at the first sign-in, asks once, and leaves unknown users unknown', async () => {
+  const x = await app({ triggers: [...all, 'UserMigration'], code: moves });
+  try {
+    await x.start(); assert.deepEqual(x.run.result.unavailable.filter(u => u.resource === 'Local/Pool'), []);
+    const both = await Promise.all([signIn(x, 'new@x.test', secret, { ClientMetadata: { k: 'v' } }), signIn(x, 'new@x.test', secret)]); for (const a of both) assert.ok(a.json.AuthenticationResult.IdToken);
+    const asked = x.got.filter(e => e.triggerSource === 'UserMigration_Authentication'); assert.equal(asked.length, 1); assert.equal(asked[0].userName, 'new@x.test'); assert.equal(asked[0].request.password, secret); assert.ok('validationData' in asked[0].request);
+    assert.deepEqual([...new Set(x.sources())], ['UserMigration_Authentication', 'PostAuthentication_Authentication']); assert.equal(x.user('new@x.test').status, 'CONFIRMED');
+    x.got.length = 0; assert.ok((await signIn(x, 'new@x.test', secret)).json.AuthenticationResult); assert.equal((await signIn(x, 'new@x.test', 'wrong')).json.__type, 'NotAuthorizedException'); assert.ok(!x.sources().includes('UserMigration_Authentication'));
+    const log = await quietly(async () => {
+      assert.deepEqual((await signIn(x, 'bad@x.test', 'wrong')).json, { __type: 'UserLambdaValidationException', message: 'UserMigration failed with error Bad password.' });
+      const n = x.fake.users.size; assert.equal((await signIn(x, 'nobody@x.test', secret)).status, 400); assert.equal(x.fake.users.size, n);
+      assert.deepEqual((await signIn(x, 'weak@x.test', 'short')).json, { __type: 'UserNotFoundException', message: 'Exception migrating user in app client client1' }); assert.equal(x.user('weak@x.test'), undefined);
+    }); assert.match(log, /policy/); assert.ok(!log.includes(secret));
+  } finally { await x.close(); }
+});
+
+test('without finalUserStatus a migrated user sets a new password first; ForgotPassword migrates too, without a password', async () => {
+  const x = await app({ triggers: ['UserMigration', 'PostConfirmation'], code: moves }), next = 'Another-Passw0rd-1';
+  try {
+    await x.start(); for (let i = 0; i < 2; i++) assert.equal((await signIn(x, 'old@x.test', secret)).json.__type, 'PasswordResetRequiredException'); assert.deepEqual(x.sources(), ['UserMigration_Authentication']);
+    const set = Username => x.ask('ConfirmForgotPassword', { ClientId: 'client1', Username, ConfirmationCode: '123456', Password: next });
+    assert.ok((await x.ask('ForgotPassword', { ClientId: 'client1', Username: 'old@x.test' })).json.CodeDeliveryDetails); assert.equal((await set('old@x.test')).status, 200); assert.ok((await signIn(x, 'old@x.test', next)).json.AuthenticationResult);
+    x.got.length = 0; assert.ok((await x.ask('ForgotPassword', { ClientId: 'client1', Username: 'lost@x.test', ClientMetadata: { m: '1' } })).json.CodeDeliveryDetails); assert.deepEqual(x.sources(), ['UserMigration_ForgotPassword']); assert.deepEqual(x.got[0].request, { clientMetadata: { m: '1' } });
+    await set('lost@x.test'); assert.ok((await signIn(x, 'lost@x.test', next)).json.AuthenticationResult); assert.equal(x.sources().at(-1), 'PostConfirmation_ConfirmForgotPassword');
+    assert.equal((await x.ask('ForgotPassword', { ClientId: 'client1', Username: 'nobody@x.test' })).text, '{ "Unknown" : 1 }');
+    const log = await quietly(async () => assert.equal((await signIn(x, 'unverified@x.test', secret)).json.__type, 'UserNotFoundException')); assert.match(log, /verified email/); assert.equal(x.user('unverified@x.test'), undefined);
+  } finally { await x.close(); }
+});
+
+test('CustomMessage is asked when a message would go out; the terminal shows it without the code', async () => {
+  const code = `if (name === 'CustomMessage') { if (e.userName.startsWith('no')) throw Error('no words'); e.response = e.userName.startsWith('long') ? { smsMessage: 'x'.repeat(141) } : e.userName.startsWith('link') ? { emailMessage: 'Go {##here##}' } : { emailSubject: 'Hello', emailMessage: 'Your code is ' + e.request.codeParameter }; } if (name === 'PreSignUp' && e.userName.startsWith('auto')) e.response = { autoConfirmUser: true };`;
+  const x = await app({ triggers: ['PreSignUp', 'CustomMessage'], code });
+  try {
+    await x.start(); const signed = localAws({ AWS_ENDPOINT_URL: x.url }), say = async f => (await quietly(f)).split('\n').filter(l => !l.startsWith('[trigger]')).join('\n');
+    assert.match(await say(() => x.signUp('a@x.test', { ClientMetadata: { m: '1' } })), /^\[Local\/Pool\] CustomMessage_SignUp emailMessage, subject "Hello":\nYour code is \{####\}$/);
+    assert.deepEqual(x.got.at(-1).request, { userAttributes: { sub: 'sub-1', email: 'a@x.test', 'cognito:user_status': 'UNCONFIRMED' }, codeParameter: '{####}', linkParameter: '{##Click Here##}', clientMetadata: { m: '1' } });
+    assert.match(await say(() => x.ask('ForgotPassword', { ClientId: 'client1', Username: 'a@x.test' })), /CustomMessage_ForgotPassword/); x.got.length = 0;
+    assert.equal(await say(() => x.signUp('auto@x.test')), ''); await signed.call('cognito-idp', 'AdminCreateUser', { UserPoolId: 'us-east-1_pool1', Username: 'quiet@x.test', MessageAction: 'SUPPRESS' }); await x.ask('ForgotPassword', { ClientId: 'client1', Username: 'stranger@x.test' }); assert.ok(!x.sources().some(s => s.startsWith('CustomMessage')));
+    assert.match(await say(() => signed.call('cognito-idp', 'AdminCreateUser', { UserPoolId: 'us-east-1_pool1', Username: 'made@x.test' })), /has no \{username\}: AWS needs it/); assert.equal(x.got.at(-1).request.usernameParameter, '{username}');
+    const long = await say(() => x.signUp('long@x.test')); assert.match(long, /has no \{####\}/); assert.match(long, /longer than the 140/); assert.doesNotMatch(await say(() => x.signUp('link@x.test')), /AWS needs/);
+    await say(async () => assert.deepEqual((await x.signUp('no@x.test')).json, { __type: 'UserLambdaValidationException', message: 'CustomMessage failed with error no words.' })); assert.ok(x.user('no@x.test'));
   } finally { await x.close(); }
 });

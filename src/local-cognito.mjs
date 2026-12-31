@@ -1,10 +1,11 @@
 // Cognito in a local run: passes every request on to the stand-in, and calls the pool's triggers around those that have them.
 import http from 'node:http';
+import { randomBytes } from 'node:crypto';
 import { signedRequest } from '../runtime/websocket-gateway.mjs';
 import { localAws } from './local-aws.mjs';
 import { changeTokens, claimsOf, originalToken, publicJwk } from './local-tokens.mjs';
 
-export const calledTriggers = ['PreSignUp', 'PostConfirmation', 'PreAuthentication', 'PostAuthentication', 'PreTokenGeneration'];
+export const calledTriggers = ['PreSignUp', 'PostConfirmation', 'PreAuthentication', 'PostAuthentication', 'PreTokenGeneration', 'UserMigration', 'CustomMessage'];
 const maximum = 1024 * 1024, prefix = 'AWSCognitoIdentityProviderService.';
 // Operations that a browser or phone calls itself: AWS takes these without a signature.
 const open = new Set(`SignUp ConfirmSignUp ResendConfirmationCode InitiateAuth RespondToAuthChallenge ForgotPassword ConfirmForgotPassword GetUser DeleteUser
@@ -12,7 +13,7 @@ const open = new Set(`SignUp ConfirmSignUp ResendConfirmationCode InitiateAuth R
   AssociateSoftwareToken VerifySoftwareToken SetUserMFAPreference SetUserSettings GetUserAuthFactors ConfirmDevice GetDevice ListDevices ForgetDevice UpdateDeviceStatus
   StartWebAuthnRegistration CompleteWebAuthnRegistration ListWebAuthnCredentials DeleteWebAuthnCredential`.split(/\s+/));
 const object = list => Object.fromEntries((Array.isArray(list) ? list : []).map(x => [x.Name, x.Value]));
-const refuse = (code, message) => { throw Object.assign(Error(message), { code }); };
+const refuse = (code, message) => { throw Object.assign(Error(message), { code, shown: true }); };
 
 // pools: id -> { resource, region, triggers: { PreSignUp: workload, … }, tokenVersion }; clients: client id -> pool id.
 export async function startCognito({ pools, clients, config, invoke }) {
@@ -40,6 +41,42 @@ export async function startCognito({ pools, clients, config, invoke }) {
     const UserAttributes = [['autoVerifyEmail', 'email_verified'], ['autoVerifyPhone', 'phone_number_verified']].filter(([k]) => response[k] === true).map(([, Name]) => ({ Name, Value: 'true' }));
     if (UserAttributes.length) await aws.call('cognito-idp', 'AdminUpdateUserAttributes', { UserPoolId: pool, Username, UserAttributes });
   };
+  // Nothing is sent in a local run. The terminal shows what the function wrote, with the placeholder instead of the code.
+  const message = async (pool, p, source, metadata) => {
+    if (!pools.get(pool).triggers.CustomMessage) return;
+    const user = await find(pool, p.Username), code = '{####}', named = source === 'AdminCreateUser' ? { usernameParameter: '{username}' } : {};
+    const answer = await call(pool, 'CustomMessage', source, user.name, p.ClientId, { userAttributes: user.attributes, codeParameter: code, linkParameter: '{##Click Here##}', ...named, ...(metadata ? { clientMetadata: metadata } : {}) });
+    const say = line => console.error(`[${pools.get(pool).resource}] ${line}`);
+    for (const [key, most] of [['emailMessage', 20000], ['smsMessage', 140]]) {
+      const text = answer[key]; if (typeof text !== 'string' || !text) continue;
+      say(`CustomMessage_${source} ${key}${key === 'emailMessage' && typeof answer.emailSubject === 'string' ? `, subject "${answer.emailSubject}"` : ''}:\n${text}`);
+      const missing = [code, ...Object.values(named)].filter(x => !text.includes(x) && !(x === code && key === 'emailMessage' && /\{##.*?##\}/.test(text)));
+      if (missing.length) say(`${key} has no ${missing.join(' and no ')}: AWS needs it there`);
+      if ([...text].length > most) say(`${key} is longer than the ${most} characters that AWS allows`);
+    }
+  };
+  // Makes a user that only the function knows. Two requests for the same user at once ask the function once.
+  const moving = new Map();
+  const migrate = (pool, p, Username, source, request) => {
+    const key = JSON.stringify([pool, Username]); if (moving.has(key)) return moving.get(key);
+    const work = (async () => {
+      const answer = await call(pool, 'UserMigration', source, Username, p.ClientId, request);
+      if (!answer.userAttributes || typeof answer.userAttributes !== 'object') return; // the function does not know this user either
+      const user = { UserPoolId: pool, Username: answer.username ?? Username }, stays = answer.finalUserStatus === 'CONFIRMED' && request.password !== undefined; let made = false;
+      try {
+        await aws.call('cognito-idp', 'AdminCreateUser', { ...user, MessageAction: 'SUPPRESS', UserAttributes: Object.entries(answer.userAttributes).map(([Name, Value]) => ({ Name, Value: String(Value) })) }); made = true;
+        await aws.call('cognito-idp', 'AdminSetUserPassword', { ...user, Password: stays ? request.password : `Aa1!${randomBytes(16).toString('hex')}`, Permanent: true });
+        if (!stays) await aws.call('cognito-idp', 'AdminResetUserPassword', user);
+      } catch (error) {
+        if (made) await aws.call('cognito-idp', 'AdminDeleteUser', user).catch(() => {});
+        console.error(`[${pools.get(pool).resource}] UserMigration: the stand-in did not take the user (${error.message}). ${stays ? "Does the password follow the pool's policy?" : 'A user who must set a new password needs a verified email or phone number.'}`);
+        refuse('UserNotFoundException', `Exception migrating user in app client ${p.ClientId}`);
+      }
+    })().finally(() => moving.delete(key));
+    moving.set(key, work); return work;
+  };
+  const ask = (pool, Username) => find(pool, Username).catch(error => { if (error.code === 'UserNotFoundException') return null; throw error; });
+  const mustReset = user => user?.attributes['cognito:user_status'] === 'RESET_REQUIRED';
   // Every answer that holds tokens goes through here.
   const tokens = async (pool, p, done, source, metadata) => {
     const result = done.ok && pools.get(pool).triggers.PreTokenGeneration && done.json().AuthenticationResult; if (!result) return done.reply;
@@ -54,22 +91,35 @@ export async function startCognito({ pools, clients, config, invoke }) {
     async SignUp(pool, p, pass) {
       const response = await signUp(pool, p, 'SignUp'), done = await pass(); if (!done.ok) return done.reply;
       await verify(pool, p.Username, response);
-      if (response.autoConfirmUser !== true) return done.reply;
+      if (response.autoConfirmUser !== true) { if (done.json().CodeDeliveryDetails) await message(pool, p, 'SignUp', p.ClientMetadata); return done.reply; }
       await aws.call('cognito-idp', 'AdminConfirmSignUp', { UserPoolId: pool, Username: p.Username });
       await confirmed(pool, p, 'ConfirmSignUp');
       const { CodeDeliveryDetails, ...rest } = done.json(); return { ...done.reply, body: JSON.stringify({ ...rest, UserConfirmed: true }) };
     },
-    async AdminCreateUser(pool, p, pass) { if (p.MessageAction !== 'RESEND') await signUp(pool, p, 'AdminCreateUser'); return (await pass()).reply; },
+    async AdminCreateUser(pool, p, pass) { if (p.MessageAction !== 'RESEND') await signUp(pool, p, 'AdminCreateUser'); const done = await pass(); if (done.ok && p.MessageAction !== 'SUPPRESS') await message(pool, p, 'AdminCreateUser'); return done.reply; },
     async ConfirmSignUp(pool, p, pass) { const done = await pass(); if (done.ok) await confirmed(pool, p, 'ConfirmSignUp'); return done.reply; },
-    async ConfirmForgotPassword(pool, p, pass) { const done = await pass(); if (done.ok) await confirmed(pool, p, 'ConfirmForgotPassword'); return done.reply; },
+    async ForgotPassword(pool, p, pass) {
+      const { triggers } = pools.get(pool); let user = (triggers.UserMigration || triggers.CustomMessage) && await ask(pool, p.Username);
+      if (!user && triggers.UserMigration) { await migrate(pool, p, p.Username, 'ForgotPassword', p.ClientMetadata ? { clientMetadata: p.ClientMetadata } : {}); user = await ask(pool, p.Username); }
+      const done = await pass(); if (done.ok && user) await message(pool, p, 'ForgotPassword', p.ClientMetadata); return done.reply;
+    },
+    async ConfirmForgotPassword(pool, p, pass) {
+      const done = await pass(); if (!done.ok) return done.reply;
+      // The stand-in leaves a user that had to set a new password in that state.
+      if (pools.get(pool).triggers.UserMigration && mustReset(await ask(pool, p.Username))) await aws.call('cognito-idp', 'AdminSetUserPassword', { UserPoolId: pool, Username: p.Username, Password: p.Password, Permanent: true });
+      await confirmed(pool, p, 'ConfirmForgotPassword'); return done.reply;
+    },
     async InitiateAuth(pool, p, pass) {
       const { triggers } = pools.get(pool), Username = p.AuthParameters?.USERNAME;
       if (['REFRESH_TOKEN_AUTH', 'REFRESH_TOKEN'].includes(p.AuthFlow)) return tokens(pool, p, await pass(), 'RefreshTokens');
       if (!['USER_PASSWORD_AUTH', 'ADMIN_USER_PASSWORD_AUTH', 'ADMIN_NO_SRP_AUTH'].includes(p.AuthFlow) || !Username) return tokens(pool, p, await pass(), 'Authentication');
-      const ask = () => find(pool, Username).catch(error => { if (error.code === 'UserNotFoundException') return null; throw error; });
-      const before = triggers.PreAuthentication && await ask();
-      if (before) await call(pool, 'PreAuthentication', 'Authentication', before.name, p.ClientId, { userAttributes: before.attributes, validationData: p.ClientMetadata ?? null });
-      const done = await pass(), after = done.ok && done.json().AuthenticationResult && triggers.PostAuthentication && await ask();
+      const before = (triggers.PreAuthentication || triggers.UserMigration) && await ask(pool, Username);
+      if (before && triggers.PreAuthentication) await call(pool, 'PreAuthentication', 'Authentication', before.name, p.ClientId, { userAttributes: before.attributes, validationData: p.ClientMetadata ?? null });
+      if (triggers.UserMigration) {
+        if (!before) await migrate(pool, p, Username, 'Authentication', { password: p.AuthParameters.PASSWORD, validationData: p.ClientMetadata ?? null });
+        if (mustReset(before || await ask(pool, Username))) refuse('PasswordResetRequiredException', 'Password reset required for the user');
+      }
+      const done = await pass(), after = done.ok && done.json().AuthenticationResult && triggers.PostAuthentication && await ask(pool, Username);
       if (after) await call(pool, 'PostAuthentication', 'Authentication', after.name, p.ClientId, { userAttributes: after.attributes, newDeviceUsed: false, ...(p.ClientMetadata ? { clientMetadata: p.ClientMetadata } : {}) });
       return tokens(pool, p, done, 'Authentication');
     },
@@ -104,7 +154,7 @@ export async function startCognito({ pools, clients, config, invoke }) {
       const pass = async () => passed(await aws.pass('/', { operation, body: sent, signed }));
       const pool = p && typeof p === 'object' ? p.UserPoolId ?? clients.get(p.ClientId) : undefined;
       send(Object.hasOwn(around, operation) && pools.has(pool) && (unnamed.has(operation) || typeof p.Username === 'string') ? await around[operation](pool, p, pass) : (await pass()).reply);
-    } catch (error) { if (!res.headersSent) fail(/Exception$/.test(error.code ?? '') ? error.code : 'InternalErrorException', /Lambda/.test(error.code ?? '') ? error.message : 'The request to the stand-in failed', /Exception$/.test(error.code ?? '') ? 400 : 500); }
+    } catch (error) { if (!res.headersSent) fail(/Exception$/.test(error.code ?? '') ? error.code : 'InternalErrorException', error.shown ? error.message : 'The request to the stand-in failed', /Exception$/.test(error.code ?? '') ? 400 : 500); }
   });
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
   // For users that the config seeds: they count as signed up.
