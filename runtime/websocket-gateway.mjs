@@ -53,13 +53,13 @@ function awsError(res, status, type) {
 }
 
 // Servers can be given ephemeral ports and an invoke function for local integration tests.
-export async function startGateway(api, { secret, credentials, invoke, host = '0.0.0.0', port = 8080, managementPort = 8081, maxConnections = 10000, idleMs = 600000, totalMs = 7200000, closeMs = 5000 } = {}) {
+export async function startGateway(api, { secret, credentials, invoke, getApi = () => api, host = '0.0.0.0', port = 8080, managementPort = 8081, maxConnections = 10000, idleMs = 600000, totalMs = 7200000, closeMs = 5000 } = {}) {
   if (!secret && !(credentials?.accessKeyId && credentials?.secretAccessKey && credentials?.region)) throw new Error('TFM_WEBSOCKET_SECRET or AWS credentials and region are required');
   if (!invoke) throw new Error('invoke is required');
   const sockets = new Set();
   let pending = 0;
   const connections = new Map(), stages = api.stages?.length ? api.stages : ['$default'];
-  const route = key => api.routes.find(r => r.routeKey === key);
+  const route = key => getApi()?.routes.find(r => r.routeKey === key);
   // The API's own name, never the caller's Host header: functions build the address of @connections from it.
   const domainName = /^wss?:\/\/([^/]+)/.exec(api.endpoint ?? '')?.[1] ?? 'localhost';
   const management = http.createServer((req, res) => {
@@ -127,7 +127,7 @@ export async function startGateway(api, { secret, credentials, invoke, host = '0
     const message = (op, payload) => {
       if (op === 2) { c.close(1003); return; }
       const body = validText(payload); if (body === null) { c.close(1007); return; }
-      let chosen = '$default'; try { const value = JSON.parse(body); const match = /^\$request\.body\.([\w.-]+)$/.exec(api.routeSelectionExpression ?? ''); const v = match?.[1].split('.').reduce((o, k) => o?.[k], value); if (v !== undefined && !String(v).startsWith('$') && route(String(v))) chosen = String(v); } catch {}
+      let chosen = '$default'; try { const value = JSON.parse(body); const match = /^\$request\.body\.([\w.-]+)$/.exec(getApi()?.routeSelectionExpression ?? ''); const v = match?.[1].split('.').reduce((o, k) => o?.[k], value); if (v !== undefined && !String(v).startsWith('$') && route(String(v))) chosen = String(v); } catch {}
       const r = route(chosen); if (!r?.workload) return;
       if (queuedBytes + payload.length > MAX || queuedCount >= 100) { c.close(1013); return; }
       queuedBytes += payload.length; queuedCount++;

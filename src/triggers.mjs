@@ -1,7 +1,7 @@
 import { localAws } from './local-aws.mjs';
 
 // Each mapping owns a single serial loop. Stop wakes idle waits but lets an invocation finish.
-export function startTriggers(mappings, config, invoke) {
+export function startTriggers(mappings, config, invoke, getMapping = name => mappings.find(m => m.name === name)) {
   const client = localAws(config), workers = [];
   let stopped = false;
   const polling = new AbortController();
@@ -33,7 +33,8 @@ export function startTriggers(mappings, config, invoke) {
             const records = messages.map(x => ({ messageId: x.MessageId, receiptHandle: x.ReceiptHandle, body: x.Body, attributes: x.Attributes ?? {}, messageAttributes: Object.fromEntries(Object.entries(x.MessageAttributes ?? {}).map(([k,v]) => [k, { stringValue: v.StringValue, binaryValue: v.BinaryValue, stringListValues: v.StringListValues ?? [], binaryListValues: v.BinaryListValues ?? [], dataType: v.DataType }])), md5OfBody: x.MD5OfBody, eventSource: 'aws:sqs', eventSourceARN: m.arn, awsRegion: m.region }));
             let failed = new Set();
             try {
-              const response = await invoke(m.function, { Records: records });
+              const target = getMapping(m.name); if (!target) throw Error('mapping unavailable');
+              const response = await invoke(target.function, { Records: records });
               if (m.partial) {
                 failed = new Set((response?.batchItemFailures ?? []).map(x => x.itemIdentifier));
                 // As on AWS: an answer naming no message of this batch cannot be trusted, so the whole batch stays.
@@ -66,7 +67,7 @@ export function startTriggers(mappings, config, invoke) {
               if (data.Records?.length) {
                 let failures = 0;
                 while (true) {
-                  try { await invoke(m.function, { Records: data.Records }); break; }
+                  try { const target = getMapping(m.name); if (!target) throw Error('mapping unavailable'); await invoke(target.function, { Records: data.Records }); break; }
                   catch { if (stopped || failures++ >= m.retries) { console.error(`${m.name}: stream batch dropped after retry limit`); break; } await wait(Math.min(1000, 100 * 2 ** Math.min(failures, 4))); }
                 }
               }

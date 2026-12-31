@@ -34,6 +34,9 @@ export async function runLocal(assembly, config = {}, { signal } = {}) {
   let sdk, stopping = false, shutdownPromise, stopTriggers, machines, serial = 0;
   const resources = new Map(assembly.stacks.flatMap(s => Object.entries(s.template.Resources ?? {}).map(([id, r]) => [`${s.name}/${id}`, r])));
   const workloads = new Map(plan.workloads.filter(w => w.kind === 'lambda').map(w => [w.name, w]));
+  // Long-lived listeners consult this table at dispatch time. Replacing an entry
+  // does not change the route or definition already selected by a request.
+  const current = { workloads, apis: new Map(plan.apis.map(api => [api.name, api])), machines: plan.machines, mappings: new Map() };
   // Hooks the caller has done by hand, with what each would have answered. Their functions are not called.
   for (const [key, data] of Object.entries(object(config.hooksDone, 'hooksDone'))) {
     const at = plan.hooks.findIndex(h => `${h.stack}/${h.logicalId}` === key);
@@ -91,7 +94,7 @@ export async function runLocal(assembly, config = {}, { signal } = {}) {
   signal?.addEventListener('abort', () => { void shutdown(); }, { once: true });
   const invoke = async (name, event, options = {}) => {
     if (stopping) throw Error('run is stopping');
-    const w = workloads.get(name); if (!w || !w.localAsset) throw Error(`${name}: function unavailable`);
+    const w = current.workloads.get(name); if (!w || !w.localAsset) throw Error(`${name}: function unavailable`);
     let child = children.get(name);
     if (starts.has(name)) { await starts.get(name); child = children.get(name); }
     if (!child || !child.connected) {
@@ -237,7 +240,7 @@ export async function runLocal(assembly, config = {}, { signal } = {}) {
       result.provision = { created: provisionResult.created, existing: provisionResult.existing, unavailable, retainedOnExit: true };
       unavailable.push(...provisionResult.unavailable);
     }
-    if (plan.machines.length) { machines = await startMachines(plan.machines, invoke); servers.push(machines.server); result.addresses.push({ resource: 'StepFunctions', address: machines.url }); }
+    if (plan.machines.length) { machines = await startMachines(() => current.machines, invoke); servers.push(machines.server); result.addresses.push({ resource: 'StepFunctions', address: machines.url }); }
     const deps = new Map();
     for (const h of plan.hooks) {
       const key = `${h.stack}/${h.logicalId}`, dependencies = new Set((h.dependsOn ?? []).map(id => `${h.stack}/${id}`));
@@ -256,7 +259,7 @@ export async function runLocal(assembly, config = {}, { signal } = {}) {
     for (const api of plan.apis.filter(a => a.protocol === 'WEBSOCKET')) {
       const credentials = { accessKeyId: randomBytes(16).toString('hex'), secretAccessKey: randomBytes(32).toString('hex'), region: plan.websocketCallbacks.find(c => c.secret === `${api.gateway}-auth`)?.region ?? 'us-east-1' };
       machines?.credentials.push(credentials);
-      const gateway = await startGateway(api, { credentials, invoke, host: '127.0.0.1', port: config.ports?.[api.name] ?? 0, managementPort: 0 }); gateways.push(gateway);
+      const gateway = await startGateway(api, { credentials, invoke, getApi: () => current.apis.get(api.name), host: '127.0.0.1', port: config.ports?.[api.name] ?? 0, managementPort: 0 }); gateways.push(gateway);
       const callback = plan.websocketCallbacks.find(c => c.secret === `${api.gateway}-auth`), management = address(gateway.management);
       transforms.set(callback.from, management); transforms.set(api.endpoint, address(gateway.server).replace('http:', 'ws:'));
       for (const w of workloads.values()) if (Object.values(record.fill(w.environment)).some(v => typeof v === 'string' && v.startsWith(callback.from))) {
@@ -287,7 +290,7 @@ export async function runLocal(assembly, config = {}, { signal } = {}) {
       if (route.authorization && route.authorization.type !== 'jwt') unavailable.push({ resource: `${item.stack.name}/${item.id}`, reason: `authorization ${p.AuthorizationType ?? auth?.AuthorizerType ?? 'unknown'} is not supported` });
     }
     for (const api of plan.apis.filter(a => a.protocol === 'HTTP')) {
-      const server = http.createServer((req, res) => void handleHttp(req, res, api.routes, invoke, api.cors, verifyJwt)); await listen(server, config.ports?.[api.name] ?? 0); servers.push(server);
+      const server = http.createServer((req, res) => { const selected = current.apis.get(api.name); if (!selected) { res.writeHead(404).end(); return; } void handleHttp(req, res, selected.routes, invoke, selected.cors, verifyJwt); }); await listen(server, config.ports?.[api.name] ?? 0); servers.push(server);
       transforms.set(api.endpoint, address(server)); result.addresses.push({ resource: api.name, address: address(server) });
     }
     for (const stack of assembly.stacks) for (const [id, resource] of Object.entries(stack.template.Resources ?? {})) if (resource.Type === 'AWS::Lambda::Url') {
@@ -321,7 +324,8 @@ export async function runLocal(assembly, config = {}, { signal } = {}) {
         if (kind === 'stream' && (p.MaximumRetryAttempts === undefined || Number(p.MaximumRetryAttempts) < 0)) unavailable.push({ resource: name, reason: 'stream retries limited to 5 when MaximumRetryAttempts is unset or unlimited' });
         mappings.push({ name, kind, function: target.name, arn: p.EventSourceArn, url: source.QueueUrl, region: p.EventSourceArn.split(':')[3], batchSize, start: p.StartingPosition, retries, partial: p.FunctionResponseTypes?.includes('ReportBatchItemFailures') });
       }
-      stopTriggers = startTriggers(mappings, config, invoke);
+      current.mappings = new Map(mappings.map(mapping => [mapping.name, mapping]));
+      stopTriggers = startTriggers(mappings, config, invoke, name => current.mappings.get(name));
     }
     return { result, close: shutdown };
   } catch (error) { await shutdown(); throw error; }
