@@ -1,8 +1,9 @@
 import { localAws } from './local-aws.mjs';
 
 // Each mapping owns a single serial loop. Stop wakes idle waits but lets an invocation finish.
-export function startTriggers(mappings, config, invoke, getMapping = name => mappings.find(m => m.name === name)) {
-  const client = localAws(config), workers = [];
+// `places` and the answer of the stop function say how far each stream was read, for a run that takes over from another.
+export function startTriggers(mappings, config, invoke, places = new Map()) {
+  const client = localAws(config), workers = [], reached = new Map();
   let stopped = false;
   const polling = new AbortController();
   const waiters = new Set();
@@ -15,7 +16,8 @@ export function startTriggers(mappings, config, invoke, getMapping = name => map
   const trimmed = (shard, error) => { if (error.code === 'TrimmedDataAccessException') { shard.iterator = shard.sequence = undefined; shard.start = 'TRIM_HORIZON'; } };
   for (const m of mappings) {
     const run = async () => {
-      let delay = 250, shards = new Map(), discovered = false;
+      let delay = 250, shards = places.get(`${m.name} ${m.arn}`) ?? new Map(), discovered = shards.size > 0;
+      if (m.kind === 'stream') reached.set(`${m.name} ${m.arn}`, shards);
       while (!stopped) {
         try {
           if (m.kind === 'sqs') {
@@ -33,8 +35,7 @@ export function startTriggers(mappings, config, invoke, getMapping = name => map
             const records = messages.map(x => ({ messageId: x.MessageId, receiptHandle: x.ReceiptHandle, body: x.Body, attributes: x.Attributes ?? {}, messageAttributes: Object.fromEntries(Object.entries(x.MessageAttributes ?? {}).map(([k,v]) => [k, { stringValue: v.StringValue, binaryValue: v.BinaryValue, stringListValues: v.StringListValues ?? [], binaryListValues: v.BinaryListValues ?? [], dataType: v.DataType }])), md5OfBody: x.MD5OfBody, eventSource: 'aws:sqs', eventSourceARN: m.arn, awsRegion: m.region }));
             let failed = new Set();
             try {
-              const target = getMapping(m.name); if (!target) throw Error('mapping unavailable');
-              const response = await invoke(target.function, { Records: records });
+              const response = await invoke(m.function, { Records: records });
               if (m.partial) {
                 failed = new Set((response?.batchItemFailures ?? []).map(x => x.itemIdentifier));
                 // As on AWS: an answer naming no message of this batch cannot be trusted, so the whole batch stays.
@@ -61,16 +62,17 @@ export function startTriggers(mappings, config, invoke, getMapping = name => map
               if (stopped) break;
               if (shard.done || (shard.parent && shards.has(shard.parent) && !shards.get(shard.parent).done)) continue;
               if (!shard.iterator) shard.iterator = (await client.call('streams.dynamodb', 'GetShardIterator', { StreamArn: m.arn, ShardId: id, ShardIteratorType: shard.sequence ? 'AFTER_SEQUENCE_NUMBER' : shard.start, ...(shard.sequence ? { SequenceNumber: shard.sequence } : {}) }, { signal: polling.signal }).catch(error => { trimmed(shard, error); throw error; })).ShardIterator;
-              let data;
+              let data, left = false;
               try { data = await client.call('streams.dynamodb', 'GetRecords', { ShardIterator: shard.iterator, Limit: m.batchSize }, { signal: polling.signal }); }
               catch (error) { trimmed(shard, error); if (error.code === 'ExpiredIteratorException') shard.iterator = undefined; throw error; }
               if (data.Records?.length) {
                 let failures = 0;
                 while (true) {
-                  try { const target = getMapping(m.name); if (!target) throw Error('mapping unavailable'); await invoke(target.function, { Records: data.Records }); break; }
-                  catch { if (stopped || failures++ >= m.retries) { console.error(`${m.name}: stream batch dropped after retry limit`); break; } await wait(Math.min(1000, 100 * 2 ** Math.min(failures, 4))); }
+                  try { await invoke(m.function, { Records: data.Records }); break; }
+                  catch { if (stopped) { left = true; break; } if (failures++ >= m.retries) { console.error(`${m.name}: stream batch dropped after retry limit`); break; } await wait(Math.min(1000, 100 * 2 ** Math.min(failures, 4))); }
                 }
               }
+              if (left) break; // stopped while it failed: the place stays, and the next run gets the batch again
               if (data.Records?.length) shard.sequence = data.Records.at(-1).dynamodb?.SequenceNumber ?? shard.sequence;
               shard.iterator = data.NextShardIterator; if (!shard.iterator) shard.done = true;
             }
@@ -82,5 +84,5 @@ export function startTriggers(mappings, config, invoke, getMapping = name => map
     };
     workers.push(run());
   }
-  return async () => { stopped = true; polling.abort(); for (const wake of [...waiters]) wake(); await Promise.allSettled(workers); };
+  return async () => { stopped = true; polling.abort(); for (const wake of [...waiters]) wake(); await Promise.allSettled(workers); return reached; };
 }

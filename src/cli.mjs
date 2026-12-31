@@ -6,13 +6,14 @@ import { deploymentRecord } from './record.mjs';
 import { phase2 } from './targets/phase2.mjs';
 import { phase3 } from './targets/phase3.mjs';
 import { dryRun } from './apply.mjs';
+import { watchLocal } from './watch.mjs';
 import { runLocal } from './run.mjs';
 import fs from 'node:fs/promises';
 
 const USAGE = `usage: terraformation plan <assembly-dir> --target fridge --out <dir> [--deployment <name>] [--endpoint <aws-url>=<fridge-url> ...]
        terraformation apply <assembly-dir> --dry-run [--deployment <name>] [--endpoint <aws-url>=<fridge-url> ...]
        terraformation report <assembly-dir>
-       terraformation run <assembly-dir> [--config <file>] [--json]`;
+       terraformation run <assembly-dir> [--config <file>] [--json] [--watch]`;
 const [, , command, assemblyDir, ...args] = process.argv;
 function option(name, fallback) { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : fallback; }
 // What the stand-ins really answer for attributes the record would otherwise invent: a database is reached at its
@@ -31,7 +32,7 @@ else {
       const controller = new AbortController();
       const stop = () => controller.abort();
       process.once('SIGINT', stop); process.once('SIGTERM', stop);
-      const running = await runLocal(assembly, config, { signal: controller.signal });
+      const running = await (args.includes('--watch') ? watchLocal : runLocal)(assembly, config, { signal: controller.signal });
       if (args.includes('--json')) console.log(JSON.stringify(running.result));
       else {
         console.log('TYPE\tRESOURCE\tVALUE');
