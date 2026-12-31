@@ -20,7 +20,7 @@ The review also ran `fixtures/corner-shop` twice and `fixtures/task-board/dev` o
 
 ## Limits
 
-SNS, Secrets Manager and SSM provisioning are not implemented. DynamoDB TTL and S3 bucket properties beyond the bucket name are not configured and are reported as unavailable. The bucket check establishes existence only; it does not compare bucket configuration. DynamoDB and SQS configuration beyond the properties implemented by the provisioner is not reconciled. No resources are removed after failure or shutdown. Functions can still access the network; the runner is not a security sandbox for untrusted code.
+DynamoDB TTL and S3 bucket properties beyond the bucket name are not configured and are reported as unavailable. The bucket check establishes existence only; it does not compare bucket configuration. DynamoDB and SQS configuration beyond the properties implemented by the provisioner is not reconciled. No resources are removed after failure or shutdown. Functions can still access the network; the runner is not a security sandbox for untrusted code.
 
 ## Part B: triggers and orders
 
@@ -42,4 +42,25 @@ These runs include the unchanged golden tests and tests for partial failures, FI
 
 The review ran the orders example against moto: 25 orders in a row, all done; a second run used the existing table and queue. With a stream on the table, the function received all 25 inserts and 25 changes. Two faults were fixed, each with a test: a failure list naming a message that is not in the batch now keeps the whole batch, as on AWS, where it used to delete it; and a stream whose place was trimmed goes on from its oldest record. A warning with more than ten requests in flight is gone. After that the suite passed in containers without a network on Node 24 and Node 22, three times each: 80 passed, 0 failed.
 
-SNS, Secrets Manager and SSM remain unavailable. Mapping filters, batching windows, destinations, other sources, and stream partial-batch responses are not implemented. Unsupported mapping properties are reported; a mapping with a filter does not start. The runner does not configure other queue or stream features beyond those described above. The orders example is deliberately small: its table write and queue send are separate operations and are not transactional.
+Mapping filters, batching windows, destinations, other sources, and stream partial-batch responses are not implemented. Unsupported mapping properties are reported; a mapping with a filter does not start. The runner does not configure other queue or stream features beyond those described above. The orders example is deliberately small: its table write and queue send are separate operations and are not transactional.
+
+
+## Part C: topics, secrets and parameters
+
+The local provisioner supports SNS topics and SQS subscriptions using signed Query requests, including raw delivery and filter policies. It looks up subscriptions before creating them. Lambda subscriptions are listed as unavailable because the local runner does not deliver SNS notifications directly to Lambda. Secrets Manager secrets use signed JSON 1.1 requests. New secrets can use a template value or locally generated random characters, including the requested exclusions and template key. Existing secrets are never overwritten, and read only for such a reference. A dynamic secret reference in a function environment is resolved from the stand-in for the secrets of the app, on the first run and on later ones; any other secret causes startup to stop with the function and property named. Secret values this run created or resolved are blanked in what functions print; values under four characters, and values a function fetches or changes itself, are not.
+
+String and StringList SSM parameters are created, or reused when their type and value match; a mismatch stops provisioning without printing the values. Returned topic and secret ARNs, topic names, parameter names, values and types are available to function environments and hook inputs. The stand-in checks signing and service request formats. The added tests cover repeat provisioning, references, generated values, sanitized failures, dynamic secret resolution, and an SNS-to-SQS-to-function delivery. The stand-in does not implement SNS filter evaluation; it checks that the policy is passed through.
+
+After the part C changes, on Node v22.23.2, three consecutive complete runs of `TMPDIR="$PWD/.test-tmp" node --test` produced:
+
+| Run | Tests | Passed | Failed | Duration (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 86 | 86 | 0 | 25301.025444 |
+| 2 | 86 | 86 | 0 | 24159.86103 |
+| 3 | 86 | 86 | 0 | 30778.731503 |
+
+The existing golden tests were untouched. The CLI output test checks both output streams during invocation and a failed secret request; the stand-in tests reject incorrect protocols, targets, versions and signatures.
+
+### Review of part C
+
+The review ran an app with two topics, a filtered subscription, a generated secret written the way CDK writes the reference, and a parameter against moto, twice in a row. The matching message reached the function, the other did not, the second run made nothing twice, and the password was blank in the logs. Changed in review: a second run with a secret reference works (it stopped before); function logs stay on when an app has a secret; `ContentBasedDeduplication`, `FilterPolicyScope` and a subscription's `RedrivePolicy` are passed on; and a queue request under way at shutdown is allowed to finish and its messages are given back, because a cut-off request could hide the next message until its visibility timeout. The attributes of an existing topic or subscription are not compared. The suite then passed in containers without a network on Node 24 and Node 22, three times each: 87 passed, 0 failed.

@@ -13,6 +13,7 @@ import { runHooks } from '../runtime/hook-runner.mjs';
 import { startGateway } from '../runtime/websocket-gateway.mjs';
 import { jwtVerifier, corsHeaders } from './local-http.mjs';
 import { validateLocalEndpoint } from './local-endpoint.mjs';
+import { localAws } from './local-aws.mjs';
 import { provision, provisionable } from './provision.mjs';
 import { startTriggers } from './triggers.mjs';
 
@@ -31,7 +32,9 @@ export async function runLocal(assembly, config = {}, { signal } = {}) {
   let stopping = false, shutdownPromise, stopTriggers, serial = 0;
   const resources = new Map(assembly.stacks.flatMap(s => Object.entries(s.template.Resources ?? {}).map(([id, r]) => [`${s.name}/${id}`, r])));
   const workloads = new Map(plan.workloads.filter(w => w.kind === 'lambda').map(w => [w.name, w]));
-  const transforms = new Map(), provisioned = new Map();
+  const transforms = new Map(), provisioned = new Map(), sensitive = new Set();
+  // Secret values this run knows are blanked in what functions print, also as they look inside JSON. Under four characters would blank ordinary text.
+  const redact = text => { text = String(text); for (const value of sensitive) if (value.length > 3) for (const form of new Set([value, JSON.stringify(value).slice(1, -1), ...value.split('\n').filter(line => line.length > 3)])) text = text.replaceAll(form, '[REDACTED]'); return text; };
   const verifyJwt = jwtVerifier(config.issuers);
   const fill = value => {
     if (typeof value === 'string') {
@@ -77,7 +80,7 @@ export async function runLocal(assembly, config = {}, { signal } = {}) {
       Object.assign(env, w.localSecrets ?? {}, { TFM_TASK_ROOT: w.localAsset, TFM_HANDLER: w.handler, AWS_LAMBDA_FUNCTION_NAME: w.functionName });
       if (config.AWS_ENDPOINT_URL) env.AWS_ENDPOINT_URL = String(config.AWS_ENDPOINT_URL);
       child = fork(w.localWorker, [], { cwd: w.localAsset, env, execArgv: process.allowedNodeEnvironmentFlags.has('--permission') ? ['--permission', `--allow-fs-read=${w.localAsset}`, ...(process.allowedNodeEnvironmentFlags.has('--allow-net') ? ['--allow-net'] : [])] : [], detached: true, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] }); children.set(name, child); child.setMaxListeners(0); // one listener per request in flight
-      for (const stream of [child.stdout, child.stderr]) logLines(stream, name);
+      for (const stream of [child.stdout, child.stderr]) logLines(stream, name, redact);
       child.once('exit', (code, signal) => { try { process.kill(-child.pid, 'SIGKILL'); } catch {} if (children.get(name) === child) children.delete(name); if (!stopping) console.error(`${name}: function process exited (${signal ?? code}); it will restart on the next call`); });
       const ready = new Promise((resolve, reject) => { const timer = setTimeout(() => { cleanup(); stopChild(child); reject(Error(`${name}: startup timed out`)); }, w.timeout * 1000); const onMessage = m => { if (m.ready) { cleanup(); resolve(); } }; const onExit = () => { cleanup(); reject(Error(`${name}: function failed to start`)); }; const onError = error => { cleanup(); reject(error); }; const cleanup = () => { clearTimeout(timer); child.off('message', onMessage); child.off('exit', onExit); child.off('error', onError); }; child.on('message', onMessage); child.once('exit', onExit); child.once('error', onError); });
       starts.set(name, ready); try { await ready; } finally { starts.delete(name); }
@@ -86,7 +89,7 @@ export async function runLocal(assembly, config = {}, { signal } = {}) {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => { cleanup(); stopChild(child); reject(Error(`${name}: timed out after ${w.timeout} seconds`)); }, timeout);
       const cleanup = () => { clearTimeout(timer); child.off('message', message); child.off('exit', exited); };
-      const message = m => { if (m.id !== id) return; cleanup(); if (m.error) { console.error(`[${name}] ${m.error}`); reject(Error(`${name}: function returned an error`)); } else resolve(m.result); };
+      const message = m => { if (m.id !== id) return; cleanup(); if (m.error) { console.error(`[${name}] ${redact(m.error)}`); reject(Error(`${name}: function returned an error`)); } else resolve(m.result); };
       const exited = () => { cleanup(); reject(Error(`${name}: function crashed`)); };
       child.on('message', message); child.once('exit', exited); child.send({ id, event, timeout }, e => { if (e) { cleanup(); reject(e); } });
     });
@@ -175,9 +178,25 @@ export async function runLocal(assembly, config = {}, { signal } = {}) {
     }
     if (config.provision === true) {
       const provisionResult = await provision(assembly, plan, record, config);
+      for (const key of [...provisionResult.created, ...provisionResult.existing]) for (let i=unavailable.length-1; i>=0; i--) if (unavailable[i].resource === key) unavailable.splice(i,1);
+      for (const value of provisionResult.sensitive) sensitive.add(value);
       for (const [key, value] of provisionResult.values) provisioned.set(key, value);
-      for (const [key, resource] of resources) if (/^AWS::(?:SNS|SecretsManager|SSM)::/.test(resource.Type) ) {
-        if (!unavailable.some(item => item.resource === key)) unavailable.push({ resource: key, reason: `${resource.Type} is not implemented by the local runner` });
+      for (const w of workloads.values()) {
+        for (const [property, original] of Object.entries(w.environment ?? {})) {
+          if (typeof original !== 'string' || !original.includes('{{resolve:secretsmanager:')) continue;
+          const raw = fill(original);
+          let output = '', at = 0;
+          for (const match of raw.matchAll(/\{\{resolve:secretsmanager:(.*?):SecretString(?::([^:}]*))?(?::([^:}]*))?(?::([^:}]*))?\}\}/g)) {
+            const secret = provisionResult.secrets.get(match[1]);
+            if (!secret) throw Error(`${w.stack}/${w.logicalId}: Environment.Variables.${property}: secret unavailable`);
+            let value;
+            try { const response = await localAws(config).call('secretsmanager','GetSecretValue',{SecretId:secret, ...(match[3] ? {VersionStage:match[3]} : {}), ...(match[4] ? {VersionId:match[4]} : {})}); value = response.SecretString; if (match[2]) value = JSON.parse(value)[match[2]]; if (typeof value !== 'string') throw Error(); } catch { throw Error(`${w.stack}/${w.logicalId}: Environment.Variables.${property}: secret unavailable`); }
+            sensitive.add(value);
+            output += raw.slice(at,match.index) + value; at = match.index + match[0].length;
+          }
+          output += raw.slice(at); if (output.includes('{{resolve:secretsmanager:')) throw Error(`${w.stack}/${w.logicalId}: Environment.Variables.${property}: secret unavailable`);
+          w.environment[property] = output;
+        }
       }
       result.provision = { created: provisionResult.created, existing: provisionResult.existing, unavailable, retainedOnExit: true };
       unavailable.push(...provisionResult.unavailable);
@@ -264,10 +283,10 @@ export async function runLocal(assembly, config = {}, { signal } = {}) {
 }
 
 // What a function prints is what its author is looking for: on stderr, each line with the function's name before it.
-function logLines(stream, name) {
+function logLines(stream, name, redact) {
   let rest = ''; stream.setEncoding('utf8');
-  stream.on('data', text => { const lines = (rest + text).split('\n'); rest = lines.pop().slice(-65536); for (const line of lines) console.error(`[${name}] ${line}`); });
-  stream.on('end', () => { if (rest) console.error(`[${name}] ${rest}`); });
+  stream.on('data', text => { const lines = (rest + text).split('\n'); rest = lines.pop().slice(-65536); for (const line of lines) console.error(`[${name}] ${redact(line)}`); });
+  stream.on('end', () => { if (rest) console.error(`[${name}] ${redact(rest)}`); });
 }
 
 // API Gateway's order: the exact path, then {parameters}, then {proxy+}, then $default; a method before ANY.

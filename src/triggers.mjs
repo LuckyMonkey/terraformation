@@ -21,11 +21,14 @@ export function startTriggers(mappings, config, invoke) {
           if (m.kind === 'sqs') {
             const messages = [];
             while (!stopped && messages.length < m.batchSize) {
-              const result = await client.call('sqs', 'ReceiveMessage', { QueueUrl: m.url, MaxNumberOfMessages: Math.min(10, m.batchSize - messages.length), WaitTimeSeconds: 1, AttributeNames: ['All'], MessageAttributeNames: ['All'] }, { signal: polling.signal });
+              const result = await client.call('sqs', 'ReceiveMessage', { QueueUrl: m.url, MaxNumberOfMessages: Math.min(10, m.batchSize - messages.length), WaitTimeSeconds: 1, AttributeNames: ['All'], MessageAttributeNames: ['All'] }); // not cut off by a stop: the queue would hand a message to nobody and hide it
               messages.push(...(result.Messages ?? []));
               if (!(result.Messages?.length) || messages.length >= m.batchSize) break;
             }
-            if (stopped) break;
+            if (stopped) { // received while stopping: back to the queue at once, for whoever asks next
+              for (const msg of messages) await client.call('sqs', 'ChangeMessageVisibility', { QueueUrl: m.url, ReceiptHandle: msg.ReceiptHandle, VisibilityTimeout: 0 });
+              break;
+            }
             if (!messages.length) { delay = 250; await wait(250); continue; }
             const records = messages.map(x => ({ messageId: x.MessageId, receiptHandle: x.ReceiptHandle, body: x.Body, attributes: x.Attributes ?? {}, messageAttributes: Object.fromEntries(Object.entries(x.MessageAttributes ?? {}).map(([k,v]) => [k, { stringValue: v.StringValue, binaryValue: v.BinaryValue, stringListValues: v.StringListValues ?? [], binaryListValues: v.BinaryListValues ?? [], dataType: v.DataType }])), md5OfBody: x.MD5OfBody, eventSource: 'aws:sqs', eventSourceARN: m.arn, awsRegion: m.region }));
             let failed = new Set();

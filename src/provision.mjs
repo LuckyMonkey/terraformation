@@ -1,13 +1,19 @@
+import { randomInt } from 'node:crypto';
 import { localAws } from './local-aws.mjs';
 
 // What part A creates, with the attributes a template can ask for. A GlobalTable is what CDK's TableV2 makes: locally one table without replicas.
 export const provisionable = {
   'AWS::DynamoDB::Table': ['Arn', 'StreamArn'], 'AWS::DynamoDB::GlobalTable': ['Arn', 'StreamArn', 'TableId'],
+  'AWS::SNS::Topic': ['TopicArn', 'TopicName'], 'AWS::SNS::Subscription': [],
+  'AWS::SecretsManager::Secret': ['Id'], 'AWS::SSM::Parameter': ['Value', 'Type'],
   'AWS::SQS::Queue': ['Arn', 'QueueName', 'QueueUrl'], 'AWS::S3::Bucket': ['Arn'],
 };
 const sorted = value => Array.isArray(value) ? value.map(sorted).sort((a,b) => JSON.stringify(a).localeCompare(JSON.stringify(b))) : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(k => [k, sorted(value[k])])) : value;
 const equal = (a,b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
 const pick = (object, keys) => Object.fromEntries(keys.filter(k => object[k] !== undefined).map(k => [k, object[k]]));
+
+// SNS takes attributes as numbered pairs.
+const entries = attributes => Object.fromEntries(Object.entries(attributes).flatMap(([k, v], i) => [[`Attributes.entry.${i + 1}.key`, k], [`Attributes.entry.${i + 1}.value`, typeof v === 'object' ? JSON.stringify(v) : String(v)]]));
 
 export async function provision(assembly, plan, record, config) {
   const client = localAws(config), created = [], existing = [], unavailable = [], values = new Map();
@@ -68,5 +74,55 @@ export async function provision(assembly, plan, record, config) {
     try { await client.call('s3', 'HeadBucket', { Bucket: name }); } catch (e) { if (!absent(e)) throw e; exists = false; await client.call('s3', 'CreateBucket', { Bucket: name }); }
     values.set(item.key, { Ref: name, Arn: `arn:aws:s3:::${name}` }); (exists ? existing : created).push(item.key);
   }
-  return { created, existing, unavailable, values };
+  const secrets = new Map(), sensitive = new Set();
+  for (const item of all.filter(x => x.resource.Type === 'AWS::SNS::Topic')) {
+    const p = props(item), name = p.TopicName ?? entry(item).PhysicalResourceId;
+    let prior = [], token;
+    do { const page = await client.call('sns', 'ListTopics', token ? {NextToken:token} : {}); prior.push(...(page.Topics ?? [])); token = page.NextToken; } while (token);
+    const topic = await client.call('sns', 'CreateTopic', {Name:name, ...entries(pick(p, ['FifoTopic','ContentBasedDeduplication']))});
+    values.set(item.key, {Ref:topic.TopicArn, TopicArn:topic.TopicArn, TopicName:name}); (prior.some(x => x.TopicArn === topic.TopicArn) ? existing : created).push(item.key);
+  }
+  const subscriptions = all.filter(x => x.resource.Type === 'AWS::SNS::Subscription').map(item => ({item, p:props(item)}));
+  for (const item of all.filter(x => x.resource.Type === 'AWS::SNS::Topic')) for (const sub of props(item).Subscription ?? []) subscriptions.push({item, p:{...sub, TopicArn:values.get(item.key).Ref}});
+  for (const {item,p} of subscriptions) {
+    if (p.Protocol !== 'sqs') { unavailable.push({resource:item.key, reason:`SNS ${p.Protocol ?? 'unknown'} subscription is unavailable: only SQS delivery is supported locally`}); continue; }
+    try {
+      let subs = [], token;
+      do { const page = await client.call('sns','ListSubscriptionsByTopic',{TopicArn:p.TopicArn, ...(token ? {NextToken:token} : {})}); subs.push(...page.Subscriptions); token = page.NextToken; } while (token);
+      let sub = subs.find(x => x.Protocol === p.Protocol && x.Endpoint === p.Endpoint), exists = !!sub;
+      if (!sub) {
+        const input = {TopicArn:p.TopicArn, Protocol:p.Protocol, Endpoint:p.Endpoint, ReturnSubscriptionArn:'true', ...entries(pick(p, ['RawMessageDelivery','FilterPolicy','FilterPolicyScope','RedrivePolicy']))};
+        sub = await client.call('sns','Subscribe',input);
+      }
+      if (item.resource.Type === 'AWS::SNS::Subscription') { values.set(item.key,{Ref:sub.SubscriptionArn}); (exists ? existing : created).push(item.key); }
+    } catch { throw Error(`${item.key}: SNS subscription request failed`); }
+  }
+  for (const item of all.filter(x => x.resource.Type === 'AWS::SecretsManager::Secret')) {
+    const p = props(item), name = p.Name ?? entry(item).PhysicalResourceId; let got, exists = true;
+    try { got = await client.call('secretsmanager','DescribeSecret',{SecretId:name}); } catch (e) { if (!absent(e)) throw Error(`${item.key}: secret request failed`); exists = false; }
+    if (!exists) {
+      let value = p.SecretString;
+      if (p.GenerateSecretString) {
+        const g = p.GenerateSecretString, classes = [!g.ExcludeLowercase && 'abcdefghijklmnopqrstuvwxyz', !g.ExcludeUppercase && 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', !g.ExcludeNumbers && '0123456789', !g.ExcludePunctuation && `!"#$%&'()*+,-./:;<=>?@[\\]^_\`{|}~`].filter(Boolean).map(c => [...c].filter(ch => !(g.ExcludeCharacters ?? '').includes(ch)).join('')).filter(Boolean);
+        const chars = classes.join('') + (g.IncludeSpace && !(g.ExcludeCharacters ?? '').includes(' ') ? ' ' : ''), length = Number(g.PasswordLength ?? 32), required = g.RequireEachIncludedType === false ? [] : classes;
+        if (!Number.isInteger(length) || length < 1 || length > 4096 || !chars || required.length > length) throw Error(`${item.key}: invalid secret generation settings`);
+        const result = required.map(c => c[randomInt(c.length)]); while (result.length < length) result.push(chars[randomInt(chars.length)]);
+        for (let i=result.length-1;i>0;i--) { const j=randomInt(i+1); [result[i],result[j]]=[result[j],result[i]]; }
+        value = result.join('');
+        if (g.SecretStringTemplate !== undefined || g.GenerateStringKey !== undefined) { try { const template = JSON.parse(g.SecretStringTemplate); if (!template || Array.isArray(template) || typeof template !== 'object' || !g.GenerateStringKey) throw Error(); template[g.GenerateStringKey] = value; value = JSON.stringify(template); } catch { throw Error(`${item.key}: invalid secret template`); } }
+      }
+      if (value) { sensitive.add(value); try { const parsed = JSON.parse(value); if (parsed && typeof parsed === 'object') for (const v of Object.values(parsed)) if (typeof v === 'string' && v) sensitive.add(v); } catch {} }
+      try { got = await client.call('secretsmanager','CreateSecret',{Name:name, ...(value !== undefined ? {SecretString:value} : {})}); } catch { throw Error(`${item.key}: secret request failed`); }
+    }
+    values.set(item.key,{Ref:got.ARN, Id:got.ARN}); secrets.set(name,got.ARN); secrets.set(got.ARN,got.ARN); (exists ? existing : created).push(item.key);
+  }
+  for (const item of all.filter(x => x.resource.Type === 'AWS::SSM::Parameter')) {
+    const p = props(item), name = p.Name ?? entry(item).PhysicalResourceId;
+    if (!['String','StringList'].includes(p.Type)) { unavailable.push({resource:item.key, reason:'only String and StringList parameters are supported'}); continue; }
+    let got, exists = true; try { got = (await client.call('ssm','GetParameter',{Name:name})).Parameter; } catch (e) { if (!absent(e) && e.code !== 'ParameterNotFound') throw Error(`${item.key}: parameter request failed`); exists = false; }
+    if (exists && (got.Value !== p.Value || got.Type !== p.Type)) mismatch(item);
+    if (!exists) { try { await client.call('ssm','PutParameter',{Name:name, Type:p.Type, Value:p.Value}); } catch { throw Error(`${item.key}: parameter request failed`); } }
+    values.set(item.key,{Ref:name, Value:p.Value, Type:p.Type}); (exists ? existing : created).push(item.key);
+  }
+  return { created, existing, unavailable, values, secrets, sensitive };
 }
