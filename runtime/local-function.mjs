@@ -9,6 +9,17 @@ if (!match || !match[1] || path.isAbsolute(match[1])) throw new Error(`invalid h
 const moduleName = /\.(?:js|mjs|cjs)$/.test(match[1]) ? match[1] : `${match[1]}.js`;
 const file = await realpath(path.resolve(root, moduleName));
 if (!file.startsWith(root + path.sep)) throw new Error(`handler leaves asset folder: ${handlerName}`);
+// A function that checks tokens itself asks the issuer for its keys: send those requests to the local stand-in too.
+const issuers = Object.entries(JSON.parse(process.env.TFM_ISSUERS ?? '{}'));
+delete process.env.TFM_ISSUERS;
+if (issuers.length) {
+  const real = globalThis.fetch;
+  globalThis.fetch = (input, init) => {
+    const url = typeof input === 'string' || input instanceof URL ? String(input) : null;
+    const hit = url && issuers.find(([from]) => url === from || url.startsWith(`${from.replace(/\/$/, '')}/`));
+    return real(hit ? hit[1].replace(/\/$/, '') + url.slice(hit[0].replace(/\/$/, '').length) : input, init);
+  };
+}
 const loaded = await import(pathToFileURL(file));
 const handler = loaded[match[2]] ?? loaded.default?.[match[2]] ?? (match[2] === 'handler' ? loaded.default : undefined);
 if (typeof handler !== 'function') throw new Error(`handler ${handlerName} was not found`);

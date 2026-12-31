@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import net from 'node:net';
 import { startGateway } from '../runtime/websocket-gateway.mjs';
 
-const allow = { policyDocument: { Statement: [{ Effect: 'Allow', Action: 'execute-api:Invoke', Resource: '*' }] }, context: { user: 'u1' } };
+const allow = { principalId: 'person-1', policyDocument: { Statement: [{ Effect: 'Allow', Action: 'execute-api:Invoke', Resource: '*' }] }, context: { user: 'u1' } };
 const api = { name: 'shop', endpoint: 'wss://abc123.execute-api.local', stages: ['live'], routeSelectionExpression: '$request.body.action', routes: [
   { routeKey: '$connect', workload: 'connect', authorization: { type: 'request', workload: 'auth' } },
   { routeKey: '$disconnect', workload: 'disconnect' }, { routeKey: '$default', workload: 'default' }] };
@@ -33,7 +33,7 @@ test('functions get the API\'s own host name, and who signed in, with every even
   const { g, calls, port } = await start();
   try { const s = await open(port); s.write(wire(0x81, '\ufeff{}')); s.write(wire(0x88)); assert.ok(await until(() => calls.some(c => c[0] === 'disconnect')));
     for (const [w, e] of calls) assert.equal(e.requestContext.domainName, 'abc123.execute-api.local', w);
-    for (const [w, e] of calls.filter(c => c[0] !== 'auth')) assert.deepEqual(e.requestContext.authorizer, { user: 'u1' }, w);
+    for (const [w, e] of calls.filter(c => c[0] !== 'auth')) assert.deepEqual(e.requestContext.authorizer, { user: 'u1', principalId: 'person-1' }, w);
     assert.equal(calls.find(c => c[0] === 'default')[1].body, '\ufeff{}'); } finally { await g.close(); }
 });
 test('a policy with a part we do not understand is a refusal', async () => {
