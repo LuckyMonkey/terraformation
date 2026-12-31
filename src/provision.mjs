@@ -1,5 +1,6 @@
 import { randomInt } from 'node:crypto';
 import { localAws } from './local-aws.mjs';
+import { calledTriggers } from './local-cognito.mjs';
 
 // What part A creates, with the attributes a template can ask for. A GlobalTable is what CDK's TableV2 makes: locally one table without replicas.
 export const provisionable = {
@@ -78,7 +79,7 @@ export async function provision(assembly, plan, record, config) {
     try { await client.call('s3', 'HeadBucket', { Bucket: name }); } catch (e) { if (!absent(e)) throw e; exists = false; await client.call('s3', 'CreateBucket', { Bucket: name }); }
     values.set(item.key, { Ref: name, Arn: `arn:aws:s3:::${name}` }); (exists ? existing : created).push(item.key);
   }
-  const secrets = new Map(), sensitive = new Set();
+  const secrets = new Map(), sensitive = new Set(), poolsById = new Map(), clientPools = new Map();
   const poolKeys = ['UsernameAttributes','AliasAttributes','AutoVerifiedAttributes','Policies','Schema','MfaConfiguration'];
   const clientKeys = ['ExplicitAuthFlows','RefreshTokenValidity','AccessTokenValidity','IdTokenValidity','TokenValidityUnits','AllowedOAuthFlows','AllowedOAuthScopes','AllowedOAuthFlowsUserPoolClient','CallbackURLs','LogoutURLs','DefaultRedirectURI','SupportedIdentityProviders'];
   const reportIgnored = (item, p, keys) => { const ignored = Object.keys(p).filter(k => !keys.includes(k) && p[k] !== false); if (ignored.length) unavailable.push({resource:item.key, reason:`Cognito properties not configured locally: ${ignored.join(', ')}`}); };
@@ -86,8 +87,8 @@ export async function provision(assembly, plan, record, config) {
   const matches = (want, got) => Array.isArray(want) ? Array.isArray(got) && want.length === got.length && want.every(x => got.some(y => matches(x,y))) : want && typeof want === 'object' ? !!got && Object.entries(want).every(([k,v]) => matches(v,got[k])) : want === got;
   for (const item of active.filter(x => x.resource.Type === 'AWS::Cognito::UserPool')) {
     const p = props(item), name = p.UserPoolName ?? entry(item).PhysicalResourceId;
-    reportIgnored(item,p,['UserPoolName',...poolKeys]);
-    if (Object.keys(p.LambdaConfig ?? {}).length) unavailable.push({resource:item.key, reason:'Cognito triggers are not called locally'});
+    reportIgnored(item,p,['UserPoolName','LambdaConfig',...poolKeys]);
+    const others = Object.keys(p.LambdaConfig ?? {}).filter(k => !calledTriggers.includes(k)); if (others.length) unavailable.push({resource:item.key, reason:`Cognito triggers not called locally: ${others.join(', ')}`});
     let pools = [], token; do { const page = await client.call('cognito-idp','ListUserPools',{MaxResults:60,...(token ? {NextToken:token} : {})}); pools.push(...(page.UserPools ?? []).filter(x => x.Name === name)); token = page.NextToken; } while (token);
     if (pools.length > 1) throw Error(`${item.key}: multiple user pools have the same name`);
     const exists = pools.length > 0, input = {PoolName:name,...pick(p,poolKeys)};
@@ -98,6 +99,7 @@ export async function provision(assembly, plan, record, config) {
     const region = String(item.stack.environment ?? '').split('/').pop();
     const provider = `cognito-idp.${region && region !== 'unknown-region' ? region : 'us-east-1'}.amazonaws.com/${pool.Id}`, issuer = `https://${provider}`;
     values.set(item.key,{Ref:pool.Id, Arn:pool.Arn, ProviderName:provider, ProviderURL:issuer});
+    poolsById.set(pool.Id, {resource:item.key, region:provider.split('.')[1], triggers:pick(p.LambdaConfig ?? {}, calledTriggers)});
     issuers[issuer] = `${config.AWS_ENDPOINT_URL.replace(/\/$/,'')}/${pool.Id}`;
     (exists ? existing : created).push(item.key);
   }
@@ -109,7 +111,7 @@ export async function provision(assembly, plan, record, config) {
     const exists = clients.length > 0, input = {UserPoolId:p.UserPoolId,ClientName:name,...pick(p,clientKeys)};
     const clientInfo = exists ? (await client.call('cognito-idp','DescribeUserPoolClient',{UserPoolId:p.UserPoolId,ClientId:clients[0].ClientId})).UserPoolClient : (await client.call('cognito-idp','CreateUserPoolClient',input)).UserPoolClient;
     if (exists && !matches(pick(p,clientKeys),clientInfo)) mismatch(item);
-    values.set(item.key,{Ref:clientInfo.ClientId}); (exists ? existing : created).push(item.key);
+    clientPools.set(clientInfo.ClientId, p.UserPoolId); values.set(item.key,{Ref:clientInfo.ClientId}); (exists ? existing : created).push(item.key);
   }
   for (const item of active.filter(x => x.resource.Type === 'AWS::Cognito::UserPoolDomain')) {
     const p = props(item); reportIgnored(item,p,['Domain','UserPoolId']);
@@ -118,19 +120,29 @@ export async function provision(assembly, plan, record, config) {
     if (!exists) await client.call('cognito-idp','CreateUserPoolDomain',{Domain:p.Domain,UserPoolId:p.UserPoolId});
     values.set(item.key,{Ref:p.Domain}); (exists ? existing : created).push(item.key);
   }
+  const seeds = [];
   for (const [key, users] of Object.entries(config.users ?? {})) {
     if (!Array.isArray(users) || !all.some(x => x.key === key && x.resource.Type === 'AWS::Cognito::UserPool') || !values.get(key)?.Ref) throw Error(`config users: invalid pool ${key}`);
     for (const user of users) {
       if (typeof user?.email !== 'string' || typeof user.password !== 'string' || (user.attributes !== undefined && (typeof user.attributes !== 'object' || user.attributes === null || Array.isArray(user.attributes)))) throw Error(`config users: invalid user for ${key}`);
       sensitive.add(user.password);
-      const UserPoolId = values.get(key).Ref, Username = user.email;
-      try { await client.call('cognito-idp','AdminGetUser',{UserPoolId,Username}); continue; } catch (e) { if (e.code !== 'UserNotFoundException') throw Error(`${key}: user request failed`); }
-      try {
-        await client.call('cognito-idp','AdminCreateUser',{UserPoolId,Username,MessageAction:'SUPPRESS',UserAttributes:Object.entries({...(user.attributes ?? {}),email:user.email,email_verified:'true'}).map(([Name,Value]) => ({Name,Value:String(Value)}))});
-        await client.call('cognito-idp','AdminSetUserPassword',{UserPoolId,Username,Password:user.password,Permanent:true});
-      } catch { throw Error(`${key}: user request failed`); }
+      seeds.push([key, values.get(key).Ref, user]);
     }
   }
+  // Makes the users that are not there yet. `around` calls the triggers of a pool for them, as for people who sign up.
+  const seed = async around => {
+    for (const [key, UserPoolId, user] of seeds) {
+      const Username = user.email, UserAttributes = Object.entries({...(user.attributes ?? {}),email:user.email,email_verified:'true'}).map(([Name,Value]) => ({Name,Value:String(Value)}));
+      try { await client.call('cognito-idp','AdminGetUser',{UserPoolId,Username}); continue; } catch (e) { if (e.code !== 'UserNotFoundException') throw Error(`${key}: user request failed`); }
+      try { await around?.before(UserPoolId, Username, UserAttributes); } catch (e) { throw Error(`${key}: ${e.message}`); }
+      try {
+        await client.call('cognito-idp','AdminCreateUser',{UserPoolId,Username,MessageAction:'SUPPRESS',UserAttributes});
+        await client.call('cognito-idp','AdminSetUserPassword',{UserPoolId,Username,Password:user.password,Permanent:true});
+      } catch { throw Error(`${key}: user request failed`); }
+      // Without its PostConfirmation the app does not know the user: take it away, so that the next start tries again.
+      try { await around?.after(UserPoolId, Username); } catch (e) { await client.call('cognito-idp','AdminDeleteUser',{UserPoolId,Username}).catch(() => {}); throw Error(`${key}: ${e.message}`); }
+    }
+  };
 
   for (const item of active.filter(x => x.resource.Type === 'AWS::SNS::Topic')) {
     const p = props(item), name = p.TopicName ?? entry(item).PhysicalResourceId;
@@ -181,5 +193,5 @@ export async function provision(assembly, plan, record, config) {
     if (!exists) { try { await client.call('ssm','PutParameter',{Name:name, Type:p.Type, Value:p.Value}); } catch { throw Error(`${item.key}: parameter request failed`); } }
     values.set(item.key,{Ref:name, Value:p.Value, Type:p.Type}); (exists ? existing : created).push(item.key);
   }
-  return { created, existing, unavailable, values, secrets, sensitive, issuers };
+  return { created, existing, unavailable, values, secrets, sensitive, issuers, pools: poolsById, clients: clientPools, seed };
 }

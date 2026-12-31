@@ -130,7 +130,7 @@ name them in the `--config` file; the first run lists everything it is missing i
 | `issuers` | where a token issuer runs locally. Both the route check and a function's own `fetch` for its keys go there; provisioned pools are configured automatically |
 | `users` | confirmed users to seed in a pool, for example `{"Stack/UserPool": [{"email": "user@example.test", "password": "example-password", "attributes": {}}]}`. Existing users are left alone |
 
-Cognito triggers are not called. [`examples/task-board`](examples/task-board/README.md) uses these settings to run a 13-stack production app without AWS.
+Sign-up and sign-in triggers of a user pool are called: see [`docs/POOL-TRIGGERS.md`](docs/POOL-TRIGGERS.md). [`examples/task-board`](examples/task-board/README.md) uses these settings to run a 13-stack production app without AWS.
 
 Mapped Step Functions state machines also run locally. Functions use the SDK's service-specific `AWS_ENDPOINT_URL_SFN`
 setting to reach the loopback JSON endpoint; other services keep their configured endpoint. Executions and their limited

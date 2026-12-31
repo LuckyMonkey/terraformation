@@ -18,6 +18,13 @@ export async function standin() {
         const issuer=`https://cognito-idp.us-east-1.amazonaws.com/${client.UserPoolId}`, body=[{alg:'RS256',kid:'test'},{iss:issuer,aud:p.ClientId,sub:p.AuthParameters.USERNAME,exp:Math.floor(Date.now()/1000)+300}].map(x=>Buffer.from(JSON.stringify(x)).toString('base64url')).join('.');
         res.end(JSON.stringify({AuthenticationResult:{IdToken:`${body}.${sign('RSA-SHA256',Buffer.from(body),privateKey).toString('base64url')}`}})); return;
       }
+      if (/\.(SignUp|ConfirmSignUp|ForgotPassword)$/.test(req.headers['x-amz-target'] ?? '') && !req.headers.authorization) {
+        const op=req.headers['x-amz-target'].split('.')[1], chunks=[]; for await (const chunk of req) chunks.push(chunk); const p=JSON.parse(Buffer.concat(chunks)), key=`${clients.get(p.ClientId)?.UserPoolId}/${p.Username}`; requests.push(op);
+        res.setHeader('x-stand-in','yes');
+        if (op === 'SignUp') { if (users.has(key)) return fail('UsernameExistsException'); users.set(key,{...p,password:p.Password,status:'UNCONFIRMED'}); res.end(JSON.stringify({UserConfirmed:false,UserSub:'sub-1',CodeDeliveryDetails:{Destination:'t***'}})); return; }
+        if (op === 'ConfirmSignUp') { if (!users.has(key) || p.ConfirmationCode !== '123456') return fail('CodeMismatchException'); users.get(key).status='CONFIRMED'; res.end('{}'); return; }
+        res.end('{ "Unknown" : 1 }'); return;
+      }
       assert.match(req.headers.authorization ?? '', /^AWS4-HMAC-SHA256 Credential=test-key\//); assert.ok(req.headers['x-amz-date']);
       const data = []; for await (const chunk of req) data.push(chunk); const body = Buffer.concat(data).toString();
       const sha = x => createHash('sha256').update(x).digest('hex'), hmac = (k,x) => createHmac('sha256',k).update(x).digest();
@@ -56,7 +63,10 @@ export async function standin() {
         else if (op === 'DescribeUserPoolClient') out={UserPoolClient:clients.get(p.ClientId)};
         else if (op === 'DescribeUserPoolDomain') out={DomainDescription:domains.get(p.Domain) ?? {}};
         else if (op === 'CreateUserPoolDomain') { domains.set(p.Domain,p); out={}; }
-        else if (op === 'AdminGetUser') { if (!users.has(`${p.UserPoolId}/${p.Username}`)) return fail('UserNotFoundException'); out={Username:p.Username}; }
+        else if (op === 'AdminGetUser') { if (!users.has(`${p.UserPoolId}/${p.Username}`)) return fail('UserNotFoundException'); const u=users.get(`${p.UserPoolId}/${p.Username}`); out={Username:p.Username,UserStatus:u.status ?? 'CONFIRMED',UserAttributes:[{Name:'sub',Value:'sub-1'},...(u.UserAttributes ?? [])]}; }
+        else if (op === 'AdminConfirmSignUp') { users.get(`${p.UserPoolId}/${p.Username}`).status='CONFIRMED'; out={}; }
+        else if (op === 'AdminDeleteUser') { users.delete(`${p.UserPoolId}/${p.Username}`); out={}; }
+        else if (op === 'AdminUpdateUserAttributes') { const u=users.get(`${p.UserPoolId}/${p.Username}`); u.UserAttributes=[...(u.UserAttributes ?? []),...p.UserAttributes]; out={}; }
         else if (op === 'AdminCreateUser') { assert.equal(p.MessageAction,'SUPPRESS'); users.set(`${p.UserPoolId}/${p.Username}`,p); out={}; }
         else if (op === 'AdminSetUserPassword') { assert.equal(p.Permanent,true); users.get(`${p.UserPoolId}/${p.Username}`).password=p.Password; out={}; }
         else throw Error();

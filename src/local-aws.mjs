@@ -5,24 +5,37 @@ const hash = data => createHash('sha256').update(data).digest('hex');
 const mac = (key, data) => createHmac('sha256', key).update(data).digest();
 const esc = s => encodeURIComponent(s).replace(/[!'()*]/g, c => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
 
+// The local keys, over every header given.
+function authorization(method, url, headers, body, service, stamp, region = 'us-east-1') {
+  const day = stamp.slice(0, 8), names = Object.keys(headers).sort(), canonicalHeaders = names.map(k => `${k}:${headers[k]}\n`).join('');
+  const request = [method, url.pathname, '', canonicalHeaders, names.join(';'), hash(body)].join('\n'), scope = `${day}/${region}/${service}/aws4_request`;
+  const key = mac(mac(mac(mac('AWS4test-secret', day), region), service), 'aws4_request');
+  return `AWS4-HMAC-SHA256 Credential=test-key/${scope}, SignedHeaders=${names.join(';')}, Signature=${mac(key, `AWS4-HMAC-SHA256\n${stamp}\n${scope}\n${hash(request)}`).toString('hex')}`;
+}
+const now = () => new Date().toISOString().replace(/[:-]|\.\d{3}/g, '');
+
 export function localAws(config) {
   const endpoint = validateLocalEndpoint(config);
-  return { async call(service, operation, input = {}, options = {}) {
+  // A Cognito request as somebody else made it: body and answer are not touched, only the signature is ours.
+  const pass = (path, { operation, body, signed } = {}) => {
+    const url = new URL(endpoint); url.pathname = endpoint.pathname.replace(/\/$/, '') + path;
+    if (!operation) return fetch(url, { redirect: 'error', signal: AbortSignal.timeout(10000) });
+    const headers = { host: url.host, 'content-type': 'application/x-amz-json-1.1', 'x-amz-date': now(), 'x-amz-target': `AWSCognitoIdentityProviderService.${operation}` };
+    if (signed) headers.authorization = authorization('POST', url, headers, body, 'cognito-idp', headers['x-amz-date']);
+    return fetch(url, { method: 'POST', headers, body, redirect: 'error', signal: AbortSignal.timeout(10000) });
+  };
+  return { pass, async call(service, operation, input = {}, options = {}) {
     const s3 = service === 's3';
     if (!['dynamodb', 'streams.dynamodb', 'sqs', 's3', 'sns', 'secretsmanager', 'ssm', 'cognito-idp'].includes(service) || (s3 && !['CreateBucket', 'HeadBucket'].includes(operation))) throw Error(`${service} ${operation}: UnsupportedOperation`);
     const url = new URL(endpoint); url.pathname = endpoint.pathname.replace(/\/$/, '') + (s3 ? '/' + esc(input.Bucket) : '/') || '/';
     const method = s3 ? (operation === 'HeadBucket' ? 'HEAD' : 'PUT') : 'POST';
     const sns = service === 'sns';
     const body = s3 ? '' : sns ? new URLSearchParams({ Action: operation, Version: '2010-03-31', ...input }).toString() : JSON.stringify(input);
-    const stamp = new Date().toISOString().replace(/[:-]|\.\d{3}/g, ''), day = stamp.slice(0, 8), region = 'us-east-1';
+    const stamp = now();
     const target = service === 'dynamodb' ? `DynamoDB_20120810.${operation}` : service === 'streams.dynamodb' ? `DynamoDBStreams_20120810.${operation}` : service === 'sqs' ? `AmazonSQS.${operation}` : service === 'secretsmanager' ? `secretsmanager.${operation}` : service === 'cognito-idp' ? `AWSCognitoIdentityProviderService.${operation}` : `AmazonSSM.${operation}`;
     const signingService = service === 'streams.dynamodb' ? 'dynamodb' : service;
     const headers = { host: url.host, 'x-amz-date': stamp, ...(s3 ? { 'x-amz-content-sha256': hash(body) } : sns ? { 'content-type': 'application/x-www-form-urlencoded; charset=utf-8' } : { 'content-type': ['ssm', 'secretsmanager', 'cognito-idp'].includes(service) ? 'application/x-amz-json-1.1' : 'application/x-amz-json-1.0', 'x-amz-target': target }) };
-    const names = Object.keys(headers).sort(), canonicalHeaders = names.map(k => `${k}:${headers[k]}\n`).join('');
-    const request = [method, url.pathname, '', canonicalHeaders, names.join(';'), hash(body)].join('\n');
-    const scope = `${day}/${region}/${signingService}/aws4_request`;
-    const key = mac(mac(mac(mac('AWS4test-secret', day), region), signingService), 'aws4_request');
-    headers.authorization = `AWS4-HMAC-SHA256 Credential=test-key/${scope}, SignedHeaders=${names.join(';')}, Signature=${mac(key, `AWS4-HMAC-SHA256\n${stamp}\n${scope}\n${hash(request)}`).toString('hex')}`;
+    headers.authorization = authorization(method, url, headers, body, signingService, stamp);
     let response;
     try { response = await fetch(url, { method, headers, ...(body ? { body } : {}), redirect: 'error', signal: options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(10000)]) : AbortSignal.timeout(10000) }); }
     catch { throw Object.assign(Error(`${service} ${operation}: RequestFailed`), { code: 'RequestFailed' }); }

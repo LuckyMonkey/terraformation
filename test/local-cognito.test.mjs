@@ -1,0 +1,106 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { once } from 'node:events';
+import { readAssembly } from '../src/assembly.mjs';
+import { runLocal } from '../src/run.mjs';
+import { watchLocal } from '../src/watch.mjs';
+import { localAws } from '../src/local-aws.mjs';
+import { standin } from './standin.mjs';
+
+const own = await fs.mkdtemp(path.join(os.tmpdir(), 'tfm-cognito-test-')); process.env.TMPDIR = own; test.after(() => fs.rm(own, { recursive: true, force: true }));
+const all = ['PreSignUp', 'PostConfirmation', 'PreAuthentication', 'PostAuthentication'], secret = 'Long-Passw0rd-xyz';
+
+// An app with a pool; `code` is the trigger function. What it was asked is in `got`.
+async function app({ triggers = all, code = '', config = {} } = {}) {
+  const fake = await standin(), dir = await fs.mkdtemp(path.join(own, 'app-')), file = path.join(dir, 'stack.json'), got = []; await fs.cp('fixtures/local', dir, { recursive: true });
+  const seen = http.createServer(async (q, r) => { let s = ''; for await (const c of q) s += c; got.push(JSON.parse(s)); r.end(); }); seen.listen(0, '127.0.0.1').unref(); await once(seen, 'listening');
+  const template = JSON.parse(await fs.readFile(file, 'utf8')), r = template.Resources; for (const id of Object.keys(r)) if (!['Function', 'Api', 'Integration', 'Route', 'Stage'].includes(id)) delete r[id];
+  r.Function.Properties.Timeout = 10; r.Function.Properties.Environment = { Variables: { SEEN: `http://127.0.0.1:${seen.address().port}/`, CLIENT: { Ref: 'Client' } } };
+  r.Pool = { Type: 'AWS::Cognito::UserPool', Properties: { UserPoolName: 'p', LambdaConfig: Object.fromEntries(triggers.map(t => [t, { 'Fn::GetAtt': ['Trigger', 'Arn'] }])) } }; r.Client = { Type: 'AWS::Cognito::UserPoolClient', Properties: { UserPoolId: { Ref: 'Pool' }, ClientName: 'c' } };
+  r.Trigger = structuredClone(r.Function); r.Trigger.Properties.Handler = 'index.cjs.trigger'; r.Trigger.Properties.Environment.Variables = { SEEN: r.Function.Properties.Environment.Variables.SEEN };
+  await fs.writeFile(file, JSON.stringify(template));
+  await fs.writeFile(path.join(dir, 'asset.local/index.cjs'), `exports.handler = async () => ({ statusCode: 200, body: process.env.AWS_ENDPOINT_URL_COGNITO_IDENTITY_PROVIDER ?? 'none' });\nexports.trigger = async e => { await fetch(process.env.SEEN, { method: 'POST', body: JSON.stringify(e) }); const name = e.triggerSource.split('_')[0]; ${code}\nreturn e; };`);
+  const x = { fake, dir, got, template, file, config: { provision: true, AWS_ENDPOINT_URL: fake.url, ...config }, sources: () => got.map(e => e.triggerSource),
+    async start(run = runLocal, more) { x.run = await run(await readAssembly(dir), x.config, more); x.url = x.run.result.addresses.find(a => a.resource === 'Cognito')?.address; return x.run; },
+    ask: async (op, body, o = {}) => { const a = await fetch(x.url, { method: 'POST', headers: { 'content-type': 'application/x-amz-json-1.1', 'x-amz-target': `AWSCognitoIdentityProviderService.${op}` }, body: typeof body === 'string' ? body : JSON.stringify(body), ...o }); const text = await a.text(); return { status: a.status, text, headers: a.headers, json: JSON.parse(text) }; },
+    signUp: (Username, more = {}) => x.ask('SignUp', { ClientId: 'client1', Username, Password: secret, UserAttributes: [{ Name: 'email', Value: Username }], ...more }), user: name => fake.users.get(`us-east-1_pool1/${name}`),
+    async close() { await x.run?.close(); fake.server.closeAllConnections(); fake.server.close(); seen.closeAllConnections(); seen.close(); await fs.rm(dir, { recursive: true, force: true }); } };
+  return x;
+}
+const quietly = async f => { const lines = [], error = console.error; console.error = (...a) => lines.push(a.join(' ')); try { await f(); } finally { console.error = error; } return lines.join('\n'); };
+
+test('sign up, confirm and sign in: the triggers in order, with the events of AWS and without the password', async () => {
+  const x = await app();
+  try {
+    await x.start(); assert.equal(await (await fetch(x.run.result.addresses[0].address)).text(), (x.url)); assert.deepEqual(x.run.result.unavailable.filter(u => u.resource === 'Local/Pool'), []);
+    const made = await x.signUp('a@x.test', { ValidationData: [{ Name: 'from', Value: 'web' }], ClientMetadata: { m: '1' } });
+    assert.equal(made.text, '{"UserConfirmed":false,"UserSub":"sub-1","CodeDeliveryDetails":{"Destination":"t***"}}'); assert.equal(made.headers.get('x-stand-in'), 'yes');
+    assert.equal((await x.ask('ConfirmSignUp', { ClientId: 'client1', Username: 'a@x.test', ConfirmationCode: '000000' })).json.__type, 'CodeMismatchException'); assert.deepEqual(x.sources(), ['PreSignUp_SignUp']);
+    assert.equal((await x.ask('ConfirmSignUp', { ClientId: 'client1', Username: 'a@x.test', ConfirmationCode: '123456' })).status, 200);
+    const auth = Password => x.ask('InitiateAuth', { AuthFlow: 'USER_PASSWORD_AUTH', ClientId: 'client1', AuthParameters: { USERNAME: 'a@x.test', PASSWORD: Password }, ClientMetadata: { k: 'v' } });
+    assert.equal((await auth('wrong')).json.__type, 'NotAuthorizedException'); const signedIn = await auth(secret); assert.ok(signedIn.json.AuthenticationResult.IdToken);
+    assert.deepEqual(x.sources(), ['PreSignUp_SignUp', 'PostConfirmation_ConfirmSignUp', 'PreAuthentication_Authentication', 'PreAuthentication_Authentication', 'PostAuthentication_Authentication']);
+    assert.deepEqual(x.got[0], { version: '1', region: 'us-east-1', userPoolId: 'us-east-1_pool1', userName: 'a@x.test', callerContext: { awsSdkVersion: 'aws-sdk-unknown-unknown', clientId: 'client1' }, triggerSource: 'PreSignUp_SignUp', request: { userAttributes: { email: 'a@x.test' }, validationData: { from: 'web' }, clientMetadata: { m: '1' } }, response: {} });
+    assert.deepEqual(x.got[1].request.userAttributes, { sub: 'sub-1', email: 'a@x.test', 'cognito:user_status': 'CONFIRMED' }); assert.deepEqual(x.got[2].request.validationData, { k: 'v' }); assert.equal(x.got[4].request.newDeviceUsed, false);
+    assert.ok(!JSON.stringify(x.got).includes(secret)); assert.ok(!JSON.stringify(x.got).includes(signedIn.json.AuthenticationResult.IdToken));
+  } finally { await x.close(); }
+});
+
+test('autoConfirmUser confirms at once and goes on to PostConfirmation; two sign-ups at once stay apart', async () => {
+  const x = await app({ code: "if (name === 'PreSignUp') { if (e.userName.startsWith('slow')) await new Promise(r => setTimeout(r, 150)); e.response = { autoConfirmUser: true, autoVerifyEmail: e.userName.startsWith('slow') }; }" });
+  try {
+    await x.start(); const [a, b] = await Promise.all([x.signUp('slow@x.test'), x.signUp('fast@x.test')]); for (const y of [a, b]) assert.deepEqual(y.json, { UserConfirmed: true, UserSub: 'sub-1' });
+    assert.equal(x.user('slow@x.test').status, 'CONFIRMED'); assert.ok(x.user('slow@x.test').UserAttributes.some(v => v.Name === 'email_verified')); assert.ok(!x.user('fast@x.test').UserAttributes.some(v => v.Name === 'email_verified'));
+    for (const who of ['slow@x.test', 'fast@x.test']) assert.deepEqual(x.got.filter(e => e.userName === who).map(e => e.triggerSource), ['PreSignUp_SignUp', 'PostConfirmation_ConfirmSignUp']);
+  } finally { await x.close(); }
+});
+
+test('a trigger that refuses, crashes or does not answer stops the call, and nothing is passed on', async () => {
+  const x = await app({ code: "if (e.userName.startsWith('no') && name === 'PreSignUp') throw Error('not from here'); if (e.userName.startsWith('exit')) process.exit(3); if (e.userName.startsWith('late')) await new Promise(r => setTimeout(r, 60000)); if (e.userName.startsWith('odd')) return 7; if (e.userName === 'in@x.test' && name === 'PreAuthentication') throw Error('closed today');" });
+  try {
+    await x.start(); const log = await quietly(async () => {
+      const no = await x.signUp('no@x.test'); assert.equal(no.status, 400); assert.deepEqual(no.json, { __type: 'UserLambdaValidationException', message: 'PreSignUp failed with error not from here.' });
+      assert.equal((await x.signUp('exit@x.test')).json.__type, 'UnexpectedLambdaException'); assert.equal((await x.signUp('odd@x.test')).json.__type, 'InvalidLambdaResponseException');
+      const from = Date.now(); assert.equal((await x.signUp('late@x.test')).json.__type, 'UnexpectedLambdaException'); assert.ok(Date.now() - from < 9000);
+      assert.equal(x.fake.users.size, 0); assert.ok(!x.fake.requests.includes('SignUp'));
+      await x.signUp('in@x.test'); const n = x.fake.requests.length; assert.match((await x.ask('InitiateAuth', { AuthFlow: 'USER_PASSWORD_AUTH', ClientId: 'client1', AuthParameters: { USERNAME: 'in@x.test', PASSWORD: secret } })).json.message, /closed today/); assert.ok(!x.fake.requests.slice(n).includes('InitiateAuth'));
+    }); assert.ok(!log.includes(secret));
+  } finally { await x.close(); }
+});
+
+test('what has no trigger is passed on unchanged; signatures and sizes are checked', async () => {
+  const x = await app({ triggers: ['PreSignUp', 'PreTokenGeneration'] });
+  try {
+    await x.start(); assert.ok(x.run.result.unavailable.some(u => u.resource === 'Local/Pool' && u.reason === 'Cognito triggers not called locally: PreTokenGeneration'));
+    const same = await x.ask('ForgotPassword', { ClientId: 'client1', Username: 'a' }); assert.equal(same.text, '{ "Unknown" : 1 }'); assert.equal(same.status, 200); assert.equal((await x.signUp('b@x.test', { ClientId: 'elsewhere' })).status, 200); assert.deepEqual(x.got, []);
+    assert.ok((await (await fetch(`${x.url}/us-east-1_pool1/.well-known/jwks.json`)).json()).keys.length); assert.equal((await fetch(`${x.url}/other`)).status, 400);
+    assert.equal((await x.ask('AdminGetUser', { UserPoolId: 'us-east-1_pool1', Username: 'a' })).json.__type, 'MissingAuthenticationTokenException');
+    assert.equal((await x.ask('AdminGetUser', {}, { headers: { 'x-amz-target': 'AWSCognitoIdentityProviderService.AdminGetUser', authorization: 'AWS4-HMAC-SHA256 Credential=test-key/20260101/us-east-1/cognito-idp/aws4_request, SignedHeaders=host, Signature=' + '0'.repeat(64) } })).status, 403);
+    const signed = localAws({ AWS_ENDPOINT_URL: x.url }); await signed.call('cognito-idp', 'AdminCreateUser', { UserPoolId: 'us-east-1_pool1', Username: 'admin@x.test', MessageAction: 'SUPPRESS' }); assert.deepEqual(x.sources(), ['PreSignUp_AdminCreateUser']); assert.equal(x.got[0].callerContext.clientId, 'CLIENT_ID_NOT_APPLICABLE');
+    assert.equal((await signed.call('cognito-idp', 'AdminGetUser', { UserPoolId: 'us-east-1_pool1', Username: 'admin@x.test' })).Username, 'admin@x.test'); assert.equal((await x.ask('SignUp', 'x'.repeat(1024 * 1024 + 1))).status, 413);
+  } finally { await x.close(); }
+});
+
+test('users of the config count as signed up, once; a refusal stops the start and is tried again', async () => {
+  const users = { 'Local/Pool': [{ email: 'seed@x.test', password: secret, attributes: { name: 'Seed' } }] }, x = await app({ config: { users } });
+  try {
+    const file = path.join(x.dir, 'asset.local/index.cjs'), code = await fs.readFile(file, 'utf8');
+    for (const [name, left] of [['PreSignUp', 0], ['PostConfirmation', 0]]) { await fs.writeFile(file, code.replace("const name = e.triggerSource.split('_')[0];", `$& if (name === '${name}') throw Error('no room');`)); const log = await quietly(() => assert.rejects(x.start(), error => error.message === `Local/Pool: ${name} failed with error no room.` && !error.message.includes(secret))); assert.equal(x.fake.users.size, left); assert.ok(!log.includes(secret)); }
+    x.got.length = 0; await fs.writeFile(file, code); await x.start(); assert.deepEqual(x.sources(), ['PreSignUp_SignUp', 'PostConfirmation_ConfirmSignUp']); assert.deepEqual(x.got[1].request.userAttributes, { sub: 'sub-1', name: 'Seed', email: 'seed@x.test', email_verified: 'true', 'cognito:user_status': 'CONFIRMED' });
+    await x.run.close(); await x.start(); assert.equal(x.got.length, 2); assert.ok(!JSON.stringify(x.run.result).includes(secret));
+  } finally { await x.close(); }
+});
+
+test('without triggers there is no endpoint; --watch keeps its address and does not sign users up again', async () => {
+  const plain = await app({ triggers: [], config: { users: { 'Local/Pool': [{ email: 'p@x.test', password: secret }] } } }); try { await plain.start(); assert.equal(plain.url, undefined); assert.equal(await (await fetch(plain.run.result.addresses[0].address)).text(), 'none'); assert.equal(plain.fake.users.size, 1); } finally { await plain.close(); }
+  const x = await app({ config: { users: { 'Local/Pool': [{ email: 's@x.test', password: secret }] } } }), lines = [];
+  try {
+    await x.start(watchLocal, { quiet: 60, say: l => lines.push(l) }); const url = x.url; assert.equal(x.got.length, 2); const file = path.join(x.dir, 'asset.local/index.cjs');
+    await fs.writeFile(file, (await fs.readFile(file, 'utf8')).replace("const name = e.triggerSource.split('_')[0];", "$& throw Error('second version');")); for (let i = 0; i < 200 && !lines.some(l => l.includes('Local/Trigger: new code')); i++) await new Promise(r => setTimeout(r, 25));
+    assert.equal(x.run.result.addresses.find(a => a.resource === 'Cognito').address, url); assert.equal(x.got.length, 2); await quietly(async () => assert.match((await x.signUp('n@x.test')).json.message, /second version/));
+  } finally { await x.close(); }
+});

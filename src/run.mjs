@@ -19,6 +19,7 @@ import { startMachines } from './local-machines.mjs';
 import { readRule, startBus, startClocks } from './schedules.mjs';
 import { localAws } from './local-aws.mjs';
 import { startLambda } from './local-lambda.mjs';
+import { startCognito } from './local-cognito.mjs';
 import { compilePattern } from './event-pattern.mjs';
 
 const worker = fileURLToPath(new URL('../runtime/local-function.mjs', import.meta.url));
@@ -35,7 +36,7 @@ export async function runLocal(assembly, config = {}, { signal, seat } = {}) {
   const given = givenValues(config.values);
   const children = new Map(), starts = new Map(), servers = [], gateways = [], answers = new Map(), unavailable = [];
   const tempRoot = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'tfm-run-'))); // not beside the caller's package.json: it would decide how the copies load
-  let sdk, stopping = false, shutdownPromise, stopTriggers, stopClocks, machines, bus, lambda, serial = 0, active = 0;
+  let sdk, stopping = false, shutdownPromise, stopTriggers, stopClocks, machines, bus, lambda, cognito, seedUsers, serial = 0, active = 0;
   const resources = new Map(assembly.stacks.flatMap(s => Object.entries(s.template.Resources ?? {}).map(([id, r]) => [`${s.name}/${id}`, r])));
   const workloads = new Map(plan.workloads.filter(w => w.kind === 'lambda').map(w => [w.name, w]));
   // Hooks the caller has done by hand, with what each would have answered. Their functions are not called.
@@ -116,6 +117,7 @@ export async function runLocal(assembly, config = {}, { signal, seat } = {}) {
       if (machines) env.AWS_ENDPOINT_URL_SFN = machines.url;
       if (bus) env.AWS_ENDPOINT_URL_EVENTBRIDGE = bus.url;
       if (lambda) env.AWS_ENDPOINT_URL_LAMBDA = lambda.url;
+      if (cognito) env.AWS_ENDPOINT_URL_COGNITO_IDENTITY_PROVIDER = cognito.url;
       child = fork(w.localWorker, [], { cwd: w.localAsset, env, execArgv: process.allowedNodeEnvironmentFlags.has('--permission') ? ['--permission', `--allow-fs-read=${w.localAsset}`, ...(sdk ? [`--allow-fs-read=${sdk}`, `--allow-fs-read=${path.join(tempRoot, 'node_modules')}`] : []), ...(process.allowedNodeEnvironmentFlags.has('--allow-net') ? ['--allow-net'] : [])] : [], detached: true, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] }); children.set(name, child); child.setMaxListeners(0); // one listener per request in flight
       for (const stream of [child.stdout, child.stderr]) logLines(stream, name, redact);
       child.once('exit', (code, signal) => { try { process.kill(-child.pid, 'SIGKILL'); } catch {} if (children.get(name) === child) children.delete(name); if (!stopping) console.error(`${name}: function process exited (${signal ?? code}); it will restart on the next call`); });
@@ -253,6 +255,18 @@ export async function runLocal(assembly, config = {}, { signal, seat } = {}) {
           w.environment[property] = output;
         }
       }
+      // Pools with triggers get an endpoint that calls them; their users are made once the functions can run.
+      const pools = new Map();
+      for (const [id, pool] of provisionResult.pools) {
+        const triggers = {};
+        for (const [name, arn] of Object.entries(pool.triggers)) {
+          const w = [...workloads.values()].find(w => w.localAsset && typeof arn === 'string' && arn.endsWith(`:function:${w.functionName}`));
+          if (w) triggers[name] = w.name; else provisionResult.unavailable.push({ resource: pool.resource, reason: `Cognito trigger ${name}: its function is not available` });
+        }
+        if (Object.keys(triggers).length) pools.set(id, { ...pool, triggers });
+      }
+      if (pools.size) { cognito = await startCognito({ pools, clients: provisionResult.clients, config, invoke }); servers.push(cognito.server); result.addresses.push({ resource: 'Cognito', address: await through('Cognito', cognito) }); seedUsers = () => provisionResult.seed(cognito.seeding); }
+      else await provisionResult.seed();
       result.provision = { created: provisionResult.created, existing: provisionResult.existing, unavailable, retainedOnExit: true };
       unavailable.push(...provisionResult.unavailable);
     }
@@ -277,7 +291,7 @@ export async function runLocal(assembly, config = {}, { signal, seat } = {}) {
     const orderedHooks = [...done].map(key => hookByKey.get(key));
     for (const api of plan.apis.filter(a => a.protocol === 'WEBSOCKET')) {
       const credentials = { accessKeyId: randomBytes(16).toString('hex'), secretAccessKey: randomBytes(32).toString('hex'), region: plan.websocketCallbacks.find(c => c.secret === `${api.gateway}-auth`)?.region ?? 'us-east-1' };
-      machines?.credentials.push(credentials); bus?.credentials.push(credentials); lambda?.credentials.push(credentials);
+      machines?.credentials.push(credentials); bus?.credentials.push(credentials); lambda?.credentials.push(credentials); cognito?.credentials.push(credentials);
       const gateway = await startGateway(api, { credentials, invoke, host: '127.0.0.1', port: seat ? 0 : config.ports?.[api.name] ?? 0, managementPort: 0 }); gateways.push(gateway);
       const front = await seat?.tcp(api.name, config.ports?.[api.name] ?? 0, address(gateway.server)) ?? address(gateway.server);
       const callback = plan.websocketCallbacks.find(c => c.secret === `${api.gateway}-auth`), management = address(gateway.management);
@@ -320,6 +334,7 @@ export async function runLocal(assembly, config = {}, { signal, seat } = {}) {
     const hookResults = await runHooks(orderedHooks.filter(h => !doneBefore(h)).map(h => ({ ...h, properties: fill(known(h.properties)), dependsOn: (h.dependsOn ?? []).filter(id => !seat?.hooks.has(`${h.stack}/${id}`)) })), { invoke, safeMessages: true, onResult: (hook, answer) => answers.set(`${hook.stack}/${hook.logicalId}`, answer) });
     for (const hook of hookResults) { const h = plan.hooks.find(x => x.name === hook.name && x.logicalId === hook.logicalId); answers.set(`${h.stack}/${h.logicalId}`, hook); result.hooks.push({ name: hook.name, logicalId: hook.logicalId }); }
     if (stopping || shutdownPromise) throw Error('run stopped');
+    await seedUsers?.();
     const clear = name => { for (let i = unavailable.length - 1; i >= 0; i--) if (unavailable[i].resource === name) unavailable.splice(i, 1); };
     const rules = [];
     for (const item of all.filter(x => ['AWS::Events::Rule', 'AWS::Scheduler::Schedule', 'AWS::Events::EventBus', 'AWS::Scheduler::ScheduleGroup'].includes(x.resource.Type))) {
@@ -371,7 +386,7 @@ export async function runLocal(assembly, config = {}, { signal, seat } = {}) {
       begin = places => { stopTriggers = startTriggers(mappings, config, invoke, places); beginRules(places); };
     }
     // The app's own addresses first, then those of the services this run stands in for.
-    const inner = x => ['StepFunctions', 'EventBridge', 'Lambda'].includes(x.resource); result.addresses.sort((x, y) => inner(x) - inner(y));
+    const inner = x => ['StepFunctions', 'EventBridge', 'Lambda', 'Cognito'].includes(x.resource); result.addresses.sort((x, y) => inner(x) - inner(y));
     if (!seat) begin();
     if (!seat) return { result, close: shutdown };
     return { result, close: shutdown, begin, hooks: new Map(plan.hooks.map(h => { const key = `${h.stack}/${h.logicalId}`; return [key, { asked: JSON.stringify(h.properties ?? {}), answer: answers.get(key) }]; })),
