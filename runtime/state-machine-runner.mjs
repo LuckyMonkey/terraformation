@@ -42,13 +42,13 @@ const matches = (list, error) => (list ?? []).some(e => e === 'States.ALL' || e 
 // machine: an entry of machines.json ({ definition, tasks: { <state>: <workload> } }).
 // invoke(workload, payload, { timeoutSeconds }) resolves with the function's answer or rejects with an Error whose
 // name is the error type. Returns { status, output | error + cause, history }.
-export async function runMachine(machine, input = {}, { invoke, sleep = ms => new Promise(r => setTimeout(r, ms)), maxTransitions = 1000 } = {}) {
+export async function runMachine(machine, input = {}, { invoke, sleep = ms => new Promise(r => setTimeout(r, ms)), maxTransitions = 1000, onState = () => {} } = {}) {
   const { definition } = machine, history = [];
   let name = definition.StartAt, data = input;
   for (let n = 0; n < maxTransitions; n++) {
     const state = definition.States[name];
     if (!state) return { status: 'FAILED', error: 'States.Runtime', cause: `no state named ${name}`, history };
-    history.push(name);
+    history.push(name); onState(name);
     let effective = state.InputPath === null ? {} : get(data, state.InputPath ?? '$');
     if (state.Parameters) effective = parameters(state.Parameters, effective);
     const leave = value => state.OutputPath === null ? {} : get(value, state.OutputPath ?? '$');

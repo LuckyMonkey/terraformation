@@ -17,7 +17,7 @@ const codeValid = n => n >= 1000 && n < 5000 && ![1004, 1005, 1006, 1015].includ
 const sha = b => createHash('sha256').update(b).digest('hex');
 const hmac = (key, value) => createHmac('sha256', key).update(value).digest();
 const encode = s => encodeURIComponent(s).replace(/[!'()*]/g, c => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
-function signedRequest(req, body, credentials) {
+export function signedRequest(req, body, credentials, service = 'execute-api') {
   try {
     if (!credentials?.accessKeyId || !credentials?.secretAccessKey || !credentials?.region) return false;
     const raw = req.rawHeaders, headers = {};
@@ -25,7 +25,7 @@ function signedRequest(req, body, credentials) {
     if (headers['x-amz-security-token']) return false;
     const auth = headers.authorization;
     if (!auth || auth.length > 4096) return false;
-    const m = /^AWS4-HMAC-SHA256 Credential=([^/ ,]+)\/(\d{8})\/([a-z0-9-]+)\/execute-api\/aws4_request, SignedHeaders=([a-z0-9;-]+), Signature=([a-f0-9]{64})$/.exec(auth);
+    const m = new RegExp(`^AWS4-HMAC-SHA256 Credential=([^/ ,]+)/(\\d{8})/([a-z0-9-]+)/${service}/aws4_request, SignedHeaders=([a-z0-9;-]+), Signature=([a-f0-9]{64})$`).exec(auth);
     if (!m || m[1] !== credentials.accessKeyId || m[3] !== credentials.region) return false;
     const names = m[4].split(';');
     if (!names.includes('host') || !names.includes('x-amz-date') || names.some((n, i) => !n || !headers[n] || (i && names[i-1] >= n))) return false;
@@ -42,9 +42,9 @@ function signedRequest(req, body, credentials) {
     const canonicalPath = path.split('/').map(encode).join('/') || '/';
     const canonicalHeaders = names.map(n => `${n}:${headers[n].trim().replace(/[ \t]+/g, ' ')}\n`).join('');
     const canonical = [req.method, canonicalPath, canonicalQuery, canonicalHeaders, m[4], hash].join('\n');
-    const scope = `${m[2]}/${m[3]}/execute-api/aws4_request`;
+    const scope = `${m[2]}/${m[3]}/${service}/aws4_request`;
     const stringToSign = `AWS4-HMAC-SHA256\n${date}\n${scope}\n${sha(canonical)}`;
-    const key = hmac(hmac(hmac(hmac(`AWS4${credentials.secretAccessKey}`, m[2]), m[3]), 'execute-api'), 'aws4_request');
+    const key = hmac(hmac(hmac(hmac(`AWS4${credentials.secretAccessKey}`, m[2]), m[3]), service), 'aws4_request');
     return timingSafeEqual(hmac(key, stringToSign), Buffer.from(m[5], 'hex'));
   } catch { return false; }
 }

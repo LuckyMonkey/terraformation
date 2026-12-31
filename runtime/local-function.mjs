@@ -29,5 +29,5 @@ process.on('message', async ({ id, event, timeout }) => {
     const start = Date.now();
     const result = await handler(event, { functionName: process.env.AWS_LAMBDA_FUNCTION_NAME, getRemainingTimeInMillis: () => Math.max(0, timeout - (Date.now() - start)) });
     process.send({ id, result: result ?? null });
-  } catch (error) { process.send({ id, error: error?.message ?? String(error) }); }
+  } catch (error) { process.send({ id, error: error?.message ?? String(error), errorType: error?.name ?? 'Error' }); }
 });

@@ -128,3 +128,8 @@ name them in the `--config` file; the first run lists everything it is missing i
 | `users` | confirmed users to seed in a pool, for example `{"Stack/UserPool": [{"email": "user@example.test", "password": "example-password", "attributes": {}}]}`. Existing users are left alone |
 
 Cognito triggers are not called. [`examples/task-board`](examples/task-board/README.md) uses these settings to run a 13-stack production app without AWS.
+
+Mapped Step Functions state machines also run locally. Functions use the SDK's service-specific `AWS_ENDPOINT_URL_SFN`
+setting to reach the loopback JSON endpoint; other services keep their configured endpoint. Executions and their limited
+state-entry history last only for the run. EventBridge rules and schedules do not start machines. See
+[REPORT-0.11](docs/REPORT-0.11.md) for the supported calls and limits.
