@@ -55,6 +55,7 @@ test('a function publishes, matching rules start functions and state machines, e
   let run;
   try {
     run = await runLocal(await x.read()); assert.deepEqual(run.result.unavailable.filter(u => /Paid|Text|Start|Off|Bus|Other/.test(u.resource)), []);
+    assert.deepEqual(run.result.addresses.map(x => x.resource), ['local-api', 'StepFunctions', 'EventBridge']); // the app's own first
     assert.deepEqual(run.result.services, []); // the bus is ours: no warning that calls reach AWS
     const base = find(run, 'local-api'), answer = await (await fetch(base, { method: 'POST', body: JSON.stringify([entry('paid', { sum: 11 }), entry('paid', { sum: 9 }), { Source: 'shop', DetailType: 'paid', Detail: 'no json' }]) })).json();
     assert.equal(answer.status, 200); assert.equal(answer.body.FailedEntryCount, 1); assert.equal(answer.body.Entries[2].ErrorCode, 'MalformedDetail');

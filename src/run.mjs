@@ -370,6 +370,8 @@ export async function runLocal(assembly, config = {}, { signal, seat } = {}) {
       }
       begin = places => { stopTriggers = startTriggers(mappings, config, invoke, places); beginRules(places); };
     }
+    // The app's own addresses first, then those of the services this run stands in for.
+    const inner = x => ['StepFunctions', 'EventBridge', 'Lambda'].includes(x.resource); result.addresses.sort((x, y) => inner(x) - inner(y));
     if (!seat) begin();
     if (!seat) return { result, close: shutdown };
     return { result, close: shutdown, begin, hooks: new Map(plan.hooks.map(h => { const key = `${h.stack}/${h.logicalId}`; return [key, { asked: JSON.stringify(h.properties ?? {}), answer: answers.get(key) }]; })),
