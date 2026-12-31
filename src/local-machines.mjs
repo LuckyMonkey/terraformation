@@ -71,5 +71,5 @@ export async function startMachines(machines, invoke) {
     } catch (error) { send(400, { __type: error.code ?? 'InternalFailure', message: error.message }); }
   });
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
-  return { server, credentials, url: `http://127.0.0.1:${server.address().port}`, stop, running: () => [...executions.values()].some(e => e.status === 'RUNNING') };
+  return { server, credentials, url: `http://127.0.0.1:${server.address().port}`, stop, start: (arn, input) => run('StartExecution', { stateMachineArn: arn, input }), running: () => [...executions.values()].some(e => e.status === 'RUNNING') };
 }

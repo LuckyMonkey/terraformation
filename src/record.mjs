@@ -14,7 +14,7 @@ const LIMITS = { 'AWS::S3::Bucket': 63, 'AWS::SQS::Queue': 80, 'AWS::Lambda::Fun
   'AWS::DynamoDB::Table': 255, 'AWS::DynamoDB::GlobalTable': 255, 'AWS::Logs::LogGroup': 512, 'AWS::StepFunctions::StateMachine': 80 };
 const NAME_PROPERTY = { 'AWS::S3::Bucket': 'BucketName', 'AWS::SQS::Queue': 'QueueName', 'AWS::Lambda::Function': 'FunctionName',
   'AWS::IAM::Role': 'RoleName', 'AWS::DynamoDB::Table': 'TableName', 'AWS::DynamoDB::GlobalTable': 'TableName',
-  'AWS::Logs::LogGroup': 'LogGroupName', 'AWS::Cognito::UserPool': 'UserPoolName', 'AWS::StepFunctions::StateMachine': 'StateMachineName' };
+  'AWS::Logs::LogGroup': 'LogGroupName', 'AWS::Cognito::UserPool': 'UserPoolName', 'AWS::StepFunctions::StateMachine': 'StateMachineName', 'AWS::Events::EventBus': 'Name' };
 
 function stackEnv(stack) {
   const [account, region] = String(stack.environment ?? '').replace(/^aws:\/\//, '').split('/');
@@ -83,6 +83,7 @@ export function deploymentRecord(assembly, options = {}) {
       else if (type === 'AWS::Cognito::UserPoolDomain') { const d = resolver.resolve(props.Domain ?? id, ctx); ref = typeof d === 'string' ? d : generatedName(stack, id, type);
         attrs = { CloudFrontDistribution: `${hash(ref, 14)}.cloudfront.net` }; }
       else if (type === 'AWS::StepFunctions::StateMachine') { const name = ref; ref = `arn:aws:states:${region}:${account}:stateMachine:${name}`; attrs = { Arn: ref, Name: name }; }
+      else if (type === 'AWS::Events::EventBus') { ref = explicit ?? generatedName(stack, id, type); attrs = { Arn: `arn:aws:events:${region}:${account}:event-bus/${ref}`, Name: ref }; }
       else ref = explicit ?? `${id}-${hash(`${stack.name}/${id}`, 12)}`;
       // What a stand-in really answers for an attribute (a database's host and port), given by the target.
       Object.assign(attrs, options.attributes?.[`${stack.name}/${id}`]);

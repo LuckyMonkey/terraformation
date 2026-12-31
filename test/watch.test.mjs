@@ -12,6 +12,9 @@ import { watchLocal } from '../src/watch.mjs';
 import { startTriggers } from '../src/triggers.mjs';
 import { standin } from './standin.mjs';
 
+// A temporary folder of our own: other test files run at the same time and have copies too.
+const own = await fs.mkdtemp(path.join(os.tmpdir(), 'tfm-watch-test-')); process.env.TMPDIR = own;
+test.after(() => fs.rm(own, { recursive: true, force: true }));
 const until = async (check, what = 'condition') => { for (let i = 0; i < 400; i++) { if (await check()) return; await new Promise(r => setTimeout(r, 25)); } assert.fail(`never: ${what}`); };
 const ref = id => ({ Ref: id }), att = (id, a) => ({ 'Fn::GetAtt': [id, a] }), join = (...parts) => ({ 'Fn::Join': ['', parts] });
 // The workers of this process that are alive, from /proc.

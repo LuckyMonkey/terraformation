@@ -126,6 +126,7 @@ name them in the `--config` file; the first run lists everything it is missing i
 | `hooksDone` | custom resources you did by hand, with the attributes they would have answered: `{"Stack/Hook": {"Answer": "x"}}`. Their functions are not called |
 | `environment` | variables to change for every function (`"*"`) or one (`"Stack/Function"`); `null` removes one |
 | `sdk` | a `node_modules` folder that holds `@aws-sdk`. AWS's Node runtimes come with it, so CDK leaves it out of the bundles |
+| `schedules` | `false` turns EventBridge off: no rule or schedule starts anything. Otherwise they run as on AWS, by the real clock |
 | `issuers` | where a token issuer runs locally. Both the route check and a function's own `fetch` for its keys go there; provisioned pools are configured automatically |
 | `users` | confirmed users to seed in a pool, for example `{"Stack/UserPool": [{"email": "user@example.test", "password": "example-password", "attributes": {}}]}`. Existing users are left alone |
 
@@ -133,5 +134,8 @@ Cognito triggers are not called. [`examples/task-board`](examples/task-board/REA
 
 Mapped Step Functions state machines also run locally. Functions use the SDK's service-specific `AWS_ENDPOINT_URL_SFN`
 setting to reach the loopback JSON endpoint; other services keep their configured endpoint. Executions and their limited
-state-entry history last only for the run. EventBridge rules and schedules do not start machines. See
-[REPORT-0.11](docs/REPORT-0.11.md) for the supported calls and limits.
+state-entry history last only for the run. See [REPORT-0.11](docs/REPORT-0.11.md)
+for the supported calls and limits.
+
+EventBridge runs locally too: rules and schedules start functions, state machines and provisioned queues, by the clock or by
+events that functions send with `PutEvents`. See [SCHEDULES](docs/SCHEDULES.md).

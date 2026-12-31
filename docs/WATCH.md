@@ -17,6 +17,7 @@ One line on stderr names each thing that changed, by stack and logical id, never
 | WebSocket connections | closed, clients connect again |
 | Queues | the batch in hand is finished first |
 | Streams | reading goes on at the same place; a batch that was failing is given to the new version |
+| Schedules | `rate` goes on counting; a time that passed during the change is done once |
 | State machines | an execution ends on the definition it started with, but the new version does not know it (DescribeExecution) |
 | Deploy-time hooks | new ones are done. One that was done is not done again; if its properties changed, a line says that you have to start again |
 | Queues, topics, tables, buckets, secrets and user pools that left the template | kept, with what they hold |
