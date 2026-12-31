@@ -33,21 +33,23 @@ export function startTriggers(mappings, config, invoke, places = new Map()) {
             }
             if (!messages.length) { delay = 250; await wait(250); continue; }
             const records = messages.map(x => ({ messageId: x.MessageId, receiptHandle: x.ReceiptHandle, body: x.Body, attributes: x.Attributes ?? {}, messageAttributes: Object.fromEntries(Object.entries(x.MessageAttributes ?? {}).map(([k,v]) => [k, { stringValue: v.StringValue, binaryValue: v.BinaryValue, stringListValues: v.StringListValues ?? [], binaryListValues: v.BinaryListValues ?? [], dataType: v.DataType }])), md5OfBody: x.MD5OfBody, eventSource: 'aws:sqs', eventSourceARN: m.arn, awsRegion: m.region }));
+            const selected = records.filter(record => !m.filters || m.filters.some(({ matches, bodyObject }) => { let body = record.body; if (bodyObject) try { body = JSON.parse(body); } catch { return false; } return matches({ ...record, body }); })); // the others are deleted below, as on AWS
             let failed = new Set();
             try {
-              const response = await invoke(m.function, { Records: records });
+              const response = selected.length ? await invoke(m.function, { Records: selected }) : undefined;
               if (m.partial) {
-                failed = new Set((response?.batchItemFailures ?? []).map(x => x.itemIdentifier));
+                const reported = (response?.batchItemFailures ?? []).map(x => x.itemIdentifier);
                 // As on AWS: an answer naming no message of this batch cannot be trusted, so the whole batch stays.
-                const ids = new Set(messages.map(x => x.MessageId));
-                if ([...failed].some(id => !ids.has(id))) throw Error('unknown itemIdentifier');
+                const ids = new Set(selected.map(x => x.messageId));
+                if (reported.some(id => !ids.has(id))) throw Error('unknown itemIdentifier');
+                failed = new Set(reported);
               }
-            } catch { failed = new Set(messages.map(x => x.MessageId)); }
-            const blocked = new Set();
+            } catch { failed = new Set(selected.map(x => x.messageId)); }
+            const blocked = new Set(), selectedIds = new Set(selected.map(x => x.messageId));
             for (const msg of messages) {
               const group = msg.Attributes?.MessageGroupId;
               if (failed.has(msg.MessageId)) { if (group) blocked.add(group); continue; }
-              if (group && blocked.has(group)) continue;
+              if (group && blocked.has(group) && selectedIds.has(msg.MessageId)) continue;
               await client.call('sqs', 'DeleteMessage', { QueueUrl: m.url, ReceiptHandle: msg.ReceiptHandle });
             }
           } else {
@@ -65,10 +67,11 @@ export function startTriggers(mappings, config, invoke, places = new Map()) {
               let data, left = false;
               try { data = await client.call('streams.dynamodb', 'GetRecords', { ShardIterator: shard.iterator, Limit: m.batchSize }, { signal: polling.signal }); }
               catch (error) { trimmed(shard, error); if (error.code === 'ExpiredIteratorException') shard.iterator = undefined; throw error; }
-              if (data.Records?.length) {
+              const selected = m.filters ? (data.Records ?? []).filter(record => m.filters.some(f => f.matches(record))) : data.Records;
+              if (selected?.length) {
                 let failures = 0;
                 while (true) {
-                  try { await invoke(m.function, { Records: data.Records }); break; }
+                  try { await invoke(m.function, { Records: selected }); break; }
                   catch { if (stopped) { left = true; break; } if (failures++ >= m.retries) { console.error(`${m.name}: stream batch dropped after retry limit`); break; } await wait(Math.min(1000, 100 * 2 ** Math.min(failures, 4))); }
                 }
               }
