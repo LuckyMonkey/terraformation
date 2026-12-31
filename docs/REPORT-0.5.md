@@ -29,3 +29,9 @@ $ tail -12 /tmp/tfm05-verified.log
 # duration_ms 9991.444679
 $ git diff --check
 ```
+
+## Added in review (30 December 2026)
+
+- The real `@aws-sdk/client-apigatewaymanagementapi` was run against the gateway on Node 24: sending, asking about and closing a connection work, a wrong secret and a session token get `ForbiddenException`, a closed connection gets `GoneException`.
+- That run found one fault: an id with an escaped slash was not found. The path is now split before it is decoded, and a test holds it.
+- The suite is 53 tests and passes on Node 24.
