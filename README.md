@@ -98,3 +98,14 @@ a bucket notification that calls a function, hooks of both kinds, and state mach
 
 Phase 5 (AWS-signed WebSocket management requests and their limits) is described in `docs/REPORT-0.5.md`. Phase 4 is described in `docs/REPORT-0.4.md`. Phase 3 (hooks, state machines,
 `apply --dry-run`) is covered in `docs/REPORT-0.3.md`; `docs/REPORT-0.2.md` covers adapter descriptions.
+
+## Experimental local run
+
+`terraformation run fixtures/local` starts the local fixture on loopback and prints a table. Add `--json` for a
+single JSON line. Stop it with Ctrl-C or SIGTERM. `--config file.json` accepts a JSON object such as
+`{"AWS_ENDPOINT_URL":"http://127.0.0.1:4566","ports":{"local-api":8080}}`; omitted ports are chosen by the OS.
+The endpoint is passed to functions, but Terraformation does not create or emulate AWS services. Service-use reports
+identify their environment, IAM policy, and SDK bundle signals; they are heuristic. Function code and dependencies
+must already be present in `asset.<hash>` folders. Assets are checked and copied for each run; supported Node versions
+restrict child filesystem reads to those copies. This is not a security boundary for untrusted code. This command is experimental:
+see [the 0.6 report](docs/REPORT-0.6.md) for the verified behavior and important gaps before using it.
