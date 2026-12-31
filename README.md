@@ -108,4 +108,4 @@ The endpoint is passed to functions, but Terraformation does not create or emula
 identify their environment, IAM policy, and SDK bundle signals; they are heuristic. Function code and dependencies
 must already be present in `asset.<hash>` folders. Assets are checked and copied for each run; supported Node versions
 restrict child filesystem reads to those copies. This is not a security boundary for untrusted code. This command is experimental:
-see [the 0.6 report](docs/REPORT-0.6.md) for the verified behavior and important gaps before using it.
+see [the 0.7 report](docs/REPORT-0.7.md) for the verified behavior and important gaps before using it. A small signed-in app is in [examples/notes](examples/notes/README.md).

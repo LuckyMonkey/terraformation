@@ -11,6 +11,7 @@ import { phase2 } from './targets/phase2.mjs';
 import { phase3 } from './targets/phase3.mjs';
 import { runHooks } from '../runtime/hook-runner.mjs';
 import { startGateway } from '../runtime/websocket-gateway.mjs';
+import { jwtVerifier, corsHeaders } from './local-http.mjs';
 
 const worker = fileURLToPath(new URL('../runtime/local-function.mjs', import.meta.url));
 const limit = 6 * 1024 * 1024;
@@ -27,6 +28,7 @@ export async function runLocal(assembly, config = {}, { signal } = {}) {
   const resources = new Map(assembly.stacks.flatMap(s => Object.entries(s.template.Resources ?? {}).map(([id, r]) => [`${s.name}/${id}`, r])));
   const workloads = new Map(plan.workloads.filter(w => w.kind === 'lambda').map(w => [w.name, w]));
   const transforms = new Map();
+  const verifyJwt = jwtVerifier(config.issuers);
   const fill = value => {
     if (typeof value === 'string') {
       let result = value.replace(/\$\{tfm:([^}]+)\}/g, (whole, token) => {
@@ -140,11 +142,25 @@ export async function runLocal(assembly, config = {}, { signal } = {}) {
     // Validate the hook dependency graph, including the environments of hook handlers.
     const hookByKey = new Map(plan.hooks.map(h => [`${h.stack}/${h.logicalId}`, h]));
     const refs = value => [...JSON.stringify(value ?? '').matchAll(/\$\{tfm:([^}]+)\}|__TFM_HOOK_([0-9a-f]+)__/g)].map(m => m[1] ?? Buffer.from(m[2], 'hex').toString());
-    for (const w of workloads.values()) for (const ref of refs(w.environment)) {
-      const dot = ref.indexOf('.', ref.lastIndexOf('/')), key = dot < 0 ? ref : ref.slice(0, dot);
-      if (!resources.has(key)) throw Error(`${w.stack}/${w.logicalId}: unresolved reference ${ref}`);
-      const type = resources.get(key).Type, attr = dot < 0 ? '' : ref.slice(dot + 1);
-      if (type === 'AWS::Lambda::Function' && attr && attr !== 'Arn' || type === 'AWS::Lambda::Url' && attr !== 'FunctionUrl' || type === 'AWS::ApiGatewayV2::Api' && attr && attr !== 'ApiEndpoint') throw Error(`${w.stack}/${w.logicalId}: unresolved reference ${ref}`);
+    const validateRefs = (owner, value, gateway = false) => {
+      for (const ref of refs(value)) {
+        const dot = ref.indexOf('.', ref.lastIndexOf('/')), key = dot < 0 ? ref : ref.slice(0, dot), attr = dot < 0 ? '' : ref.slice(dot + 1);
+        const type = resources.get(key)?.Type;
+        const stack = assembly.stacks.find(s => key.startsWith(`${s.name}/`));
+        const entry = stack && record.stacks.find(s => s.StackName === (stack.properties.stackName ?? stack.name)).Resources.find(r => r.LogicalResourceId === key.slice(stack.name.length + 1));
+        const gatewayResource = gateway && (type?.startsWith('AWS::ApiGatewayV2::') || ['AWS::Cognito::UserPool', 'AWS::Cognito::UserPoolClient', 'AWS::Cognito::UserPoolDomain'].includes(type));
+        const valid = hookByKey.has(key) ? !!attr : type === 'AWS::Lambda::Function' ? !attr || attr === 'Arn' : type === 'AWS::Lambda::Url' ? attr === 'FunctionUrl' : type === 'AWS::ApiGatewayV2::Api' ? !attr || attr === 'ApiEndpoint' : gatewayResource ? !attr || Object.hasOwn(entry?.Attributes ?? {}, attr) : false;
+        if (!valid) throw Error(`${owner}: unresolved reference ${ref}`);
+      }
+    };
+    for (const w of workloads.values()) validateRefs(`${w.stack}/${w.logicalId}`, w.environment);
+    for (const stack of assembly.stacks) for (const [id, resource] of Object.entries(stack.template.Resources ?? {})) {
+      if (resource.Type.startsWith('AWS::ApiGatewayV2::') || resource.Type === 'AWS::Lambda::Url') validateRefs(`${stack.name}/${id}`, plan.resolver.resolve(resource.Properties ?? {}, plan.resolver.ctx(stack, id)), true);
+    }
+    for (const h of plan.hooks) {
+      const stack = assembly.stacks.find(s => s.name === h.stack), raw = resources.get(`${h.stack}/${h.logicalId}`);
+      validateRefs(`${h.stack}/${h.logicalId}`, plan.resolver.resolve(raw.Properties ?? {}, plan.resolver.ctx(stack, h.logicalId)));
+      validateRefs(`${h.stack}/${h.logicalId}`, h.properties);
     }
     const deps = new Map();
     for (const h of plan.hooks) {
@@ -172,8 +188,22 @@ export async function runLocal(assembly, config = {}, { signal } = {}) {
       }
       result.addresses.push({ resource: api.name, address: address(gateway.server).replace('http:', 'ws:') + '/' + (api.stages?.[0] === '$default' ? '' : api.stages?.[0] ?? '') });
     }
+    // Recover original route authorization properties without changing the plan output.
+    const properties = (stack, id, resource) => record.fill(plan.resolver.resolve(resource.Properties ?? {}, plan.resolver.ctx(stack, id)));
+    const all = assembly.stacks.flatMap(stack => Object.entries(stack.template.Resources ?? {}).map(([id, resource]) => ({ stack, id, resource })));
+    const physical = item => record.stacks.find(s => s.StackName === (item.stack.properties.stackName ?? item.stack.name)).Resources.find(r => r.LogicalResourceId === item.id).PhysicalResourceId;
+    const authorizers = new Map(all.filter(x => x.resource.Type === 'AWS::ApiGatewayV2::Authorizer').map(x => [physical(x), properties(x.stack, x.id, x.resource)]));
+    for (const item of all.filter(x => x.resource.Type === 'AWS::ApiGatewayV2::Route')) {
+      const p = properties(item.stack, item.id, item.resource), api = plan.apis.find(a => a.protocol === 'HTTP' && a.endpoint && a.endpoint.includes(`://${p.ApiId}.`));
+      const route = api?.routes.find(r => r.routeKey === p.RouteKey); if (!route) continue;
+      const auth = authorizers.get(p.AuthorizerId);
+      if (p.AuthorizationType === 'AWS_IAM' || p.AuthorizationType === 'CUSTOM') route.authorization = { type: 'unsupported' };
+      else if (p.AuthorizationType === 'JWT' || auth?.AuthorizerType === 'JWT') route.authorization = auth?.AuthorizerType === 'JWT' ? { type: 'jwt', issuer: auth.JwtConfiguration?.Issuer, audience: auth.JwtConfiguration?.Audience ?? [], identitySource: auth.IdentitySource ?? [], scopes: p.AuthorizationScopes ?? [] } : { type: 'unsupported' };
+      else if (p.AuthorizationType && p.AuthorizationType !== 'NONE') route.authorization = { type: 'unsupported' };
+      if (route.authorization && route.authorization.type !== 'jwt') unavailable.push({ resource: `${item.stack.name}/${item.id}`, reason: `authorization ${p.AuthorizationType ?? auth?.AuthorizerType ?? 'unknown'} is not supported` });
+    }
     for (const api of plan.apis.filter(a => a.protocol === 'HTTP')) {
-      const server = http.createServer((req, res) => void handleHttp(req, res, api.routes, invoke)); await listen(server, config.ports?.[api.name] ?? 0); servers.push(server);
+      const server = http.createServer((req, res) => void handleHttp(req, res, api.routes, invoke, api.cors, verifyJwt)); await listen(server, config.ports?.[api.name] ?? 0); servers.push(server);
       transforms.set(api.endpoint, address(server)); result.addresses.push({ resource: api.name, address: address(server) });
     }
     for (const stack of assembly.stacks) for (const [id, resource] of Object.entries(stack.template.Resources ?? {})) if (resource.Type === 'AWS::Lambda::Url') {
@@ -222,20 +252,34 @@ export function findRoute(routes, method, pathname) {
 // The media types API Gateway hands over as text; everything else is base64.
 const textual = type => /^(?:text\/|application\/(?:json|javascript|xml|x-www-form-urlencoded|[^;]*\+(?:json|xml)))/i.test(type ?? 'text/plain');
 
-async function handleHttp(req, res, routes, invoke) {
+async function handleHttp(req, res, routes, invoke, cors, verifyJwt) {
+  const preflight = req.method === 'OPTIONS' && !!req.headers.origin && !!req.headers['access-control-request-method'];
+  const corsResult = corsHeaders(cors, req, preflight);
+  if (cors) { for (const [key, value] of Object.entries(corsResult)) res.setHeader(key, value); }
+  if (cors && preflight) { res.writeHead(204).end(); return; }
   try {
     const chunks = []; let size = 0;
     for await (const chunk of req) { size += chunk.length; if (size > limit) { res.writeHead(413).end(); return; } chunks.push(chunk); }
     const raw = req.url.split('?'), pathname = raw[0], query = raw.slice(1).join('?');
     const found = findRoute(routes, req.method, pathname), route = found?.route;
     if (!route) { res.writeHead(404).end(); return; }
-    if (route.authorization || !route.workload) { res.writeHead(403).end(); return; }
+    let jwt;
+    if (route.authorization) {
+      if (route.authorization.type !== 'jwt') { res.writeHead(403).end(); return; }
+      const result = await verifyJwt(route.authorization, req, query);
+      if (result.status) {
+        const refused = result.status === 401; // clients read both: the header says how to sign in, the body is what API Gateway sends
+        res.writeHead(result.status, { 'content-type': 'application/json', ...(refused ? { 'www-authenticate': 'Bearer' } : {}) }).end(JSON.stringify({ message: refused ? 'Unauthorized' : 'Forbidden' })); return;
+      }
+      jwt = result.jwt;
+    }
+    if (!route.workload) { res.writeHead(403).end(); return; }
     const body = Buffer.concat(chunks), plain = textual(req.headers['content-type']), headers = { ...req.headers }, cookies = headers.cookie?.split(/;\s*/); delete headers.cookie;
     const queryStringParameters = {}; for (const [key, value] of new URLSearchParams(query)) queryStringParameters[key] = Object.hasOwn(queryStringParameters, key) ? `${queryStringParameters[key]},${value}` : value;
-    const event = { version: '2.0', routeKey: route.routeKey, rawPath: pathname, rawQueryString: query, ...(query ? { queryStringParameters } : {}), headers, ...(cookies ? { cookies } : {}), ...(found.pathParameters ? { pathParameters: found.pathParameters } : {}), requestContext: { requestId: randomUUID(), http: { method: req.method, path: pathname, protocol: `HTTP/${req.httpVersion}`, sourceIp: req.socket.remoteAddress, userAgent: headers['user-agent'] ?? '' } }, ...(body.length ? { body: body.toString(plain ? 'utf8' : 'base64') } : {}), isBase64Encoded: body.length > 0 && !plain };
+    const event = { version: '2.0', routeKey: route.routeKey, rawPath: pathname, rawQueryString: query, ...(query ? { queryStringParameters } : {}), headers, ...(cookies ? { cookies } : {}), ...(found.pathParameters ? { pathParameters: found.pathParameters } : {}), requestContext: { requestId: randomUUID(), ...(jwt ? { authorizer: { jwt } } : {}), http: { method: req.method, path: pathname, protocol: `HTTP/${req.httpVersion}`, sourceIp: req.socket.remoteAddress, userAgent: headers['user-agent'] ?? '' } }, ...(body.length ? { body: body.toString(plain ? 'utf8' : 'base64') } : {}), isBase64Encoded: body.length > 0 && !plain };
     const answer = await invoke(route.workload, event); const value = answer && typeof answer === 'object' && answer.statusCode !== undefined ? answer // without a statusCode the whole answer is the body, as JSON
       : { statusCode: 200, headers: { 'content-type': 'application/json' }, body: typeof answer === 'string' ? answer : JSON.stringify(answer ?? null) };
-    const responseHeaders = { ...(value.headers ?? {}) }; if (value.cookies) responseHeaders['set-cookie'] = value.cookies;
+    const responseHeaders = { ...(value.headers ?? {}) }; if (cors) { for (const key of Object.keys(responseHeaders)) if (key.toLowerCase().startsWith('access-control-')) delete responseHeaders[key]; Object.assign(responseHeaders, corsResult); } if (value.cookies) responseHeaders['set-cookie'] = value.cookies;
     res.writeHead(value.statusCode ?? 200, responseHeaders); res.end(value.body == null ? '' : Buffer.from(String(value.body), value.isBase64Encoded ? 'base64' : 'utf8'));
   } catch (e) { if (!res.headersSent) res.writeHead(502); res.end('Function invocation failed'); console.error(e.message); }
 }
