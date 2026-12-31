@@ -102,7 +102,9 @@ Phase 5 (AWS-signed WebSocket management requests and their limits) is described
 ## Experimental local run
 
 `terraformation run fixtures/local` starts the local fixture on loopback and prints a table. Add `--json` for a
-single JSON line. Stop it with Ctrl-C or SIGTERM. `--config file.json` accepts a JSON object such as
+single JSON line. Stop it with Ctrl-C or SIGTERM. With `--watch`, a change of the
+assembly (say, from `cdk watch` or a new `cdk synth`) starts a second run beside the first, and the same addresses lead to
+it once it works; if it does not start, the old one goes on. See `docs/WATCH.md`. `--config file.json` accepts a JSON object such as
 `{"AWS_ENDPOINT_URL":"http://127.0.0.1:4566","ports":{"local-api":8080}}`; omitted ports are chosen by the OS.
 The endpoint is passed to functions, but Terraformation does not create or emulate AWS services. Service-use reports
 identify their environment, IAM policy, and SDK bundle signals; they are heuristic. Function code and dependencies

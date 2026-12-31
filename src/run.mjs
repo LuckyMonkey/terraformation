@@ -24,19 +24,17 @@ const listen = (server, port = 0) => new Promise((resolve, reject) => { server.o
 const close = server => new Promise(resolve => { server.close(resolve); server.closeAllConnections?.(); });
 const address = server => `http://127.0.0.1:${server.address().port}`;
 
-export async function runLocal(assembly, config = {}, { signal } = {}) {
+// `seat` is only for --watch (src/watch.mjs): it owns the addresses, so that one run can take them over from another.
+export async function runLocal(assembly, config = {}, { signal, seat } = {}) {
   if (config.provision === true) validateLocalEndpoint(config);
   const plan = mapFridge(assembly), record = deploymentRecord(assembly);
   phase2(plan, record); phase3(plan, record);
   const given = givenValues(config.values);
-  const children = new Set(), generations = new Map(), revisions = new Map(), replacements = new Set(), servers = [], gateways = [], answers = new Map(), unavailable = [];
+  const children = new Map(), starts = new Map(), servers = [], gateways = [], answers = new Map(), unavailable = [];
   const tempRoot = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'tfm-run-'))); // not beside the caller's package.json: it would decide how the copies load
-  let sdk, stopping = false, shutdownPromise, stopTriggers, machines, serial = 0;
+  let sdk, stopping = false, shutdownPromise, stopTriggers, machines, serial = 0, active = 0;
   const resources = new Map(assembly.stacks.flatMap(s => Object.entries(s.template.Resources ?? {}).map(([id, r]) => [`${s.name}/${id}`, r])));
   const workloads = new Map(plan.workloads.filter(w => w.kind === 'lambda').map(w => [w.name, w]));
-  // Long-lived listeners consult this table at dispatch time. Replacing an entry
-  // does not change the route or definition already selected by a request.
-  const current = { workloads, apis: new Map(plan.apis.map(api => [api.name, api])), machines: plan.machines, mappings: new Map() };
   // Hooks the caller has done by hand, with what each would have answered. Their functions are not called.
   for (const [key, data] of Object.entries(object(config.hooksDone, 'hooksDone'))) {
     const at = plan.hooks.findIndex(h => `${h.stack}/${h.logicalId}` === key);
@@ -78,58 +76,54 @@ export async function runLocal(assembly, config = {}, { signal } = {}) {
     if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, fill(v)]));
     return value;
   };
-  const stopChild = child => { if (!child || child.exitCode !== null || child.signalCode !== null || child.killed) return; try { process.kill(-child.pid, 'SIGKILL'); child.killed = true; } catch (error) { if (error.code !== 'ESRCH') throw error; } };
-  const gone = child => Boolean(child) && (child.killed || !child.connected); // one that was just stopped can look connected for a moment
-  const retire = generation => { if (generation) { generation.retired = true; if (!generation.active) stopChild(generation.child); } };
+  const stopChild = child => { if (!child || child.exitCode !== null || child.signalCode !== null) return; for (const [name, active] of children) if (active === child) children.delete(name); try { process.kill(-child.pid, 'SIGKILL'); } catch (error) { if (error.code !== 'ESRCH') throw error; } };
   const shutdown = async () => {
     if (shutdownPromise) return shutdownPromise;
-    stopping = true;
     shutdownPromise = (async () => {
-      machines?.stop();
-      if (stopTriggers) await stopTriggers();
-      for (const child of children) stopChild(child);
-      await Promise.allSettled([...replacements]);
-      const running = [...children]; for (const child of running) stopChild(child);
-      await Promise.allSettled([...gateways.map(g => g.close()), ...servers.map(close), ...running.map(c => new Promise(r => { if (c.exitCode !== null || c.signalCode !== null) r(); else c.once('exit', r); }))]);
-      await fs.rm(tempRoot, { recursive: true, force: true });
+    stopping = true;
+    machines?.stop();
+    if (stopTriggers) await stopTriggers();
+    const running = [...children.values()]; for (const child of running) stopChild(child);
+    await Promise.allSettled([...gateways.map(g => g.close()), ...servers.map(close), ...running.map(c => new Promise(r => { if (c.exitCode !== null || c.signalCode !== null) r(); else c.once('exit', r); }))]);
+    await fs.rm(tempRoot, { recursive: true, force: true });
+    signal?.removeEventListener('abort', shutdown);
     })();
     return shutdownPromise;
   };
-  signal?.addEventListener('abort', () => { void shutdown(); }, { once: true });
-  const startGeneration = (name, w) => {
-    const gen = { w, active: 0, retired: false, child: null };
-    gen.ready = (async () => {
-      if (stopping) throw Error('run is stopping');
+  signal?.addEventListener('abort', shutdown, { once: true });
+  const invoke = async (name, event, options = {}) => { active++; try { return await invokeNow(name, event, options); } finally { active--; } };
+  // Serves one address: with a server of this run, or on the one that --watch keeps.
+  const serve = async (name, port, handler) => {
+    if (seat) return seat.http(name, port, handler);
+    const server = http.createServer(handler); await listen(server, port); servers.push(server);
+    return address(server);
+  };
+  const invokeNow = async (name, event, options) => {
+    if (stopping) throw Error('run is stopping');
+    const w = workloads.get(name); if (!w || !w.localAsset) throw Error(`${name}: function unavailable`);
+    let child = children.get(name);
+    if (starts.has(name)) { await starts.get(name); child = children.get(name); }
+    if (!child || !child.connected) {
+      // As on AWS, a function always has a region and credentials. The keys are placeholders, for a local stand-in only.
       const region = plan.resolver.pseudo('AWS::Region', { stack: w.stack });
-      const env = { AWS_REGION: region, AWS_DEFAULT_REGION: region, ...((config.AWS_ENDPOINT_URL || machines) ? { AWS_ACCESS_KEY_ID: 'test-key', AWS_SECRET_ACCESS_KEY: 'test-secret' } : {}), ...Object.fromEntries(Object.entries(fill(w.environment ?? {})).map(([k,v]) => [k, String(v)])) };
+      const env = { AWS_REGION: region, AWS_DEFAULT_REGION: region, ...((config.AWS_ENDPOINT_URL || machines) ? { AWS_ACCESS_KEY_ID: 'test-key', AWS_SECRET_ACCESS_KEY: 'test-secret' } : {}), ...Object.fromEntries(Object.entries(fill(w.environment)).map(([k,v]) => [k, String(v)])) };
       Object.assign(env, w.localSecrets ?? {}, { TFM_TASK_ROOT: w.localAsset, TFM_HANDLER: w.handler, ...(Object.keys(config.issuers).length ? { TFM_ISSUERS: JSON.stringify(config.issuers) } : {}), AWS_LAMBDA_FUNCTION_NAME: w.functionName });
       if (config.AWS_ENDPOINT_URL) env.AWS_ENDPOINT_URL = String(config.AWS_ENDPOINT_URL);
       if (machines) env.AWS_ENDPOINT_URL_SFN = machines.url;
-      const child = gen.child = fork(w.localWorker, [], { cwd: w.localAsset, env, execArgv: process.allowedNodeEnvironmentFlags.has('--permission') ? ['--permission', `--allow-fs-read=${w.localAsset}`, ...(sdk ? [`--allow-fs-read=${sdk}`, `--allow-fs-read=${path.join(tempRoot, 'node_modules')}`] : []), ...(process.allowedNodeEnvironmentFlags.has('--allow-net') ? ['--allow-net'] : [])] : [], detached: true, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] }); children.add(child); child.setMaxListeners(0);
+      child = fork(w.localWorker, [], { cwd: w.localAsset, env, execArgv: process.allowedNodeEnvironmentFlags.has('--permission') ? ['--permission', `--allow-fs-read=${w.localAsset}`, ...(sdk ? [`--allow-fs-read=${sdk}`, `--allow-fs-read=${path.join(tempRoot, 'node_modules')}`] : []), ...(process.allowedNodeEnvironmentFlags.has('--allow-net') ? ['--allow-net'] : [])] : [], detached: true, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] }); children.set(name, child); child.setMaxListeners(0); // one listener per request in flight
       for (const stream of [child.stdout, child.stderr]) logLines(stream, name, redact);
-      child.once('exit', (code, signal) => { try { process.kill(-child.pid, 'SIGKILL'); } catch {} children.delete(child); if (generations.get(name) === gen) generations.delete(name); if (!stopping && !gen.retired) console.error(`${name}: function process exited (${signal ?? code}); it will restart on the next call`); });
-      await new Promise((resolve, reject) => { const timer = setTimeout(() => { cleanup(); stopChild(child); reject(Error('startup timed out')); }, w.timeout * 1000); const onMessage = m => { if (m.ready) { cleanup(); resolve(); } }; const onExit = () => { cleanup(); reject(Error('function failed to start')); }; const onError = () => { cleanup(); reject(Error('function failed to start')); }; const cleanup = () => { clearTimeout(timer); child.off('message', onMessage); child.off('exit', onExit); child.off('error', onError); }; child.on('message', onMessage); child.once('exit', onExit); child.once('error', onError); });
-    })();
-    return gen;
-  };
-  const invoke = async (name, event, options = {}) => {
-    if (stopping) throw Error('run is stopping');
-    const w = current.workloads.get(name); if (!w || !w.localAsset) throw Error(`${name}: function unavailable`);
-    let gen = generations.get(name);
-    if (!gen || gen.w !== w || gone(gen.child)) { gen = startGeneration(name, w); generations.set(name, gen); }
-    gen.active++;
-    try {
-      await gen.ready;
-      if (stopping) throw Error('run is stopping');
-      const child = gen.child, id = ++serial, timeout = Math.min(w.timeout, options.timeoutSeconds ?? Infinity) * 1000;
-      return await new Promise((resolve, reject) => {
-        const timer = setTimeout(() => { cleanup(); stopChild(child); reject(Object.assign(Error(`${name}: timed out`), { name: 'States.Timeout' })); }, timeout);
-        const cleanup = () => { clearTimeout(timer); child.off('message', message); child.off('exit', exited); };
-        const message = m => { if (m.id !== id) return; cleanup(); if (m.error) { console.error(`[${name}] ${redact(m.error)}`); reject(Object.assign(Error(`${name}: function returned an error`), { name: m.errorType ?? 'Error' })); } else resolve(m.result); };
-        const exited = () => { cleanup(); reject(Error(`${name}: function crashed`)); };
-        child.on('message', message); child.once('exit', exited); child.send({ id, event, timeout }, e => { if (e) { cleanup(); reject(e); } });
-      });
-    } catch (error) { if (generations.get(name) === gen && (!gen.child || gone(gen.child))) generations.delete(name); throw error; } finally { gen.active--; if (gen.retired && !gen.active) stopChild(gen.child); }
+      child.once('exit', (code, signal) => { try { process.kill(-child.pid, 'SIGKILL'); } catch {} if (children.get(name) === child) children.delete(name); if (!stopping) console.error(`${name}: function process exited (${signal ?? code}); it will restart on the next call`); });
+      const ready = new Promise((resolve, reject) => { const timer = setTimeout(() => { cleanup(); stopChild(child); reject(Error(`${name}: startup timed out`)); }, w.timeout * 1000); const onMessage = m => { if (m.ready) { cleanup(); resolve(); } }; const onExit = () => { cleanup(); reject(Error(`${name}: function failed to start`)); }; const onError = error => { cleanup(); reject(error); }; const cleanup = () => { clearTimeout(timer); child.off('message', onMessage); child.off('exit', onExit); child.off('error', onError); }; child.on('message', onMessage); child.once('exit', onExit); child.once('error', onError); });
+      starts.set(name, ready); try { await ready; } finally { starts.delete(name); }
+    }
+    const id = ++serial, timeout = Math.min(w.timeout, options.timeoutSeconds ?? Infinity) * 1000;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { cleanup(); stopChild(child); reject(Object.assign(Error(`${name}: timed out`), { name: 'States.Timeout' })); }, timeout);
+      const cleanup = () => { clearTimeout(timer); child.off('message', message); child.off('exit', exited); };
+      const message = m => { if (m.id !== id) return; cleanup(); if (m.error) { console.error(`[${name}] ${redact(m.error)}`); reject(Object.assign(Error(`${name}: function returned an error`), { name: m.errorType ?? 'Error' })); } else resolve(m.result); };
+      const exited = () => { cleanup(); reject(Error(`${name}: function crashed`)); };
+      child.on('message', message); child.once('exit', exited); child.send({ id, event, timeout }, e => { if (e) { cleanup(); reject(e); } });
+    });
   };
   try {
     const root = await fs.realpath(assembly.directory);
@@ -139,8 +133,11 @@ export async function runLocal(assembly, config = {}, { signal } = {}) {
       if (path.basename(sdk) !== 'node_modules' || !(await fs.stat(path.join(sdk, '@aws-sdk')).catch(() => null))?.isDirectory()) throw Error('config sdk must be a folder named node_modules that holds @aws-sdk');
       await fs.symlink(sdk, path.join(tempRoot, 'node_modules'));
     }
-    let copySerial = 0;
-    const prepare = async w => {
+    for (const w of workloads.values()) {
+      const raw = resources.get(`${w.stack}/${w.logicalId}`), p = plan.resolver.resolve(raw.Properties ?? {}, plan.resolver.ctx(w.stack, w.logicalId));
+      w.timeout = Number(p.Timeout ?? 3); w.functionName = record.stacks.find(s => s.StackName === (assembly.stacks.find(st => st.name === w.stack).properties.stackName ?? w.stack)).Resources.find(r => r.LogicalResourceId === w.logicalId).PhysicalResourceId;
+      if (!/^nodejs\d+\.x$/.test(w.runtime ?? '')) { unavailable.push({ resource: `${w.stack}/${w.logicalId}`, reason: `unsupported runtime ${w.runtime}` }); continue; }
+      try {
         if (!w.asset || path.isAbsolute(w.asset)) throw Error('invalid asset path');
         const asset = await fs.realpath(path.resolve(root, w.asset.startsWith('asset.') ? w.asset : `asset.${w.asset}`));
         if (!asset.startsWith(root + path.sep) || !(await fs.stat(asset)).isDirectory()) throw Error('asset folder is outside assembly or is not a directory');
@@ -164,17 +161,12 @@ export async function runLocal(assembly, config = {}, { signal } = {}) {
           }
         };
         await validate(asset);
-        const copy = path.join(tempRoot, 'generation-' + (++copySerial));
+        const copy = path.join(tempRoot, String(workloads.size) + '-' + w.name);
         await fs.cp(asset, copy, { recursive: true, dereference: true });
         w.localWorker = path.join(copy, '.tfm-worker.mjs');
         await fs.copyFile(worker, w.localWorker);
         w.localAsset = copy;
-    };
-    for (const w of workloads.values()) {
-      const raw = resources.get(`${w.stack}/${w.logicalId}`), p = plan.resolver.resolve(raw.Properties ?? {}, plan.resolver.ctx(w.stack, w.logicalId));
-      w.timeout = Number(p.Timeout ?? 3); w.functionName = record.stacks.find(s => s.StackName === (assembly.stacks.find(st => st.name === w.stack).properties.stackName ?? w.stack)).Resources.find(r => r.LogicalResourceId === w.logicalId).PhysicalResourceId;
-      if (!/^nodejs\d+\.x$/.test(w.runtime ?? '')) { unavailable.push({ resource: `${w.stack}/${w.logicalId}`, reason: `unsupported runtime ${w.runtime}` }); continue; }
-      try { await prepare(w); } catch (e) { unavailable.push({ resource: `${w.stack}/${w.logicalId}`, reason: `asset unavailable: ${e.message}` }); }
+      } catch (e) { unavailable.push({ resource: `${w.stack}/${w.logicalId}`, reason: `asset unavailable: ${e.message}` }); }
     }
     const rows = plan.rows.filter(r => r.outcome === 'not-mapped').map(r => ({ resource: `${r.stack}/${r.logicalId}`, reason: r.detail }));
     unavailable.push(...rows.filter(r => resources.get(r.resource)?.Type !== 'AWS::Lambda::Url'));
@@ -254,7 +246,7 @@ export async function runLocal(assembly, config = {}, { signal } = {}) {
       result.provision = { created: provisionResult.created, existing: provisionResult.existing, unavailable, retainedOnExit: true };
       unavailable.push(...provisionResult.unavailable);
     }
-    if (plan.machines.length) { machines = await startMachines(() => current.machines, invoke); servers.push(machines.server); result.addresses.push({ resource: 'StepFunctions', address: machines.url }); }
+    if (plan.machines.length) { machines = await startMachines(plan.machines, invoke); servers.push(machines.server); result.addresses.push({ resource: 'StepFunctions', address: await seat?.tcp('StepFunctions', 0, machines.url) ?? machines.url }); }
     const deps = new Map();
     for (const h of plan.hooks) {
       const key = `${h.stack}/${h.logicalId}`, dependencies = new Set((h.dependsOn ?? []).map(id => `${h.stack}/${id}`));
@@ -273,14 +265,15 @@ export async function runLocal(assembly, config = {}, { signal } = {}) {
     for (const api of plan.apis.filter(a => a.protocol === 'WEBSOCKET')) {
       const credentials = { accessKeyId: randomBytes(16).toString('hex'), secretAccessKey: randomBytes(32).toString('hex'), region: plan.websocketCallbacks.find(c => c.secret === `${api.gateway}-auth`)?.region ?? 'us-east-1' };
       machines?.credentials.push(credentials);
-      const gateway = await startGateway(api, { credentials, invoke, getApi: () => current.apis.get(api.name), host: '127.0.0.1', port: config.ports?.[api.name] ?? 0, managementPort: 0 }); gateways.push(gateway);
+      const gateway = await startGateway(api, { credentials, invoke, host: '127.0.0.1', port: seat ? 0 : config.ports?.[api.name] ?? 0, managementPort: 0 }); gateways.push(gateway);
+      const front = await seat?.tcp(api.name, config.ports?.[api.name] ?? 0, address(gateway.server)) ?? address(gateway.server);
       const callback = plan.websocketCallbacks.find(c => c.secret === `${api.gateway}-auth`), management = address(gateway.management);
-      transforms.set(callback.from, management); transforms.set(api.endpoint, address(gateway.server).replace('http:', 'ws:'));
+      transforms.set(callback.from, management); transforms.set(api.endpoint, front.replace('http:', 'ws:'));
       for (const w of workloads.values()) if (Object.values(record.fill(w.environment)).some(v => typeof v === 'string' && v.startsWith(callback.from))) {
         if (w.localSecrets || ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY'].some(k => Object.hasOwn(w.environment, k))) { w.localAsset = null; unavailable.push({ resource: `${w.stack}/${w.logicalId}`, reason: 'conflicting WebSocket management credentials' }); const entry = result.functions.find(f => f.workload === w.name); entry.available = false; continue; }
         w.localSecrets = { AWS_ACCESS_KEY_ID: credentials.accessKeyId, AWS_SECRET_ACCESS_KEY: credentials.secretAccessKey, ...(!Object.hasOwn(w.environment, 'AWS_REGION') ? { AWS_REGION: credentials.region } : {}) };
       }
-      result.addresses.push({ resource: api.name, address: address(gateway.server).replace('http:', 'ws:') + '/' + (api.stages?.[0] === '$default' ? '' : api.stages?.[0] ?? '') });
+      result.addresses.push({ resource: api.name, address: front.replace('http:', 'ws:') + '/' + (api.stages?.[0] === '$default' ? '' : api.stages?.[0] ?? '') });
     }
     // Recover original route authorization properties without changing the plan output.
     for (const stack of assembly.stacks) for (const [id, resource] of Object.entries(stack.template.Resources ?? {})) if (['AWS::Events::Rule', 'AWS::Scheduler::Schedule'].includes(resource.Type)) {
@@ -304,18 +297,24 @@ export async function runLocal(assembly, config = {}, { signal } = {}) {
       if (route.authorization && route.authorization.type !== 'jwt') unavailable.push({ resource: `${item.stack.name}/${item.id}`, reason: `authorization ${p.AuthorizationType ?? auth?.AuthorizerType ?? 'unknown'} is not supported` });
     }
     for (const api of plan.apis.filter(a => a.protocol === 'HTTP')) {
-      const server = http.createServer((req, res) => { const selected = current.apis.get(api.name); if (!selected) { res.writeHead(404).end(); return; } void handleHttp(req, res, selected.routes, invoke, selected.cors, verifyJwt); }); await listen(server, config.ports?.[api.name] ?? 0); servers.push(server);
-      transforms.set(api.endpoint, address(server)); result.addresses.push({ resource: api.name, address: address(server) });
+      const at = await serve(api.name, config.ports?.[api.name] ?? 0, (req, res) => void handleHttp(req, res, api.routes, invoke, api.cors, verifyJwt));
+      transforms.set(api.endpoint, at); result.addresses.push({ resource: api.name, address: at });
     }
     for (const stack of assembly.stacks) for (const [id, resource] of Object.entries(stack.template.Resources ?? {})) if (resource.Type === 'AWS::Lambda::Url') {
       const p = record.fill(plan.resolver.resolve(resource.Properties ?? {}, plan.resolver.ctx(stack, id))); const target = [...workloads.values()].find(w => p.TargetFunctionArn?.includes(w.functionName));
       if (!target || p.AuthType !== 'NONE') { unavailable.push({ resource: `${stack.name}/${id}`, reason: 'function URL target or authorization is unsupported' }); continue; }
-      const server = http.createServer((req, res) => void handleHttp(req, res, [{ routeKey: '$default', workload: target.name }], invoke)); await listen(server, config.ports?.[id] ?? 0); servers.push(server); transforms.set(record.fill(`\${tfm:${stack.name}/${id}.FunctionUrl}`), address(server)); result.addresses.push({ resource: `${stack.name}/${id}`, address: address(server) });
+      const at = await serve(`${stack.name}/${id}`, config.ports?.[id] ?? 0, (req, res) => void handleHttp(req, res, [{ routeKey: '$default', workload: target.name }], invoke)); transforms.set(record.fill(`\${tfm:${stack.name}/${id}.FunctionUrl}`), at); result.addresses.push({ resource: `${stack.name}/${id}`, address: at });
     }
     if (stopping) throw Error('run stopped');
-    const hookResults = await runHooks(orderedHooks.map(h => ({ ...h, properties: fill(h.properties) })), { invoke, safeMessages: true, onResult: (hook, answer) => answers.set(`${hook.stack}/${hook.logicalId}`, answer) });
+    // A hook that an earlier run did is not done again, as on AWS while its properties stay the same.
+    const doneBefore = h => seat?.hooks.get(`${h.stack}/${h.logicalId}`);
+    for (const h of orderedHooks) { const before = doneBefore(h); if (before) { answers.set(`${h.stack}/${h.logicalId}`, before.answer); result.hooks.push({ name: h.name, logicalId: h.logicalId }); } }
+    const known = value => typeof value === 'string' ? value.replace(/__TFM_HOOK_([0-9a-f]+)__/g, (whole, hex) => { const ref = Buffer.from(hex, 'hex').toString(), dot = ref.indexOf('.', ref.lastIndexOf('/')), data = seat?.hooks.get(ref.slice(0, dot))?.answer.Data; return data && Object.hasOwn(data, ref.slice(dot + 1)) ? String(data[ref.slice(dot + 1)]) : whole; })
+      : Array.isArray(value) ? value.map(known) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, known(v)])) : value;
+    const hookResults = await runHooks(orderedHooks.filter(h => !doneBefore(h)).map(h => ({ ...h, properties: fill(known(h.properties)), dependsOn: (h.dependsOn ?? []).filter(id => !seat?.hooks.has(`${h.stack}/${id}`)) })), { invoke, safeMessages: true, onResult: (hook, answer) => answers.set(`${hook.stack}/${hook.logicalId}`, answer) });
     for (const hook of hookResults) { const h = plan.hooks.find(x => x.name === hook.name && x.logicalId === hook.logicalId); answers.set(`${h.stack}/${h.logicalId}`, hook); result.hooks.push({ name: hook.name, logicalId: hook.logicalId }); }
     if (stopping || shutdownPromise) throw Error('run stopped');
+    let begin = () => {};
     if (config.provision === true) {
       const mappings = [];
       for (const { stack, id, resource } of all.filter(x => x.resource.Type === 'AWS::Lambda::EventSourceMapping')) {
@@ -338,33 +337,15 @@ export async function runLocal(assembly, config = {}, { signal } = {}) {
         if (kind === 'stream' && (p.MaximumRetryAttempts === undefined || Number(p.MaximumRetryAttempts) < 0)) unavailable.push({ resource: name, reason: 'stream retries limited to 5 when MaximumRetryAttempts is unset or unlimited' });
         mappings.push({ name, kind, function: target.name, arn: p.EventSourceArn, url: source.QueueUrl, region: p.EventSourceArn.split(':')[3], batchSize, start: p.StartingPosition, retries, partial: p.FunctionResponseTypes?.includes('ReportBatchItemFailures') });
       }
-      current.mappings = new Map(mappings.map(mapping => [mapping.name, mapping]));
-      stopTriggers = startTriggers(mappings, config, invoke, name => current.mappings.get(name));
+      begin = places => { stopTriggers = startTriggers(mappings, config, invoke, places); };
+      if (!seat) begin();
     }
-    // nextDefinition is a workload-shaped object; omitted fields retain their current values.
-    const replaceFunction = (logicalId, nextDefinition) => {
-      const operation = (async () => {
-        let gen, reason = 'replacement asset unavailable';
-        try {
-          if (stopping) return { ok: false, reason: 'run is stopping' };
-          const matches = [...current.workloads.values()].filter(w => `${w.stack}/${w.logicalId}` === logicalId || w.logicalId === logicalId);
-          if (matches.length !== 1) return { ok: false, reason: 'function not found or ambiguous' };
-          const old = matches[0], name = old.name, revision = (revisions.get(name) ?? 0) + 1; revisions.set(name, revision);
-          const w = { ...old, ...nextDefinition, name, stack: old.stack, logicalId: old.logicalId, functionName: old.functionName, localAsset: undefined, localWorker: undefined };
-          if (!/^nodejs\d+\.x$/.test(w.runtime ?? '')) return { ok: false, reason: 'unsupported runtime' };
-          await prepare(w);
-          if (stopping || revisions.get(name) !== revision) return { ok: false, reason: stopping ? 'run is stopping' : 'replacement superseded' };
-          reason = 'replacement worker failed to start';
-          gen = startGeneration(name, w); await gen.ready;
-          if (stopping || revisions.get(name) !== revision) { retire(gen); return { ok: false, reason: stopping ? 'run is stopping' : 'replacement superseded' }; }
-          const previous = generations.get(name); current.workloads.set(name, w); generations.set(name, gen); retire(previous);
-          return { ok: true };
-        } catch { if (gen) retire(gen); return { ok: false, reason }; }
-      })();
-      replacements.add(operation); operation.finally(() => replacements.delete(operation));
-      return operation;
-    };
-    return { result, close: shutdown, replaceFunction };
+    if (!seat) return { result, close: shutdown };
+    return { result, close: shutdown, begin, hooks: new Map(plan.hooks.map(h => { const key = `${h.stack}/${h.logicalId}`; return [key, { asked: JSON.stringify(h.properties ?? {}), answer: answers.get(key) }]; })),
+      // Takes no more events; resolves with how far each stream was read, once the batches in hand are done.
+      pause: async () => { const stop = stopTriggers; stopTriggers = undefined; return await stop?.(); },
+      // Closes when the last call and the last state machine execution have ended. close() does not wait for them.
+      retire: async () => { while (!stopping && (active || machines?.running())) await new Promise(r => setTimeout(r, 25)); await shutdown(); } };
   } catch (error) { await shutdown(); throw error; }
 }
 

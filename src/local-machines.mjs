@@ -8,7 +8,6 @@ const fail = (code, message = code) => { throw Object.assign(Error(message), { c
 
 // Executions live only for this run. The runner records state names, not AWS's complete event stream.
 export async function startMachines(machines, invoke) {
-  const currentMachines = typeof machines === 'function' ? machines : () => machines;
   const executions = new Map(), waits = new Set(), credentials = [{ accessKeyId: 'test-key', secretAccessKey: 'test-secret' }]; let stopped = false;
   const sleep = (ms, e) => new Promise((resolve, reject) => {
     if (stopped || e.status !== 'RUNNING') return reject(Error('stopped'));
@@ -16,10 +15,10 @@ export async function startMachines(machines, invoke) {
     const timer = setTimeout(() => { waits.delete(done); e.wake = null; resolve(); }, Math.max(0, ms)); waits.add(done); e.wake = done;
   });
   const stop = () => { stopped = true; for (const wake of [...waits]) wake(); for (const e of executions.values()) if (e.status === 'RUNNING') { e.status = 'ABORTED'; e.stopDate = Date.now() / 1000; } };
-  const machine = arn => currentMachines().find(m => m.arn === arn) ?? fail('StateMachineDoesNotExist');
+  const machine = arn => machines.find(m => m.arn === arn) ?? fail('StateMachineDoesNotExist');
   // As on AWS: an express execution can be started, but not described, stopped or listed afterwards.
   const standard = m => { if (m.type === 'EXPRESS') fail('StateMachineTypeNotSupported', 'This operation is not supported by this type of state machine'); };
-  const execution = arn => { const e = executions.get(arn) ?? fail('ExecutionDoesNotExist'); standard({ type: e.machineType }); return e; };
+  const execution = arn => { const e = executions.get(arn) ?? fail('ExecutionDoesNotExist'); standard(machine(e.stateMachineArn)); return e; };
   const run = async (op, p) => {
     if (op === 'StartExecution' || op === 'StartSyncExecution') {
       const m = machine(p.stateMachineArn);
@@ -36,7 +35,7 @@ export async function startMachines(machines, invoke) {
         if (previous.status === 'RUNNING' && previous.input === input && op === 'StartExecution') return { executionArn: arn, startDate: previous.startDate };
         fail('ExecutionAlreadyExists');
       }
-      const e = { executionArn: arn, stateMachineArn: m.arn, name, input, status: 'RUNNING', startDate: Date.now() / 1000, history: [] }; Object.defineProperty(e, 'machineType', { value: m.type }); executions.set(arn, e);
+      const e = { executionArn: arn, stateMachineArn: m.arn, name, input, status: 'RUNNING', startDate: Date.now() / 1000, history: [] }; executions.set(arn, e);
       e.promise = (async () => {
         try {
           const answer = await runMachine(m, data, { invoke: (...args) => { if (e.status !== 'RUNNING') throw Error('stopped'); return invoke(...args); }, sleep: ms => sleep(ms, e), onState: name => e.history.push(name) });
@@ -72,5 +71,5 @@ export async function startMachines(machines, invoke) {
     } catch (error) { send(400, { __type: error.code ?? 'InternalFailure', message: error.message }); }
   });
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
-  return { server, credentials, url: `http://127.0.0.1:${server.address().port}`, stop };
+  return { server, credentials, url: `http://127.0.0.1:${server.address().port}`, stop, running: () => [...executions.values()].some(e => e.status === 'RUNNING') };
 }
