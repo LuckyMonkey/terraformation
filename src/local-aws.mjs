@@ -9,14 +9,15 @@ export function localAws(config) {
   const endpoint = validateLocalEndpoint(config);
   return { async call(service, operation, input = {}, options = {}) {
     const s3 = service === 's3';
-    if (!['dynamodb', 'streams.dynamodb', 'sqs', 's3'].includes(service) || (s3 && !['CreateBucket', 'HeadBucket'].includes(operation))) throw Error(`${service} ${operation}: UnsupportedOperation`);
+    if (!['dynamodb', 'streams.dynamodb', 'sqs', 's3', 'sns', 'secretsmanager', 'ssm'].includes(service) || (s3 && !['CreateBucket', 'HeadBucket'].includes(operation))) throw Error(`${service} ${operation}: UnsupportedOperation`);
     const url = new URL(endpoint); url.pathname = endpoint.pathname.replace(/\/$/, '') + (s3 ? '/' + esc(input.Bucket) : '/') || '/';
     const method = s3 ? (operation === 'HeadBucket' ? 'HEAD' : 'PUT') : 'POST';
-    const body = s3 ? '' : JSON.stringify(input);
+    const sns = service === 'sns';
+    const body = s3 ? '' : sns ? new URLSearchParams({ Action: operation, Version: '2010-03-31', ...input }).toString() : JSON.stringify(input);
     const stamp = new Date().toISOString().replace(/[:-]|\.\d{3}/g, ''), day = stamp.slice(0, 8), region = 'us-east-1';
-    const target = service === 'dynamodb' ? `DynamoDB_20120810.${operation}` : service === 'streams.dynamodb' ? `DynamoDBStreams_20120810.${operation}` : `AmazonSQS.${operation}`;
+    const target = service === 'dynamodb' ? `DynamoDB_20120810.${operation}` : service === 'streams.dynamodb' ? `DynamoDBStreams_20120810.${operation}` : service === 'sqs' ? `AmazonSQS.${operation}` : service === 'secretsmanager' ? `secretsmanager.${operation}` : `AmazonSSM.${operation}`;
     const signingService = service === 'streams.dynamodb' ? 'dynamodb' : service;
-    const headers = { host: url.host, 'x-amz-date': stamp, ...(s3 ? { 'x-amz-content-sha256': hash(body) } : { 'content-type': 'application/x-amz-json-1.0', 'x-amz-target': target }) };
+    const headers = { host: url.host, 'x-amz-date': stamp, ...(s3 ? { 'x-amz-content-sha256': hash(body) } : sns ? { 'content-type': 'application/x-www-form-urlencoded; charset=utf-8' } : { 'content-type': ['ssm', 'secretsmanager'].includes(service) ? 'application/x-amz-json-1.1' : 'application/x-amz-json-1.0', 'x-amz-target': target }) };
     const names = Object.keys(headers).sort(), canonicalHeaders = names.map(k => `${k}:${headers[k]}\n`).join('');
     const request = [method, url.pathname, '', canonicalHeaders, names.join(';'), hash(body)].join('\n');
     const scope = `${day}/${region}/${signingService}/aws4_request`;
@@ -26,12 +27,15 @@ export function localAws(config) {
     try { response = await fetch(url, { method, headers, ...(body ? { body } : {}), redirect: 'error', signal: options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(10000)]) : AbortSignal.timeout(10000) }); }
     catch { throw Object.assign(Error(`${service} ${operation}: RequestFailed`), { code: 'RequestFailed' }); }
     let data = {}, text = '';
-    if (method !== 'HEAD') { try { text = await response.text(); data = text ? JSON.parse(text) : {}; } catch { data = {}; } }
+    if (method !== 'HEAD') { try { text = await response.text(); data = text ? (sns ? Object.fromEntries([...text.matchAll(/<(TopicArn|SubscriptionArn|NextToken|Protocol|Endpoint)>([^<]*)<\/\1>/g)].map(m => [m[1], m[2].replaceAll('&amp;', '&').replaceAll('&lt;', '<').replaceAll('&gt;', '>')])) : JSON.parse(text)) : {}; } catch { data = {}; } }
     if (!response.ok) {
       const raw = data.__type ?? data.code ?? data.Code ?? response.headers.get('x-amzn-errortype') ?? /<Code>([^<]+)<\/Code>/.exec(text)?.[1] ?? (response.status === 404 ? 'NotFound' : `HTTP${response.status}`);
-      const code = String(raw).split('#').pop().split(':')[0].replace(/[^A-Za-z0-9_.-]/g, '') || 'UnknownError';
+      let code = String(raw).split('#').pop().split(':')[0].replace(/[^A-Za-z0-9_.-]/g, '') || 'UnknownError';
+      if (['secretsmanager','ssm'].includes(service) && !['ResourceNotFoundException','ParameterNotFound'].includes(code)) code = 'ServiceError';
       throw Object.assign(Error(`${service} ${operation}: ${code}`), { code });
     }
+    if (sns && operation === 'ListTopics') data.Topics = [...text.matchAll(/<member>\s*<TopicArn>([^<]*)<\/TopicArn>\s*<\/member>/g)].map(m => ({TopicArn:m[1]}));
+    if (sns && operation === 'ListSubscriptionsByTopic') data.Subscriptions = [...text.matchAll(/<member>([\s\S]*?)<\/member>/g)].map(m => Object.fromEntries([...m[1].matchAll(/<(SubscriptionArn|Protocol|Endpoint)>([^<]*)<\/\1>/g)].map(x => [x[1], x[2].replaceAll('&amp;', '&')])));
     return data;
   } };
 }

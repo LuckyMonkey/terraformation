@@ -46,6 +46,16 @@ test('a failure list naming an unknown message keeps the whole batch', async () 
   } finally { await finish(fake,stop); }
 });
 
+test('a message received while stopping goes back to the queue at once', async () => {
+  const {fake,config,client,url,arn}=await setup(); let stop, release, calls=0;
+  try {
+    fake.errors.set('hold',new Promise(r=>release=r));
+    stop=startTriggers([{name:'late',kind:'sqs',url,arn,region:'us-east-1',batchSize:1,function:'f'}],config,async()=>{ calls++; });
+    await until(()=>fake.requests.includes('ReceiveMessage')); const closing=stop(); await client.call('sqs','SendMessage',{QueueUrl:url,MessageBody:'late'}); release(); await closing; stop=null;
+    const [msg]=fake.queues.get('work').messages; assert.equal(calls,0); assert.equal(msg.Attributes.ApproximateReceiveCount,'1'); assert.ok(msg.visible<=Date.now());
+  } finally { release?.(); await finish(fake,stop); }
+});
+
 test('a stream goes on from its oldest record when its place was trimmed', async () => {
   const fake=await standin(), config={AWS_ENDPOINT_URL:fake.url}, arn='arn:aws:dynamodb:us-east-1:123:table/t/stream/y'; let stop;
   try {
