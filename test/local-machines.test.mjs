@@ -6,6 +6,7 @@ import path from 'node:path';
 import { createHash, createHmac } from 'node:crypto';
 import { readAssembly } from '../src/assembly.mjs';
 import { runLocal } from '../src/run.mjs';
+import { startMachines } from '../src/local-machines.mjs';
 
 async function call(url, op, input) {
   const body = JSON.stringify(input), stamp = new Date().toISOString().replace(/[:-]|\.\d{3}/g, ''), day = stamp.slice(0,8), host = new URL(url).host;
@@ -16,6 +17,36 @@ async function call(url, op, input) {
   headers.authorization = `AWS4-HMAC-SHA256 Credential=test-key/${scope}, SignedHeaders=${names.join(';')}, Signature=${mac(key,`AWS4-HMAC-SHA256\n${stamp}\n${scope}\n${hash(request)}`).toString('hex')}`;
   const response = await fetch(url,{method:'POST',headers,body}); return { status: response.status, body: await response.json() };
 }
+
+test('machine lookup uses the current definition while an execution retains its own', async () => {
+  const arn = 'arn:aws:states:us-east-1:123456789012:stateMachine:lookup';
+  const definition = value => ({ arn, type: 'STANDARD', tasks: { Task: value }, definition: { StartAt: 'Task', States: { Task: { Type: 'Task', Resource: value, End: true } } } });
+  let current = [definition('old')], release, entered;
+  const started = new Promise(resolve => { entered = resolve; });
+  const blocked = new Promise(resolve => { release = resolve; });
+  const runner = await startMachines(() => current, async name => { if (name === 'old') { entered(); await blocked; } return name; });
+  try {
+    const first = (await call(runner.url, 'StartExecution', { stateMachineArn: arn, name: 'first' })).body;
+    await started;
+    current = [definition('new')];
+    const second = (await call(runner.url, 'StartExecution', { stateMachineArn: arn, name: 'second' })).body;
+    release();
+    const result = async executionArn => {
+      for (let i = 0; i < 100; i++) {
+        const value = (await call(runner.url, 'DescribeExecution', { executionArn })).body;
+        if (value.status !== 'RUNNING') return value;
+        await new Promise(resolve => setTimeout(resolve, 10));
+      }
+      throw Error('execution did not finish');
+    };
+    assert.equal(JSON.parse((await result(first.executionArn)).output), 'old');
+    assert.equal(JSON.parse((await result(second.executionArn)).output), 'new');
+    current = [];
+    assert.equal((await call(runner.url, 'DescribeExecution', { executionArn: first.executionArn })).body.status, 'SUCCEEDED');
+  } finally {
+    release(); runner.stop(); await new Promise(resolve => runner.server.close(resolve));
+  }
+});
 
 test('local machines invoke functions, isolate executions, and stop', async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(),'tfm-machines-')); let running;
