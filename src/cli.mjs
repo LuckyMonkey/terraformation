@@ -38,6 +38,9 @@ else {
         for (const a of running.result.addresses) console.log(`address\t${a.resource}\t${a.address}`);
         for (const f of running.result.functions) console.log(`function\t${f.name}\t${f.available ? 'ready' : 'unavailable'}`);
         for (const h of running.result.hooks) console.log(`hook\t${h.logicalId}\tcomplete`);
+        if (running.result.provision) {
+          for (const state of ['created', 'existing']) for (const resource of running.result.provision[state]) console.log(`${state}\t${resource}\tretained on exit`);
+        }
         for (const u of running.result.unavailable) console.log(`unavailable\t${u.resource}\t${u.reason}`);
         for (const s of running.result.services) console.log(`service\t${s.function}\t${s.services.join(', ')}: ${s.endpoint ?? s.warning}`);
       }

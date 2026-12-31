@@ -12,6 +12,8 @@ import { phase3 } from './targets/phase3.mjs';
 import { runHooks } from '../runtime/hook-runner.mjs';
 import { startGateway } from '../runtime/websocket-gateway.mjs';
 import { jwtVerifier, corsHeaders } from './local-http.mjs';
+import { validateLocalEndpoint } from './local-endpoint.mjs';
+import { provision, provisionable } from './provision.mjs';
 
 const worker = fileURLToPath(new URL('../runtime/local-function.mjs', import.meta.url));
 const limit = 6 * 1024 * 1024;
@@ -20,6 +22,7 @@ const close = server => new Promise(resolve => { server.close(resolve); server.c
 const address = server => `http://127.0.0.1:${server.address().port}`;
 
 export async function runLocal(assembly, config = {}, { signal } = {}) {
+  if (config.provision === true) validateLocalEndpoint(config);
   const plan = mapFridge(assembly), record = deploymentRecord(assembly);
   phase2(plan, record); phase3(plan, record);
   const children = new Map(), starts = new Map(), servers = [], gateways = [], answers = new Map(), unavailable = [];
@@ -27,13 +30,15 @@ export async function runLocal(assembly, config = {}, { signal } = {}) {
   let stopping = false, serial = 0;
   const resources = new Map(assembly.stacks.flatMap(s => Object.entries(s.template.Resources ?? {}).map(([id, r]) => [`${s.name}/${id}`, r])));
   const workloads = new Map(plan.workloads.filter(w => w.kind === 'lambda').map(w => [w.name, w]));
-  const transforms = new Map();
+  const transforms = new Map(), provisioned = new Map();
   const verifyJwt = jwtVerifier(config.issuers);
   const fill = value => {
     if (typeof value === 'string') {
       let result = value.replace(/\$\{tfm:([^}]+)\}/g, (whole, token) => {
         const dot = token.indexOf('.', token.lastIndexOf('/'));
         const key = dot < 0 ? token : token.slice(0, dot), answer = answers.get(key);
+        const attr = dot < 0 ? 'Ref' : token.slice(dot + 1);
+        if (provisioned.has(key)) { const value = provisioned.get(key)[attr]; if (value === undefined) throw Error(`unresolved reference ${token}`); return String(value); }
         if (plan.hooks.some(h => `${h.stack}/${h.logicalId}` === key)) {
           if (!answer || dot < 0 || !Object.hasOwn(answer.Data, token.slice(dot + 1))) throw Error(`unresolved hook reference ${token}`);
           return String(answer.Data[token.slice(dot + 1)]);
@@ -119,7 +124,7 @@ export async function runLocal(assembly, config = {}, { signal } = {}) {
     }
     const rows = plan.rows.filter(r => r.outcome === 'not-mapped').map(r => ({ resource: `${r.stack}/${r.logicalId}`, reason: r.detail }));
     unavailable.push(...rows.filter(r => resources.get(r.resource)?.Type !== 'AWS::Lambda::Url'));
-    const supported = new Set(['AWS::Lambda::Function', 'AWS::ApiGatewayV2::Api']);
+    const supported = new Set(['AWS::Lambda::Function', 'AWS::ApiGatewayV2::Api', ...(config.provision === true ? Object.keys(provisionable) : [])]);
     for (const r of plan.rows.filter(r => r.outcome === 'mapped' && !supported.has(r.type) && !plan.hooks.some(h => h.stack === r.stack && h.logicalId === r.logicalId))) unavailable.push({ resource: `${r.stack}/${r.logicalId}`, reason: `${r.type} is not implemented by the local runner` });
     for (const w of plan.workloads.filter(w => !['lambda','websocket'].includes(w.kind))) unavailable.push({ resource: `${w.stack}/${w.logicalId}`, reason: `${w.kind} is not run locally` });
     const result = { addresses: [], functions: [...workloads.values()].map(w => ({ name: w.functionName, workload: w.name, available: !!w.localAsset })), hooks: [], unavailable, services: [] };
@@ -149,7 +154,7 @@ export async function runLocal(assembly, config = {}, { signal } = {}) {
         const stack = assembly.stacks.find(s => key.startsWith(`${s.name}/`));
         const entry = stack && record.stacks.find(s => s.StackName === (stack.properties.stackName ?? stack.name)).Resources.find(r => r.LogicalResourceId === key.slice(stack.name.length + 1));
         const gatewayResource = gateway && (type?.startsWith('AWS::ApiGatewayV2::') || ['AWS::Cognito::UserPool', 'AWS::Cognito::UserPoolClient', 'AWS::Cognito::UserPoolDomain'].includes(type));
-        const valid = hookByKey.has(key) ? !!attr : type === 'AWS::Lambda::Function' ? !attr || attr === 'Arn' : type === 'AWS::Lambda::Url' ? attr === 'FunctionUrl' : type === 'AWS::ApiGatewayV2::Api' ? !attr || attr === 'ApiEndpoint' : gatewayResource ? !attr || Object.hasOwn(entry?.Attributes ?? {}, attr) : false;
+        const valid = hookByKey.has(key) ? !!attr : type === 'AWS::Lambda::Function' ? !attr || attr === 'Arn' : type === 'AWS::Lambda::Url' ? attr === 'FunctionUrl' : type === 'AWS::ApiGatewayV2::Api' ? !attr || attr === 'ApiEndpoint' : config.provision === true && Object.hasOwn(provisionable, type) ? !attr || provisionable[type].includes(attr) : gatewayResource ? !attr || Object.hasOwn(entry?.Attributes ?? {}, attr) : false;
         if (!valid) throw Error(`${owner}: unresolved reference ${ref}`);
       }
     };
@@ -161,6 +166,15 @@ export async function runLocal(assembly, config = {}, { signal } = {}) {
       const stack = assembly.stacks.find(s => s.name === h.stack), raw = resources.get(`${h.stack}/${h.logicalId}`);
       validateRefs(`${h.stack}/${h.logicalId}`, plan.resolver.resolve(raw.Properties ?? {}, plan.resolver.ctx(stack, h.logicalId)));
       validateRefs(`${h.stack}/${h.logicalId}`, h.properties);
+    }
+    if (config.provision === true) {
+      const provisionResult = await provision(assembly, plan, record, config);
+      for (const [key, value] of provisionResult.values) provisioned.set(key, value);
+      for (const [key, resource] of resources) if (/^AWS::(?:SNS|SecretsManager|SSM)::/.test(resource.Type) || resource.Type === 'AWS::Lambda::EventSourceMapping') {
+        if (!unavailable.some(item => item.resource === key)) unavailable.push({ resource: key, reason: `${resource.Type} is not implemented by the local runner` });
+      }
+      result.provision = { created: provisionResult.created, existing: provisionResult.existing, unavailable, retainedOnExit: true };
+      unavailable.push(...provisionResult.unavailable);
     }
     const deps = new Map();
     for (const h of plan.hooks) {
