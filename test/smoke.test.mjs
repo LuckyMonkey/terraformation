@@ -94,10 +94,10 @@ test('output has no unresolved CloudFormation values and RDS uses a generated Se
 });
 
 test('lambda runner invokes a fixture handler over HTTP', async () => {
-  const port = 18991; const child = spawn(process.execPath, ['runtime/lambda-runner.mjs'], { cwd: process.cwd(), env: { ...process.env, PORT: String(port), TFM_TASK_ROOT: path.resolve('fixtures/lambda-runner'), TFM_HANDLER: 'index.handler' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const port = 0; const child = spawn(process.execPath, ['runtime/lambda-runner.mjs'], { cwd: process.cwd(), env: { ...process.env, PORT: String(port), TFM_TASK_ROOT: path.resolve('fixtures/lambda-runner'), TFM_HANDLER: 'index.handler' }, stdio: ['ignore', 'pipe', 'pipe'] });
   try {
-    await new Promise((resolve, reject) => { const timer = setTimeout(() => reject(new Error('runner did not start')), 3000); child.on('error', reject); child.stdout.on('data', chunk => { if (chunk.toString().includes('listening')) { clearTimeout(timer); resolve(); } }); setTimeout(() => { clearTimeout(timer); resolve(); }, 250); });
-    const response = await fetch(`http://127.0.0.1:${port}/invoke`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ hello: 'world' }) });
+    const actualPort = await new Promise((resolve, reject) => { let output = ''; const timer = setTimeout(() => reject(new Error('runner did not start')), 3000); child.on('error', reject); child.once('exit', code => reject(new Error(`runner exited ${code}`))); child.stdout.on('data', chunk => { output += chunk; const match = output.match(/listening on (\d+)/); if (match) { clearTimeout(timer); resolve(Number(match[1])); } }); });
+    const response = await fetch(`http://127.0.0.1:${actualPort}/invoke`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ hello: 'world' }) });
     assert.equal(response.status, 200); assert.deepEqual(await response.json(), { echoed: { hello: 'world' }, functionName: 'terraformation-lambda' });
   } finally { child.kill('SIGTERM'); }
 });

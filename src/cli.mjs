@@ -6,10 +6,13 @@ import { deploymentRecord } from './record.mjs';
 import { phase2 } from './targets/phase2.mjs';
 import { phase3 } from './targets/phase3.mjs';
 import { dryRun } from './apply.mjs';
+import { runLocal } from './run.mjs';
+import fs from 'node:fs/promises';
 
 const USAGE = `usage: terraformation plan <assembly-dir> --target fridge --out <dir> [--deployment <name>] [--endpoint <aws-url>=<fridge-url> ...]
        terraformation apply <assembly-dir> --dry-run [--deployment <name>] [--endpoint <aws-url>=<fridge-url> ...]
-       terraformation report <assembly-dir>`;
+       terraformation report <assembly-dir>
+       terraformation run <assembly-dir> [--config <file>] [--json]`;
 const [, , command, assemblyDir, ...args] = process.argv;
 function option(name, fallback) { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : fallback; }
 // What the stand-ins really answer for attributes the record would otherwise invent: a database is reached at its
@@ -18,12 +21,29 @@ function standInAttributes(plan) {
   return Object.fromEntries(plan.workloads.filter(w => w.kind === 'postgres').map(w => [`${w.stack}/${w.logicalId}`,
     { 'Endpoint.Address': w.name, 'Endpoint.Port': String(w.service.ports[0]?.port ?? 5432) }]));
 }
-if (!['plan', 'report', 'apply'].includes(command) || !assemblyDir) { console.error(USAGE); process.exitCode = 2; }
+if (!['plan', 'report', 'apply', 'run'].includes(command) || !assemblyDir) { console.error(USAGE); process.exitCode = 2; }
 else if (command === 'apply' && !args.includes('--dry-run')) { console.error('terraformation apply changes nothing yet: only apply --dry-run exists (it lists what each stand-in would be given).'); process.exitCode = 2; }
 else {
   try {
     const assembly = await readAssembly(assemblyDir); const plan = mapFridge(assembly);
-    if (command === 'report') { const record = deploymentRecord(assembly, { attributes: standInAttributes(plan) }); phase2(plan, record); phase3(plan, record); process.stdout.write(report(plan)); }
+    if (command === 'run') {
+      const config = option('--config') ? JSON.parse(await fs.readFile(option('--config'), 'utf8')) : {};
+      const controller = new AbortController();
+      const stop = () => controller.abort();
+      process.once('SIGINT', stop); process.once('SIGTERM', stop);
+      const running = await runLocal(assembly, config, { signal: controller.signal });
+      if (args.includes('--json')) console.log(JSON.stringify(running.result));
+      else {
+        console.log('TYPE\tRESOURCE\tVALUE');
+        for (const a of running.result.addresses) console.log(`address\t${a.resource}\t${a.address}`);
+        for (const f of running.result.functions) console.log(`function\t${f.name}\t${f.available ? 'ready' : 'unavailable'}`);
+        for (const h of running.result.hooks) console.log(`hook\t${h.logicalId}\tcomplete`);
+        for (const u of running.result.unavailable) console.log(`unavailable\t${u.resource}\t${u.reason}`);
+        for (const s of running.result.services) console.log(`service\t${s.function}\t${s.services.join(', ')}: ${s.endpoint ?? s.warning}`);
+      }
+
+    }
+    else if (command === 'report') { const record = deploymentRecord(assembly, { attributes: standInAttributes(plan) }); phase2(plan, record); phase3(plan, record); process.stdout.write(report(plan)); }
     else { if (option('--target', 'fridge') !== 'fridge') throw new Error('only --target fridge is supported'); const clients = assembly.stacks.flatMap(st => Object.entries(st.template.Resources ?? {}).filter(([, r]) => r.Type === 'AWS::Cognito::UserPoolClient').map(([id]) => `${st.name}/${id}`));
       const endpoints = Object.fromEntries(args.flatMap((a, i) => a === '--endpoint' && args[i + 1]?.includes('=') ? [[args[i + 1].slice(0, args[i + 1].indexOf('=')), args[i + 1].slice(args[i + 1].indexOf('=') + 1)]] : []));
       const record = deploymentRecord(assembly, { endpoints, attributes: standInAttributes(plan), cognitoClientIds: clients.length === 1 && plan.cognito?.clientId ? { [clients[0]]: plan.cognito.clientId } : {} });

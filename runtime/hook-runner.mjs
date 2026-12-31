@@ -17,11 +17,11 @@ function responseUrl(host, timeoutMs) {
   });
   const timer = setTimeout(() => settle.reject(new Error('the hook did not report to its ResponseURL in time')), timeoutMs);
   const close = () => { clearTimeout(timer); server.close(); };
-  return new Promise(resolve => server.listen(0, '0.0.0.0', () => resolve({ url: `http://${host}:${server.address().port}/${randomUUID()}`, answer, close })));
+  return new Promise(resolve => server.listen(0, host === '127.0.0.1' ? host : '0.0.0.0', () => resolve({ url: `http://${host}:${server.address().port}/${randomUUID()}`, answer, close })));
 }
 
 // invoke(workload, event) resolves with the function's answer. Returns { PhysicalResourceId, Data }.
-export async function runHook(hook, { invoke, requestType = 'Create', sleep = ms => new Promise(r => setTimeout(r, ms)), host = '127.0.0.1', pollSeconds = 5, maxPolls = 60, timeoutMs = 60000 } = {}) {
+export async function runHook(hook, { invoke, requestType = 'Create', sleep = ms => new Promise(r => setTimeout(r, ms)), host = '127.0.0.1', pollSeconds = 5, maxPolls = 60, timeoutMs = 60000, safeMessages = false } = {}) {
   const event = { RequestType: requestType, RequestId: randomUUID(), ResponseURL: '', ResourceType: hook.type, LogicalResourceId: hook.logicalId,
     StackId: hook.stackId ?? hook.stack, ResourceProperties: { ...hook.properties }, ...(requestType === 'Create' ? {} : { PhysicalResourceId: hook.physicalResourceId }) };
   if (hook.protocol === 'response-url') {
@@ -29,7 +29,7 @@ export async function runHook(hook, { invoke, requestType = 'Create', sleep = ms
     try {
       await invoke(hook.onEvent, { ...event, ResponseURL: waiting.url });
       const reported = await waiting.answer;
-      if (reported.Status !== 'SUCCESS') throw new Error(`${hook.name}: ${reported.Reason ?? 'the hook reported FAILED'}`);
+      if (reported.Status !== 'SUCCESS') throw new Error(`${hook.name}: ${safeMessages ? 'the hook reported FAILED' : reported.Reason ?? 'the hook reported FAILED'}`);
       return { PhysicalResourceId: reported.PhysicalResourceId ?? hook.physicalResourceId, Data: reported.Data ?? {} };
     } finally { waiting.close(); }
   }
@@ -74,7 +74,7 @@ export async function runHooks(hooks, options) {
       return value;
     };
     const result = { name: hook.name, logicalId: hook.logicalId, ...await runHook({ ...hook, properties: resolve(hook.properties) }, options) };
-    visiting.delete(key); done.set(key, result); results.push(result);
+    visiting.delete(key); done.set(key, result); results.push(result); options?.onResult?.(hook, result);
   };
   for (const hook of hooks) await visit(hook);
   return results;
