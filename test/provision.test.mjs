@@ -138,3 +138,62 @@ test('stand-in rejects invalid service protocol, target, version and signature',
     assert.equal(await send({service:'ssm',type:'application/x-amz-json-1.1',target:'secretsmanager.DescribeSecret',body:'{}'}),400);
   } finally { await new Promise(r=>fake.server.close(r)); }
 });
+
+test('Cognito pools, clients, domains and confirmed users are reused and checked', async () => {
+  const fake=await standin(), dir=await fs.mkdtemp(path.join(os.tmpdir(),'tfm-cognito-')); let running;
+  const password='example-password-87421';
+  try {
+    await fs.cp('fixtures/local',dir,{recursive:true}); const file=path.join(dir,'stack.json'), stack=JSON.parse(await fs.readFile(file));
+    Object.assign(stack.Resources,{
+      Pool:{Type:'AWS::Cognito::UserPool',Properties:{Schema:[{Name:'team',AttributeDataType:'String',Mutable:true}],LambdaConfig:{PreSignUp:'arn:local:none'},UserPoolName:'example-pool',UsernameAttributes:['email'],MfaConfiguration:'OFF'}},
+      Client:{Type:'AWS::Cognito::UserPoolClient',Properties:{UserPoolId:{Ref:'Pool'},ClientName:'example-client',ExplicitAuthFlows:['ALLOW_USER_PASSWORD_AUTH']}},
+      Domain:{Type:'AWS::Cognito::UserPoolDomain',Properties:{UserPoolId:{Ref:'Pool'},Domain:'example-domain'}}
+    });
+    Object.assign(stack.Resources.Function.Properties.Environment.Variables,{POOL:{Ref:'Pool'},ARN:{'Fn::GetAtt':['Pool','Arn']},URL:{'Fn::GetAtt':['Pool','ProviderURL']},CLIENT:{Ref:'Client'},DOMAIN:{Ref:'Domain'}});
+    await fs.writeFile(file,JSON.stringify(stack)); await fs.appendFile(path.join(dir,'asset.local/index.cjs'),"\nexports.handler = () => ({statusCode:200,body:JSON.stringify(['POOL','ARN','URL','CLIENT','DOMAIN'].map(k=>process.env[k]))});\n");
+    const assembly=await readAssembly(dir), config={provision:true,AWS_ENDPOINT_URL:fake.url,users:{'Local/Pool':[{email:'user@example.test',password,attributes:{}}]}};
+    running=await runLocal(assembly,config); const data=await (await fetch(running.result.addresses.find(a=>a.resource==='local-api').address+'/')).json();
+    assert.equal(data[0],'us-east-1_pool1'); assert.equal(data[2],`https://cognito-idp.us-east-1.amazonaws.com/${data[0]}`); assert.equal(data[3],'client1'); assert.equal(data[4],'example-domain'); assert.equal(fake.users.size,1); assert.ok(!JSON.stringify(running.result).includes(password)); assert.ok(running.result.unavailable.some(x=>x.reason.includes('triggers are not called')));
+    await running.close(); running=await runLocal(assembly,config); assert.equal(fake.pools.size,1); assert.equal(fake.clients.size,1); assert.equal(fake.requests.filter(x=>x==='AdminSetUserPassword').length,1); await running.close(); running=null;
+    assembly.stacks[0].template.Resources.Client.Properties.ExplicitAuthFlows=['different']; await assert.rejects(runLocal(assembly,config),/Client: existing resource has different configuration/);
+    assembly.stacks[0].template.Resources.Client.Properties.ExplicitAuthFlows=['ALLOW_USER_PASSWORD_AUTH'];
+    fake.pools.set('duplicate',{Id:'duplicate',Name:'example-pool'}); await assert.rejects(runLocal(assembly,config),/multiple user pools have the same name/); fake.pools.delete('duplicate');
+    const other={...config,values:{'Local/Pool':'external-pool','Local/Client':'external-client','Local/Domain':'external-domain'},users:{}}; running=await runLocal(assembly,other); assert.equal(fake.pools.size,1); assert.equal(fake.clients.size,1);
+  } finally { await running?.close(); await new Promise(r=>fake.server.close(r)); await fs.rm(dir,{recursive:true,force:true}); }
+});
+
+test('a seeded user signs in through a function and its token authorizes the route', async () => {
+  const fake=await standin(), dir=await fs.mkdtemp(path.join(os.tmpdir(),'tfm-login-')); let running;
+  try {
+    await fs.cp('fixtures/local',dir,{recursive:true}); const file=path.join(dir,'stack.json'), stack=JSON.parse(await fs.readFile(file));
+    const ref=id=>({Ref:id}), join=(...parts)=>({'Fn::Join':['',parts]});
+    Object.assign(stack.Resources,{
+      Pool:{Type:'AWS::Cognito::UserPool',Properties:{UserPoolName:'login'}}, Client:{Type:'AWS::Cognito::UserPoolClient',Properties:{UserPoolId:ref('Pool'),ClientName:'login-client'}},
+      Other:{Type:'AWS::Cognito::UserPool',Properties:{UserPoolName:'other'}}, OtherClient:{Type:'AWS::Cognito::UserPoolClient',Properties:{UserPoolId:ref('Other'),ClientName:'other-client'}},
+      Authorizer:{Type:'AWS::ApiGatewayV2::Authorizer',Properties:{ApiId:ref('Api'),Name:'jwt',AuthorizerType:'JWT',IdentitySource:['$request.header.Authorization'],JwtConfiguration:{Issuer:join('https://cognito-idp.us-east-1.amazonaws.com/',ref('Pool')),Audience:[ref('Client')]}}},
+      Closed:{Type:'AWS::ApiGatewayV2::Route',Properties:{ApiId:ref('Api'),RouteKey:'GET /closed',Target:join('integrations/',ref('Integration')),AuthorizationType:'JWT',AuthorizerId:ref('Authorizer')}}
+    });
+    Object.assign(stack.Resources.Function.Properties.Environment.Variables,{CLIENT:ref('Client'),OTHER:ref('OtherClient')});
+    await fs.writeFile(file,JSON.stringify(stack)); await fs.appendFile(path.join(dir,'asset.local/index.cjs'),`\nexports.handler = async e => { if (e.rawPath === '/closed') return {statusCode:200,body:'ok'}; const p=JSON.parse(e.body); const r=await fetch(process.env.AWS_ENDPOINT_URL,{method:'POST',headers:{'content-type':'application/x-amz-json-1.1','x-amz-target':'AWSCognitoIdentityProviderService.InitiateAuth'},body:JSON.stringify({AuthFlow:'USER_PASSWORD_AUTH',ClientId:p.other ? process.env.OTHER : process.env.CLIENT,AuthParameters:{USERNAME:p.email,PASSWORD:p.password}})}); return {statusCode:r.status,body:await r.text()}; };\n`);
+    const password='login-example-5267', users=[{email:'user@example.test',password,attributes:{}}];
+    running=await runLocal(await readAssembly(dir),{provision:true,AWS_ENDPOINT_URL:fake.url,users:{'Local/Pool':users,'Local/Other':users}}); const base=running.result.addresses.find(a=>a.resource==='local-api').address;
+    const login=async other=>(await (await fetch(base+'/',{method:'POST',body:JSON.stringify({email:'user@example.test',password,other})})).json()).AuthenticationResult.IdToken;
+    const ask=async token=>(await fetch(base+'/closed',{headers:{authorization:`Bearer ${token}`}})).status;
+    assert.equal(await ask(await login(false)),200); assert.equal(await ask(await login(true)),401); assert.ok(!JSON.stringify(running.result).includes(password));
+  } finally { await running?.close(); await new Promise(r=>fake.server.close(r)); await fs.rm(dir,{recursive:true,force:true}); }
+});
+
+test('seeded user passwords are redacted from CLI logs and failures', async () => {
+  const fake=await standin(), dir=await fs.mkdtemp(path.join(os.tmpdir(),'tfm-user-output-')); let child;
+  const password='example-output-59317';
+  try {
+    await fs.cp('fixtures/local',dir,{recursive:true}); const file=path.join(dir,'stack.json'), stack=JSON.parse(await fs.readFile(file));
+    stack.Resources.Pool={Type:'AWS::Cognito::UserPool',Properties:{UserPoolName:'output-pool'}};
+    await fs.writeFile(file,JSON.stringify(stack)); await fs.appendFile(path.join(dir,'asset.local/index.cjs'),`\nexports.handler = () => { console.log(${JSON.stringify(password)}); console.error(${JSON.stringify(password)}); return {statusCode:200,body:'ok'}; };\n`);
+    const config=path.join(dir,'config.json'); await fs.writeFile(config,JSON.stringify({provision:true,AWS_ENDPOINT_URL:fake.url,users:{'Local/Pool':[{email:'user@example.test',password,attributes:{}}]}}));
+    const start=()=>{ const processChild=spawn(process.execPath,['src/cli.mjs','run',dir,'--config',config,'--json'],{stdio:['ignore','pipe','pipe']}); let stdout='',stderr=''; processChild.stdout.on('data',x=>stdout+=x); processChild.stderr.on('data',x=>stderr+=x); return {processChild,stdout:()=>stdout,output:()=>stdout+stderr,exit:new Promise(r=>processChild.once('exit',r))}; };
+    let run=start(); child=run.processChild; const end=Date.now()+10000; while (!run.stdout().includes('\n') && Date.now()<end) await new Promise(r=>setTimeout(r,25));
+    const result=JSON.parse(run.stdout().trim().split('\n')[0]); await fetch(result.addresses.find(a=>a.resource==='local-api').address+'/'); await new Promise(r=>setTimeout(r,100)); child.kill('SIGTERM'); await run.exit; child=null; assert.ok(!run.output().includes(password)); assert.match(run.output(),/\[REDACTED\]/);
+    fake.users.clear(); fake.errors.set('AdminCreateUser',1); run=start(); child=run.processChild; await run.exit; child=null; assert.ok(!run.output().includes(password)); assert.match(run.output(),/user request failed/);
+  } finally { child?.kill('SIGKILL'); await new Promise(r=>fake.server.close(r)); await fs.rm(dir,{recursive:true,force:true}); }
+});

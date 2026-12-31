@@ -48,10 +48,10 @@ export async function runLocal(assembly, config = {}, { signal } = {}) {
   }
   const transforms = new Map(), provisioned = new Map(), sensitive = new Set();
   // Secret values this run knows are blanked in what functions print, also as they look inside JSON. Under four characters would blank ordinary text.
-  const redact = text => { text = String(text); for (const value of sensitive) if (value.length > 3) for (const form of new Set([value, JSON.stringify(value).slice(1, -1), ...value.split('\n').filter(line => line.length > 3)])) text = text.replaceAll(form, '[REDACTED]'); return text; };
+  const redact = text => { text = String(text); for (const value of sensitive) if (value.length) for (const form of new Set([value, JSON.stringify(value).slice(1, -1), ...value.split('\n').filter(line => line.length > 3)])) text = text.replaceAll(form, '[REDACTED]'); return text; };
+  config = { ...config, issuers: { ...(config.issuers ?? {}) } };
   const verifyJwt = jwtVerifier(config.issuers);
   // What the caller gave, in place of its reference, anywhere in a value.
-  const withGiven = value => typeof value === 'string' ? value.replace(/\$\{tfm:([^}]+)\}/g, (whole, token) => given.get(token) ?? whole) : Array.isArray(value) ? value.map(withGiven) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, withGiven(v)])) : value;
   const fill = value => {
     if (typeof value === 'string') {
       let result = value.replace(/\$\{tfm:([^}]+)\}/g, (whole, token) => {
@@ -96,7 +96,7 @@ export async function runLocal(assembly, config = {}, { signal } = {}) {
       // As on AWS, a function always has a region and credentials. The keys are placeholders, for a local stand-in only.
       const region = plan.resolver.pseudo('AWS::Region', { stack: w.stack });
       const env = { AWS_REGION: region, AWS_DEFAULT_REGION: region, ...(config.AWS_ENDPOINT_URL ? { AWS_ACCESS_KEY_ID: 'test-key', AWS_SECRET_ACCESS_KEY: 'test-secret' } : {}), ...Object.fromEntries(Object.entries(fill(w.environment)).map(([k,v]) => [k, String(v)])) };
-      Object.assign(env, w.localSecrets ?? {}, { TFM_TASK_ROOT: w.localAsset, TFM_HANDLER: w.handler, ...(config.issuers ? { TFM_ISSUERS: JSON.stringify(config.issuers) } : {}), AWS_LAMBDA_FUNCTION_NAME: w.functionName });
+      Object.assign(env, w.localSecrets ?? {}, { TFM_TASK_ROOT: w.localAsset, TFM_HANDLER: w.handler, ...(Object.keys(config.issuers).length ? { TFM_ISSUERS: JSON.stringify(config.issuers) } : {}), AWS_LAMBDA_FUNCTION_NAME: w.functionName });
       if (config.AWS_ENDPOINT_URL) env.AWS_ENDPOINT_URL = String(config.AWS_ENDPOINT_URL);
       child = fork(w.localWorker, [], { cwd: w.localAsset, env, execArgv: process.allowedNodeEnvironmentFlags.has('--permission') ? ['--permission', `--allow-fs-read=${w.localAsset}`, ...(sdk ? [`--allow-fs-read=${sdk}`, `--allow-fs-read=${path.join(tempRoot, 'node_modules')}`] : []), ...(process.allowedNodeEnvironmentFlags.has('--allow-net') ? ['--allow-net'] : [])] : [], detached: true, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] }); children.set(name, child); child.setMaxListeners(0); // one listener per request in flight
       for (const stream of [child.stdout, child.stderr]) logLines(stream, name, redact);
@@ -211,6 +211,7 @@ export async function runLocal(assembly, config = {}, { signal } = {}) {
     if (config.provision === true) {
       const provisionResult = await provision(assembly, plan, record, config);
       for (const key of [...provisionResult.created, ...provisionResult.existing]) for (let i=unavailable.length-1; i>=0; i--) if (unavailable[i].resource === key) unavailable.splice(i,1);
+      for (const [issuer, endpoint] of Object.entries(provisionResult.issuers)) if (!Object.hasOwn(config.issuers, issuer)) config.issuers[issuer] = endpoint;
       for (const value of provisionResult.sensitive) sensitive.add(value);
       for (const [key, value] of provisionResult.values) provisioned.set(key, value);
       for (const w of workloads.values()) {
@@ -260,7 +261,7 @@ export async function runLocal(assembly, config = {}, { signal } = {}) {
       result.addresses.push({ resource: api.name, address: address(gateway.server).replace('http:', 'ws:') + '/' + (api.stages?.[0] === '$default' ? '' : api.stages?.[0] ?? '') });
     }
     // Recover original route authorization properties without changing the plan output.
-    const properties = (stack, id, resource) => record.fill(withGiven(plan.resolver.resolve(resource.Properties ?? {}, plan.resolver.ctx(stack, id))));
+    const properties = (stack, id, resource) => fill(plan.resolver.resolve(resource.Properties ?? {}, plan.resolver.ctx(stack, id)));
     const all = assembly.stacks.flatMap(stack => Object.entries(stack.template.Resources ?? {}).map(([id, resource]) => ({ stack, id, resource })));
     const physical = item => record.stacks.find(s => s.StackName === (item.stack.properties.stackName ?? item.stack.name)).Resources.find(r => r.LogicalResourceId === item.id).PhysicalResourceId;
     const authorizers = new Map(all.filter(x => x.resource.Type === 'AWS::ApiGatewayV2::Authorizer').map(x => [physical(x), properties(x.stack, x.id, x.resource)]));

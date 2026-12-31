@@ -111,11 +111,11 @@ restrict child filesystem reads to those copies. This is not a security boundary
 see [the 0.7 report](docs/REPORT-0.7.md) for the verified behavior and important gaps before using it. A small signed-in app is in [examples/notes](examples/notes/README.md).
 
 With `"provision": true` and `AWS_ENDPOINT_URL` in the `--config` file, `run` first creates the app's tables, queues, buckets,
-topics, secrets and parameters on a local AWS stand-in such as moto, then lets queue messages and table changes start its
+topics, secrets, parameters and Cognito user pools, clients and domains on a local AWS stand-in such as moto, then lets queue messages and table changes start its
 functions. It refuses AWS addresses and never reads your AWS credentials. [`examples/orders`](examples/orders/README.md) is a small app to try;
-[REPORT-0.8](docs/REPORT-0.8.md) lists what is covered and what is not.
+[REPORT-0.8](docs/REPORT-0.8.md) and [REPORT-0.10](docs/REPORT-0.10.md) list what is covered and what is not.
 
-A bigger app also needs parts Terraformation does not run, such as a database or a sign-in service. Run those yourself and
+A bigger app can also need parts Terraformation does not run, such as a database. Run those yourself and
 name them in the `--config` file; the first run lists everything it is missing in one error:
 
 | Setting | What it does |
@@ -124,6 +124,7 @@ name them in the `--config` file; the first run lists everything it is missing i
 | `hooksDone` | custom resources you did by hand, with the attributes they would have answered: `{"Stack/Hook": {"Answer": "x"}}`. Their functions are not called |
 | `environment` | variables to change for every function (`"*"`) or one (`"Stack/Function"`); `null` removes one |
 | `sdk` | a `node_modules` folder that holds `@aws-sdk`. AWS's Node runtimes come with it, so CDK leaves it out of the bundles |
-| `issuers` | where a token issuer runs locally. Both the route check and a function's own `fetch` for its keys go there |
+| `issuers` | where a token issuer runs locally. Both the route check and a function's own `fetch` for its keys go there; provisioned pools are configured automatically |
+| `users` | confirmed users to seed in a pool, for example `{"Stack/UserPool": [{"email": "user@example.test", "password": "example-password", "attributes": {}}]}`. Existing users are left alone |
 
-[`examples/task-board`](examples/task-board/README.md) uses all five to run a 13-stack production app without AWS.
+Cognito triggers are not called. [`examples/task-board`](examples/task-board/README.md) uses these settings to run a 13-stack production app without AWS.

@@ -1,17 +1,27 @@
 import http from 'node:http';
 import assert from 'node:assert/strict';
-import { createHash, createHmac } from 'node:crypto';
+import { createHash, createHmac, generateKeyPairSync, sign } from 'node:crypto';
 
+// like Cognito: any other attribute name comes back as custom:<name>
+const STANDARD = new Set(['address','birthdate','email','email_verified','family_name','gender','given_name','locale','middle_name','name','nickname','phone_number','phone_number_verified','picture','preferred_username','profile','updated_at','website','zoneinfo']);
 export async function standin() {
-  const tables = new Map(), queues = new Map(), buckets = new Set(), requests = [], streams = new Map(), errors = new Map(), topics = new Map(), subscriptions = [], secrets = new Map(), parameters = new Map();
+  const tables = new Map(), queues = new Map(), buckets = new Set(), requests = [], streams = new Map(), errors = new Map(), topics = new Map(), subscriptions = [], secrets = new Map(), parameters = new Map(), pools = new Map(), clients = new Map(), domains = new Map(), users = new Map();
+  const {publicKey,privateKey} = generateKeyPairSync('rsa',{modulusLength:2048});
   let serial = 0;
   const server = http.createServer(async (req,res) => {
     const fail = (code, status = 400) => { res.writeHead(status, {'content-type':'application/x-amz-json-1.0'}); res.end(JSON.stringify({__type: code})); };
     try {
+      if (req.method === 'GET' && /^\/[^/]+\/\.well-known\/jwks\.json$/.test(req.url)) { res.end(JSON.stringify({keys:[{...publicKey.export({format:'jwk'}),kid:'test',alg:'RS256',use:'sig'}]})); return; }
+      if (req.headers['x-amz-target'] === 'AWSCognitoIdentityProviderService.InitiateAuth') {
+        const chunks=[]; for await (const chunk of req) chunks.push(chunk); const p=JSON.parse(Buffer.concat(chunks)); const client=clients.get(p.ClientId), user=client && users.get(`${client.UserPoolId}/${p.AuthParameters.USERNAME}`);
+        if (!user || user.password !== p.AuthParameters.PASSWORD) return fail('NotAuthorizedException');
+        const issuer=`https://cognito-idp.us-east-1.amazonaws.com/${client.UserPoolId}`, body=[{alg:'RS256',kid:'test'},{iss:issuer,aud:p.ClientId,sub:p.AuthParameters.USERNAME,exp:Math.floor(Date.now()/1000)+300}].map(x=>Buffer.from(JSON.stringify(x)).toString('base64url')).join('.');
+        res.end(JSON.stringify({AuthenticationResult:{IdToken:`${body}.${sign('RSA-SHA256',Buffer.from(body),privateKey).toString('base64url')}`}})); return;
+      }
       assert.match(req.headers.authorization ?? '', /^AWS4-HMAC-SHA256 Credential=test-key\//); assert.ok(req.headers['x-amz-date']);
       const data = []; for await (const chunk of req) data.push(chunk); const body = Buffer.concat(data).toString();
       const sha = x => createHash('sha256').update(x).digest('hex'), hmac = (k,x) => createHmac('sha256',k).update(x).digest();
-      const auth = /^AWS4-HMAC-SHA256 Credential=test-key\/(\d{8})\/us-east-1\/(dynamodb|sqs|s3|sns|secretsmanager|ssm)\/aws4_request, SignedHeaders=([^,]+), Signature=([0-9a-f]{64})$/.exec(req.headers.authorization); assert.ok(auth);
+      const auth = /^AWS4-HMAC-SHA256 Credential=test-key\/(\d{8})\/us-east-1\/(dynamodb|sqs|s3|sns|secretsmanager|ssm|cognito-idp)\/aws4_request, SignedHeaders=([^,]+), Signature=([0-9a-f]{64})$/.exec(req.headers.authorization); assert.ok(auth);
       const names = auth[3].split(';'), canonical = names.map(n => `${n}:${req.headers[n]}\n`).join('');
       const request = [req.method,req.url,'',canonical,auth[3],sha(body)].join('\n'), scope = `${auth[1]}/us-east-1/${auth[2]}/aws4_request`;
       const key = hmac(hmac(hmac(hmac('AWS4test-secret',auth[1]),'us-east-1'),auth[2]),'aws4_request');
@@ -31,13 +41,26 @@ export async function standin() {
         else throw Error();
         res.writeHead(200,{'content-type':'text/xml'}).end(`<Response><Result>${xml}</Result></Response>`); return;
       }
-      assert.equal(req.headers['content-type'], ['ssm','secretsmanager'].includes(auth[2]) ? 'application/x-amz-json-1.1' : 'application/x-amz-json-1.0');
-      const target = req.headers['x-amz-target']; assert.match(target ?? '', /^(DynamoDB_20120810|DynamoDBStreams_20120810|AmazonSQS|secretsmanager|AmazonSSM)\.[A-Za-z]+$/);
-      const [service, op] = target.split('.'), p = JSON.parse(body); assert.equal(auth[2], ({DynamoDB_20120810:'dynamodb',DynamoDBStreams_20120810:'dynamodb',AmazonSQS:'sqs',secretsmanager:'secretsmanager',AmazonSSM:'ssm'})[service]); requests.push(op); let out;
+      assert.equal(req.headers['content-type'], ['ssm','secretsmanager','cognito-idp'].includes(auth[2]) ? 'application/x-amz-json-1.1' : 'application/x-amz-json-1.0');
+      const target = req.headers['x-amz-target']; assert.match(target ?? '', /^(DynamoDB_20120810|DynamoDBStreams_20120810|AmazonSQS|secretsmanager|AmazonSSM|AWSCognitoIdentityProviderService)\.[A-Za-z]+$/);
+      const [service, op] = target.split('.'), p = JSON.parse(body); assert.equal(auth[2], ({DynamoDB_20120810:'dynamodb',DynamoDBStreams_20120810:'dynamodb',AmazonSQS:'sqs',secretsmanager:'secretsmanager',AmazonSSM:'ssm',AWSCognitoIdentityProviderService:'cognito-idp'})[service]); requests.push(op); let out;
       if ((errors.get(op) ?? 0) > 0) { errors.set(op, errors.get(op) - 1); return fail('TemporaryError', 500); }
       if (op === 'GetShardIterator' && p.ShardIteratorType === 'AFTER_SEQUENCE_NUMBER') return fail('TrimmedDataAccessException');
       if (op === 'GetRecords' && errors.has('expire') && JSON.parse(p.ShardIterator).index >= errors.get('expire')) { errors.delete('expire'); return fail('ExpiredIteratorException'); }
-      if (service === 'secretsmanager') {
+      if (service === 'AWSCognitoIdentityProviderService') {
+        if (op === 'ListUserPools') out={UserPools:[...pools.values()].map(x=>({Id:x.Id,Name:x.Name}))};
+        else if (op === 'CreateUserPool') { const Id=`us-east-1_pool${pools.size+1}`, pool={...p,Name:p.PoolName,Id,Arn:`arn:aws:cognito-idp:us-east-1:000000000000:userpool/${Id}`, ...(p.Schema ? {SchemaAttributes:p.Schema.map(x => STANDARD.has(x.Name) ? x : {...x,Name:`custom:${x.Name}`})} : {})}; pools.set(Id,pool); out={UserPool:pool}; }
+        else if (op === 'DescribeUserPool') out={UserPool:pools.get(p.UserPoolId)};
+        else if (op === 'ListUserPoolClients') out={UserPoolClients:[...clients.values()].filter(x=>x.UserPoolId===p.UserPoolId)};
+        else if (op === 'CreateUserPoolClient') { const client={...p,ClientId:`client${clients.size+1}`}; clients.set(client.ClientId,client); out={UserPoolClient:client}; }
+        else if (op === 'DescribeUserPoolClient') out={UserPoolClient:clients.get(p.ClientId)};
+        else if (op === 'DescribeUserPoolDomain') out={DomainDescription:domains.get(p.Domain) ?? {}};
+        else if (op === 'CreateUserPoolDomain') { domains.set(p.Domain,p); out={}; }
+        else if (op === 'AdminGetUser') { if (!users.has(`${p.UserPoolId}/${p.Username}`)) return fail('UserNotFoundException'); out={Username:p.Username}; }
+        else if (op === 'AdminCreateUser') { assert.equal(p.MessageAction,'SUPPRESS'); users.set(`${p.UserPoolId}/${p.Username}`,p); out={}; }
+        else if (op === 'AdminSetUserPassword') { assert.equal(p.Permanent,true); users.get(`${p.UserPoolId}/${p.Username}`).password=p.Password; out={}; }
+        else throw Error();
+      } else if (service === 'secretsmanager') {
         if (op === 'DescribeSecret') { const secret=secrets.get(p.SecretId); if (!secret) return fail('ResourceNotFoundException'); out={ARN:secret.ARN}; }
         else if (op === 'CreateSecret') { const secret={...p, ARN:`arn:aws:secretsmanager:us-east-1:000000000000:secret:${p.Name}-abcdef`}; secrets.set(p.Name,secret); secrets.set(secret.ARN,secret); out={ARN:secret.ARN}; }
         else if (op === 'GetSecretValue') { const secret=secrets.get(p.SecretId); if (!secret) return fail('ResourceNotFoundException'); out={SecretString:secret.SecretString}; } else throw Error();
@@ -66,6 +89,6 @@ export async function standin() {
       res.writeHead(200, {'content-type':'application/x-amz-json-1.0'}).end(JSON.stringify(out));
     } catch (e) { res.writeHead(400).end(JSON.stringify({__type:'InvalidRequest'})); }
   });
-  await new Promise(r => server.listen(0,'127.0.0.1',r)); return {server, url:`http://127.0.0.1:${server.address().port}`, requests, tables, queues, streams, errors, topics, subscriptions, secrets, parameters};
+  await new Promise(r => server.listen(0,'127.0.0.1',r)); return {server, url:`http://127.0.0.1:${server.address().port}`, requests, tables, queues, streams, errors, topics, subscriptions, secrets, parameters, pools, clients, domains, users};
 }
 
