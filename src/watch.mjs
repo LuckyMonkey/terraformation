@@ -27,7 +27,7 @@ function seats() {
     return {
       hooks,
       http: (name, port, handler) => place(name, port, handler, p => http.createServer((req, res) => p.lead ? p.lead(req, res) : res.writeHead(503).end())),
-      // WebSocket gateways and the state machines have servers of their own: whole connections are passed on.
+      // A WebSocket gateway has a server of its own: whole connections are passed on.
       tcp: (name, port, address) => place(name, port, address, p => net.createServer(socket => {
         if (!p.lead) return socket.destroy();
         const url = new URL(p.lead), up = net.connect(url.port, url.hostname);
