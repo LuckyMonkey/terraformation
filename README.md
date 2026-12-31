@@ -114,3 +114,16 @@ With `"provision": true` and `AWS_ENDPOINT_URL` in the `--config` file, `run` fi
 topics, secrets and parameters on a local AWS stand-in such as moto, then lets queue messages and table changes start its
 functions. It refuses AWS addresses and never reads your AWS credentials. [`examples/orders`](examples/orders/README.md) is a small app to try;
 [REPORT-0.8](docs/REPORT-0.8.md) lists what is covered and what is not.
+
+A bigger app also needs parts Terraformation does not run, such as a database or a sign-in service. Run those yourself and
+name them in the `--config` file; the first run lists everything it is missing in one error:
+
+| Setting | What it does |
+|---|---|
+| `values` | the address or name of a part you run: `{"Stack/Database.Endpoint.Address": "127.0.0.1", "Stack/UserPool": "local_pool"}` |
+| `hooksDone` | custom resources you did by hand, with the attributes they would have answered: `{"Stack/Hook": {"Answer": "x"}}`. Their functions are not called |
+| `environment` | variables to change for every function (`"*"`) or one (`"Stack/Function"`); `null` removes one |
+| `sdk` | a `node_modules` folder that holds `@aws-sdk`. AWS's Node runtimes come with it, so CDK leaves it out of the bundles |
+| `issuers` | where a token issuer runs locally. Both the route check and a function's own `fetch` for its keys go there |
+
+[`examples/task-board`](examples/task-board/README.md) uses all five to run a 13-stack production app without AWS.

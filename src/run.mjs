@@ -27,21 +27,38 @@ export async function runLocal(assembly, config = {}, { signal } = {}) {
   if (config.provision === true) validateLocalEndpoint(config);
   const plan = mapFridge(assembly), record = deploymentRecord(assembly);
   phase2(plan, record); phase3(plan, record);
+  const given = givenValues(config.values);
   const children = new Map(), starts = new Map(), servers = [], gateways = [], answers = new Map(), unavailable = [];
   const tempRoot = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'tfm-run-'))); // not beside the caller's package.json: it would decide how the copies load
-  let stopping = false, shutdownPromise, stopTriggers, serial = 0;
+  let sdk, stopping = false, shutdownPromise, stopTriggers, serial = 0;
   const resources = new Map(assembly.stacks.flatMap(s => Object.entries(s.template.Resources ?? {}).map(([id, r]) => [`${s.name}/${id}`, r])));
   const workloads = new Map(plan.workloads.filter(w => w.kind === 'lambda').map(w => [w.name, w]));
+  // Hooks the caller has done by hand, with what each would have answered. Their functions are not called.
+  for (const [key, data] of Object.entries(object(config.hooksDone, 'hooksDone'))) {
+    const at = plan.hooks.findIndex(h => `${h.stack}/${h.logicalId}` === key);
+    if (at < 0) throw Error(`config hooksDone: ${key} is not a hook of this app`);
+    plan.hooks.splice(at, 1); unavailable.push({ resource: key, reason: 'hook not run: listed in hooksDone' });
+    for (const [attr, value] of Object.entries(object(data, `hooksDone ${key}`))) given.set(`${key}.${attr}`, String(value));
+  }
+  // Changes to what functions see in their environment: "*" for all of them, "Stack/LogicalId" for one. null removes a variable.
+  const changes = object(config.environment, 'environment');
+  for (const key of Object.keys(changes)) if (key !== '*' && ![...workloads.values()].some(w => `${w.stack}/${w.logicalId}` === key)) throw Error(`config environment: ${key} is not a function of this app`);
+  for (const w of workloads.values()) for (const [name, value] of Object.entries({ ...object(changes['*'], 'environment *'), ...object(changes[`${w.stack}/${w.logicalId}`], 'environment') })) {
+    if (value === null) delete w.environment?.[name]; else (w.environment ??= {})[name] = String(value);
+  }
   const transforms = new Map(), provisioned = new Map(), sensitive = new Set();
   // Secret values this run knows are blanked in what functions print, also as they look inside JSON. Under four characters would blank ordinary text.
   const redact = text => { text = String(text); for (const value of sensitive) if (value.length > 3) for (const form of new Set([value, JSON.stringify(value).slice(1, -1), ...value.split('\n').filter(line => line.length > 3)])) text = text.replaceAll(form, '[REDACTED]'); return text; };
   const verifyJwt = jwtVerifier(config.issuers);
+  // What the caller gave, in place of its reference, anywhere in a value.
+  const withGiven = value => typeof value === 'string' ? value.replace(/\$\{tfm:([^}]+)\}/g, (whole, token) => given.get(token) ?? whole) : Array.isArray(value) ? value.map(withGiven) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, withGiven(v)])) : value;
   const fill = value => {
     if (typeof value === 'string') {
       let result = value.replace(/\$\{tfm:([^}]+)\}/g, (whole, token) => {
         const dot = token.indexOf('.', token.lastIndexOf('/'));
         const key = dot < 0 ? token : token.slice(0, dot), answer = answers.get(key);
         const attr = dot < 0 ? 'Ref' : token.slice(dot + 1);
+        if (given.has(token)) return given.get(token);
         if (provisioned.has(key)) { const value = provisioned.get(key)[attr]; if (value === undefined) throw Error(`unresolved reference ${token}`); return String(value); }
         if (plan.hooks.some(h => `${h.stack}/${h.logicalId}` === key)) {
           if (!answer || dot < 0 || !Object.hasOwn(answer.Data, token.slice(dot + 1))) throw Error(`unresolved hook reference ${token}`);
@@ -76,10 +93,12 @@ export async function runLocal(assembly, config = {}, { signal } = {}) {
     let child = children.get(name);
     if (starts.has(name)) { await starts.get(name); child = children.get(name); }
     if (!child || !child.connected) {
-      const env = Object.fromEntries(Object.entries(fill(w.environment)).map(([k,v]) => [k, String(v)]));
-      Object.assign(env, w.localSecrets ?? {}, { TFM_TASK_ROOT: w.localAsset, TFM_HANDLER: w.handler, AWS_LAMBDA_FUNCTION_NAME: w.functionName });
+      // As on AWS, a function always has a region and credentials. The keys are placeholders, for a local stand-in only.
+      const region = plan.resolver.pseudo('AWS::Region', { stack: w.stack });
+      const env = { AWS_REGION: region, AWS_DEFAULT_REGION: region, ...(config.AWS_ENDPOINT_URL ? { AWS_ACCESS_KEY_ID: 'test-key', AWS_SECRET_ACCESS_KEY: 'test-secret' } : {}), ...Object.fromEntries(Object.entries(fill(w.environment)).map(([k,v]) => [k, String(v)])) };
+      Object.assign(env, w.localSecrets ?? {}, { TFM_TASK_ROOT: w.localAsset, TFM_HANDLER: w.handler, ...(config.issuers ? { TFM_ISSUERS: JSON.stringify(config.issuers) } : {}), AWS_LAMBDA_FUNCTION_NAME: w.functionName });
       if (config.AWS_ENDPOINT_URL) env.AWS_ENDPOINT_URL = String(config.AWS_ENDPOINT_URL);
-      child = fork(w.localWorker, [], { cwd: w.localAsset, env, execArgv: process.allowedNodeEnvironmentFlags.has('--permission') ? ['--permission', `--allow-fs-read=${w.localAsset}`, ...(process.allowedNodeEnvironmentFlags.has('--allow-net') ? ['--allow-net'] : [])] : [], detached: true, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] }); children.set(name, child); child.setMaxListeners(0); // one listener per request in flight
+      child = fork(w.localWorker, [], { cwd: w.localAsset, env, execArgv: process.allowedNodeEnvironmentFlags.has('--permission') ? ['--permission', `--allow-fs-read=${w.localAsset}`, ...(sdk ? [`--allow-fs-read=${sdk}`, `--allow-fs-read=${path.join(tempRoot, 'node_modules')}`] : []), ...(process.allowedNodeEnvironmentFlags.has('--allow-net') ? ['--allow-net'] : [])] : [], detached: true, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] }); children.set(name, child); child.setMaxListeners(0); // one listener per request in flight
       for (const stream of [child.stdout, child.stderr]) logLines(stream, name, redact);
       child.once('exit', (code, signal) => { try { process.kill(-child.pid, 'SIGKILL'); } catch {} if (children.get(name) === child) children.delete(name); if (!stopping) console.error(`${name}: function process exited (${signal ?? code}); it will restart on the next call`); });
       const ready = new Promise((resolve, reject) => { const timer = setTimeout(() => { cleanup(); stopChild(child); reject(Error(`${name}: startup timed out`)); }, w.timeout * 1000); const onMessage = m => { if (m.ready) { cleanup(); resolve(); } }; const onExit = () => { cleanup(); reject(Error(`${name}: function failed to start`)); }; const onError = error => { cleanup(); reject(error); }; const cleanup = () => { clearTimeout(timer); child.off('message', onMessage); child.off('exit', onExit); child.off('error', onError); }; child.on('message', onMessage); child.once('exit', onExit); child.once('error', onError); });
@@ -96,6 +115,12 @@ export async function runLocal(assembly, config = {}, { signal } = {}) {
   };
   try {
     const root = await fs.realpath(assembly.directory);
+    // AWS's Node runtimes come with the AWS SDK, so CDK leaves it out of the bundles. Here the caller says where one is: every copy sits below this folder and finds it.
+    if (config.sdk !== undefined) {
+      sdk = await fs.realpath(path.resolve(String(config.sdk))).catch(() => { throw Error('config sdk: no such folder'); });
+      if (path.basename(sdk) !== 'node_modules' || !(await fs.stat(path.join(sdk, '@aws-sdk')).catch(() => null))?.isDirectory()) throw Error('config sdk must be a folder named node_modules that holds @aws-sdk');
+      await fs.symlink(sdk, path.join(tempRoot, 'node_modules'));
+    }
     for (const w of workloads.values()) {
       const raw = resources.get(`${w.stack}/${w.logicalId}`), p = plan.resolver.resolve(raw.Properties ?? {}, plan.resolver.ctx(w.stack, w.logicalId));
       w.timeout = Number(p.Timeout ?? 3); w.functionName = record.stacks.find(s => s.StackName === (assembly.stacks.find(st => st.name === w.stack).properties.stackName ?? w.stack)).Resources.find(r => r.LogicalResourceId === w.logicalId).PhysicalResourceId;
@@ -156,15 +181,17 @@ export async function runLocal(assembly, config = {}, { signal } = {}) {
     // Validate the hook dependency graph, including the environments of hook handlers.
     const hookByKey = new Map(plan.hooks.map(h => [`${h.stack}/${h.logicalId}`, h]));
     const refs = value => [...JSON.stringify(value ?? '').matchAll(/\$\{tfm:([^}]+)\}|__TFM_HOOK_([0-9a-f]+)__/g)].map(m => m[1] ?? Buffer.from(m[2], 'hex').toString());
+    const missing = new Map(); // reference -> who asks for it; all of them are reported together
     const validateRefs = (owner, value, gateway = false) => {
       for (const ref of refs(value)) {
+        if (given.has(ref)) continue;
         const dot = ref.indexOf('.', ref.lastIndexOf('/')), key = dot < 0 ? ref : ref.slice(0, dot), attr = dot < 0 ? '' : ref.slice(dot + 1);
         const type = resources.get(key)?.Type;
         const stack = assembly.stacks.find(s => key.startsWith(`${s.name}/`));
         const entry = stack && record.stacks.find(s => s.StackName === (stack.properties.stackName ?? stack.name)).Resources.find(r => r.LogicalResourceId === key.slice(stack.name.length + 1));
-        const gatewayResource = gateway && (type?.startsWith('AWS::ApiGatewayV2::') || ['AWS::Cognito::UserPool', 'AWS::Cognito::UserPoolClient', 'AWS::Cognito::UserPoolDomain'].includes(type));
+        const gatewayResource = gateway && (type?.startsWith('AWS::ApiGatewayV2::') || ['AWS::Cognito::UserPool', 'AWS::Cognito::UserPoolClient', 'AWS::Cognito::UserPoolDomain', 'AWS::Logs::LogGroup'].includes(type));
         const valid = hookByKey.has(key) ? !!attr : type === 'AWS::Lambda::Function' ? !attr || attr === 'Arn' : type === 'AWS::Lambda::Url' ? attr === 'FunctionUrl' : type === 'AWS::ApiGatewayV2::Api' ? !attr || attr === 'ApiEndpoint' : config.provision === true && Object.hasOwn(provisionable, type) ? !attr || provisionable[type].includes(attr) : gatewayResource ? !attr || Object.hasOwn(entry?.Attributes ?? {}, attr) : false;
-        if (!valid) throw Error(`${owner}: unresolved reference ${ref}`);
+        if (!valid) missing.set(ref, [...missing.get(ref) ?? [], owner]);
       }
     };
     for (const w of workloads.values()) validateRefs(`${w.stack}/${w.logicalId}`, w.environment);
@@ -175,6 +202,11 @@ export async function runLocal(assembly, config = {}, { signal } = {}) {
       const stack = assembly.stacks.find(s => s.name === h.stack), raw = resources.get(`${h.stack}/${h.logicalId}`);
       validateRefs(`${h.stack}/${h.logicalId}`, plan.resolver.resolve(raw.Properties ?? {}, plan.resolver.ctx(stack, h.logicalId)));
       validateRefs(`${h.stack}/${h.logicalId}`, h.properties);
+    }
+    if (missing.size) {
+      const [[first, [owner]]] = missing;
+      throw Error(missing.size === 1 ? `${owner}: unresolved reference ${first}` : [`${owner}: unresolved reference ${first}, and ${missing.size - 1} more. Give each under "values" in the --config file if you run it yourself:`,
+        ...[...missing].map(([ref, owners]) => `  "${ref}": "...",  asked for by ${[...new Set(owners)].slice(0, 3).join(', ')}${new Set(owners).size > 3 ? ` and ${new Set(owners).size - 3} more` : ''}`)].join('\n'));
     }
     if (config.provision === true) {
       const provisionResult = await provision(assembly, plan, record, config);
@@ -228,7 +260,7 @@ export async function runLocal(assembly, config = {}, { signal } = {}) {
       result.addresses.push({ resource: api.name, address: address(gateway.server).replace('http:', 'ws:') + '/' + (api.stages?.[0] === '$default' ? '' : api.stages?.[0] ?? '') });
     }
     // Recover original route authorization properties without changing the plan output.
-    const properties = (stack, id, resource) => record.fill(plan.resolver.resolve(resource.Properties ?? {}, plan.resolver.ctx(stack, id)));
+    const properties = (stack, id, resource) => record.fill(withGiven(plan.resolver.resolve(resource.Properties ?? {}, plan.resolver.ctx(stack, id))));
     const all = assembly.stacks.flatMap(stack => Object.entries(stack.template.Resources ?? {}).map(([id, resource]) => ({ stack, id, resource })));
     const physical = item => record.stacks.find(s => s.StackName === (item.stack.properties.stackName ?? item.stack.name)).Resources.find(r => r.LogicalResourceId === item.id).PhysicalResourceId;
     const authorizers = new Map(all.filter(x => x.resource.Type === 'AWS::ApiGatewayV2::Authorizer').map(x => [physical(x), properties(x.stack, x.id, x.resource)]));
@@ -282,10 +314,25 @@ export async function runLocal(assembly, config = {}, { signal } = {}) {
   } catch (error) { await shutdown(); throw error; }
 }
 
+function object(value, name) {
+  if (value === undefined) return {};
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error(`config ${name} must be an object`);
+  return value;
+}
+
+// Addresses and names of what the caller runs beside this app: "Stack/LogicalId.Attribute", or "Stack/LogicalId" for a Ref.
+function givenValues(values) {
+  values = object(values, 'values');
+  for (const [key, value] of Object.entries(values)) if (!key.includes('/') || !['string', 'number'].includes(typeof value)) throw Error(`config values: ${key} must name Stack/LogicalId.Attribute and hold a string or number`);
+  return new Map(Object.entries(values).map(([key, value]) => [key, String(value)]));
+}
+
 // What a function prints is what its author is looking for: on stderr, each line with the function's name before it.
 function logLines(stream, name, redact) {
   let rest = ''; stream.setEncoding('utf8');
-  stream.on('data', text => { const lines = (rest + text).split('\n'); rest = lines.pop().slice(-65536); for (const line of lines) console.error(`[${name}] ${redact(line)}`); });
+  let told = false;
+  const hint = line => { if (!told && /Cannot find (?:module|package) '@(?:aws-sdk|smithy)\//.test(line)) { told = true; console.error(`${name}: AWS provides this package at run time; give a node_modules folder that has it as "sdk" in the --config file`); } };
+  stream.on('data', text => { const lines = (rest + text).split('\n'); rest = lines.pop().slice(-65536); for (const line of lines) { console.error(`[${name}] ${redact(line)}`); hint(line); } });
   stream.on('end', () => { if (rest) console.error(`[${name}] ${redact(rest)}`); });
 }
 

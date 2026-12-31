@@ -1,0 +1,29 @@
+{
+  "AWS_ENDPOINT_URL": "http://127.0.0.1:5000",
+  "provision": true,
+  "sdk": "/path/to/sdk/node_modules",
+  "issuers": {
+    "https://cognito-idp.us-east-1.amazonaws.com/POOL_ID": "http://127.0.0.1:5000/POOL_ID"
+  },
+  "environment": {
+    "*": {
+      "PRIMARY_DATABASE_AUTH": null
+    }
+  },
+  "hooksDone": {
+    "task-board-prod-RdsStack/FrameworkDatabaseLoginD6767A56": {},
+    "task-board-prod-HttpApiGatewayStack/FrontendRoutingRoutingEntries12B6E75A": {}
+  },
+  "values": {
+    "task-board-prod-FrontendWebsiteS3Stack/FrontendDistribution.DomainName": "board.example.test",
+    "task-board-prod-RdsStack/PostgresDatabase0A8A7373.Endpoint.Address": "127.0.0.1",
+    "task-board-prod-RdsStack/PostgresDatabase0A8A7373.Endpoint.Port": 5432,
+    "task-board-prod-CognitoStack/UserPool6BA7E5F2": "POOL_ID",
+    "task-board-prod-CognitoStack/UserPoolClient2F5918F7": "CLIENT_ID",
+    "task-board-prod-CognitoStack/UserPoolUserPoolDomain9F01E991": "unused",
+    "task-board-prod-EcsTasksStack/EcsTasksCluster54AF56DF.Arn": "unused",
+    "task-board-prod-NetworkStack/VpcpublicSubnet1Subnet2BB74ED7": "unused",
+    "task-board-prod-NetworkStack/VpcpublicSubnet2SubnetE34B022A": "unused",
+    "task-board-prod-EcsTasksStack/TaskSecurityGroup2D2EA438.GroupId": "unused"
+  }
+}

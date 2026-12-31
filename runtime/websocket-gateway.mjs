@@ -111,7 +111,7 @@ export async function startGateway(api, { secret, credentials, invoke, host = '0
         // Conditions, NotAction and the like are not evaluated here, so a policy that uses them is refused, not guessed at.
         const known = s => ['Allow', 'Deny'].includes(s?.Effect) && Object.keys(s).every(k => ['Sid', 'Effect', 'Action', 'Resource'].includes(k));
         if (!Array.isArray(statements) || !statements.every(known) || !statements.some(s => s.Effect === 'Allow' && applies(s)) || statements.some(s => s.Effect === 'Deny' && applies(s))) throw new Error('unauthorized');
-        identity = result.context ?? {}; connectEvent.requestContext.authorizer = identity;
+        identity = { ...result.context, ...(result.principalId === undefined ? {} : { principalId: String(result.principalId) }) }; connectEvent.requestContext.authorizer = identity;
       }
       if (route('$connect')?.workload) { const result = await invoke(route('$connect').workload, connectEvent); if (result?.statusCode >= 400) throw new Error('connection rejected'); }
     } catch { socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); return; } finally { pending--; }

@@ -8,7 +8,9 @@ export function jwtVerifier(issuers = {}) {
     const base = issuers[issuer] ?? issuer;
     const discoveryUrl = new URL(`${String(base).replace(/\/$/, '')}/.well-known/openid-configuration`);
     const get = async url => { const response = await fetch(url, { signal: AbortSignal.timeout(3000), redirect: 'error' }); if (!response.ok) throw Error('issuer unavailable'); return response.json(); };
-    const discovery = await get(discoveryUrl);
+    // Cognito keeps its keys at one known address below the issuer; stand-ins for it often serve only that.
+    const cognito = issuers[issuer] && /^https:\/\/cognito-idp\.[a-z0-9-]+\.amazonaws\.com\/[^/]+$/.test(issuer);
+    const discovery = await get(discoveryUrl).catch(error => { if (!cognito) throw error; return { issuer, jwks_uri: `${issuer}/.well-known/jwks.json` }; });
     if (discovery.issuer !== issuer || typeof discovery.jwks_uri !== 'string') throw Error('invalid discovery');
     let jwks = new URL(discovery.jwks_uri);
     if (issuers[issuer]) {
