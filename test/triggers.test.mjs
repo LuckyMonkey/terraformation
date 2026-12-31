@@ -73,10 +73,10 @@ test('stop waits for an active batch and takes no new batch', async () => {
   } finally { await finish(fake,stop); }
 });
 
-test('orders example runs through API and queue; filters do not start', async () => {
+test('orders example runs through API and queue; invalid filters do not start', async () => {
   const fake=await standin(); let running;
   try { const assembly=await readAssembly('examples/orders'); assembly.stacks[0].template.Resources.Filtered=structuredClone(assembly.stacks[0].template.Resources.Mapping); assembly.stacks[0].template.Resources.Filtered.Properties.FilterCriteria={Filters:[{Pattern:'{}'}]};
-    running=await runLocal(assembly,{provision:true,AWS_ENDPOINT_URL:fake.url}); assert.ok(running.result.unavailable.some(x=>x.resource.endsWith('/Filtered') && /FilterCriteria/.test(x.reason)));
+    running=await runLocal(assembly,{provision:true,AWS_ENDPOINT_URL:fake.url}); assert.ok(running.result.unavailable.some(x=>x.resource.endsWith('/Filtered') && /invalid filter/.test(x.reason)));
     const api=running.result.addresses[0].address; const created=await fetch(api+'/orders',{method:'POST',headers:{'content-type':'application/json'},body:'{"item":"book"}'}); assert.equal(created.status,201); const {id}=await created.json(); let order;
     // Fetch asynchronously while the worker processes the queue.
     for (let i=0;i<100;i++) { order=await (await fetch(`${api}/orders/${id}`)).json(); if (order.status==='done') break; await pause(50); }
@@ -99,4 +99,38 @@ test('SIGTERM drains a running function before exiting', async () => {
     await until(()=>stderr.includes('processing')); child.kill('SIGTERM'); const ended=await exit; assert.equal(ended.code,0); child=null;
     assert.equal(fake.tables.get('orders').items.get(id).status.S,'done'); assert.equal(fake.queues.get('orders').messages.length,0);
   } finally { child?.kill('SIGKILL'); await new Promise(r=>fake.server.close(r)); await fs.rm(dir,{recursive:true,force:true}); }
+});
+
+test('filters select queue records, discard the others, also those that are not JSON', async () => {
+  const {fake,config,client,url,arn}=await setup('filtered',{VisibilityTimeout:'30'}); let stop;
+  try {
+    for (const body of ['{"kind":"a"}','{"kind":"b"}','{"kind":"no"}','broken']) await client.call('sqs','SendMessage',{QueueUrl:url,MessageBody:body});
+    const {compilePattern}=await import('../src/event-pattern.mjs'); const filters=['a','b'].map(x=>({bodyObject:true,matches:compilePattern({body:{kind:[x]}})})); let seen=[];
+    stop=startTriggers([{name:'filter',kind:'sqs',url,arn,region:'us-east-1',batchSize:4,function:'f',filters}],config,async(_n,e)=>{seen.push(...e.Records.map(r=>r.body));});
+    await until(()=>fake.queues.get('filtered').messages.length===0); assert.deepEqual(seen,['{"kind":"a"}','{"kind":"b"}']);
+  } finally { await finish(fake,stop); }
+});
+
+test('stream filters skip records and advance without empty invocations', async () => {
+ const fake=await standin(), config={AWS_ENDPOINT_URL:fake.url}, arn='arn:aws:dynamodb:us-east-1:123:table/t/stream/filter'; let stop;
+ try { fake.streams.set(arn,[{id:'one',records:[1,2,3].map(n=>({eventID:String(n),dynamodb:{SequenceNumber:String(n)}}))}]); const {compilePattern}=await import('../src/event-pattern.mjs'); const calls=[];
+ stop=startTriggers([{name:'filter',kind:'stream',arn,start:'TRIM_HORIZON',batchSize:1,retries:0,function:'f',filters:[{matches:compilePattern({eventID:['2']})}]}],config,async(_n,e)=>calls.push(e.Records.map(r=>r.eventID)));
+ await until(()=>fake.requests.filter(x=>x==='GetRecords').length>=4); const places=await stop(); stop=null; assert.deepEqual(calls,[['2']]); assert.equal(places.get(`filter ${arn}`).get('one').sequence,'3');
+ } finally { await finish(fake,stop); }
+});
+
+test('valid FilterCriteria is compiled and starts the provisioned mapping', async () => {
+ const fake=await standin(); let run;
+ try { const assembly=await readAssembly('examples/orders'); assembly.stacks[0].template.Resources.Mapping.Properties.FilterCriteria={Filters:[{Pattern:JSON.stringify({body:['never']})},{Pattern:JSON.stringify({body:['also never']})}]};
+ run=await runLocal(assembly,{provision:true,AWS_ENDPOINT_URL:fake.url}); assert.equal(run.result.unavailable.some(x=>x.resource.endsWith('/Mapping')),false);
+ const client=localAws({AWS_ENDPOINT_URL:fake.url}), url=[...fake.queues.values()][0].url; await client.call('sqs','SendMessage',{QueueUrl:url,MessageBody:'discard'}); await until(()=>fake.requests.includes('DeleteMessage')); assert.equal(fake.queues.get('orders').messages.length,0);
+ } finally { await run?.close(); await new Promise(r=>fake.server.close(r)); }
+});
+
+test('a filtered-out queue message is deleted even when a matching invocation fails', async () => {
+ const {fake,config,client,url,arn}=await setup('failure-filter',{VisibilityTimeout:'30'}); let stop;
+ try { for(const body of ['keep','discard']) await client.call('sqs','SendMessage',{QueueUrl:url,MessageBody:body}); const {compilePattern}=await import('../src/event-pattern.mjs');
+ stop=startTriggers([{name:'filter',kind:'sqs',url,arn,region:'us-east-1',batchSize:2,function:'f',filters:[{matches:compilePattern({body:['keep']})}]}],config,async()=>{throw Error('fail');});
+ await until(()=>fake.queues.get('failure-filter').messages.length===1); assert.equal(fake.queues.get('failure-filter').messages[0].Body,'keep');
+ } finally { await finish(fake,stop); }
 });

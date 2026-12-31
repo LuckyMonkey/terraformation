@@ -138,4 +138,5 @@ state-entry history last only for the run. See [REPORT-0.11](docs/REPORT-0.11.md
 for the supported calls and limits.
 
 EventBridge runs locally too: rules and schedules start functions, state machines and provisioned queues, by the clock or by
-events that functions send with `PutEvents`. See [SCHEDULES](docs/SCHEDULES.md).
+events that functions send with `PutEvents`. See [SCHEDULES](docs/SCHEDULES.md). Functions can call each
+other, and the filters of queue and stream mappings work: [INVOKE](docs/INVOKE.md).

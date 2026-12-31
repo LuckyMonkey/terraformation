@@ -18,6 +18,8 @@ import { startTriggers } from './triggers.mjs';
 import { startMachines } from './local-machines.mjs';
 import { readRule, startBus, startClocks } from './schedules.mjs';
 import { localAws } from './local-aws.mjs';
+import { startLambda } from './local-lambda.mjs';
+import { compilePattern } from './event-pattern.mjs';
 
 const worker = fileURLToPath(new URL('../runtime/local-function.mjs', import.meta.url));
 const limit = 6 * 1024 * 1024;
@@ -33,7 +35,7 @@ export async function runLocal(assembly, config = {}, { signal, seat } = {}) {
   const given = givenValues(config.values);
   const children = new Map(), starts = new Map(), servers = [], gateways = [], answers = new Map(), unavailable = [];
   const tempRoot = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'tfm-run-'))); // not beside the caller's package.json: it would decide how the copies load
-  let sdk, stopping = false, shutdownPromise, stopTriggers, stopClocks, machines, bus, serial = 0, active = 0;
+  let sdk, stopping = false, shutdownPromise, stopTriggers, stopClocks, machines, bus, lambda, serial = 0, active = 0;
   const resources = new Map(assembly.stacks.flatMap(s => Object.entries(s.template.Resources ?? {}).map(([id, r]) => [`${s.name}/${id}`, r])));
   const workloads = new Map(plan.workloads.filter(w => w.kind === 'lambda').map(w => [w.name, w]));
   // Hooks the caller has done by hand, with what each would have answered. Their functions are not called.
@@ -108,11 +110,12 @@ export async function runLocal(assembly, config = {}, { signal, seat } = {}) {
     if (!child || !child.connected) {
       // As on AWS, a function always has a region and credentials. The keys are placeholders, for a local stand-in only.
       const region = plan.resolver.pseudo('AWS::Region', { stack: w.stack });
-      const env = { AWS_REGION: region, AWS_DEFAULT_REGION: region, ...((config.AWS_ENDPOINT_URL || machines || bus) ? { AWS_ACCESS_KEY_ID: 'test-key', AWS_SECRET_ACCESS_KEY: 'test-secret' } : {}), ...Object.fromEntries(Object.entries(fill(w.environment)).map(([k,v]) => [k, String(v)])) };
+      const env = { AWS_REGION: region, AWS_DEFAULT_REGION: region, ...((config.AWS_ENDPOINT_URL || machines || bus || lambda) ? { AWS_ACCESS_KEY_ID: 'test-key', AWS_SECRET_ACCESS_KEY: 'test-secret' } : {}), ...Object.fromEntries(Object.entries(fill(w.environment)).map(([k,v]) => [k, String(v)])) };
       Object.assign(env, w.localSecrets ?? {}, { TFM_TASK_ROOT: w.localAsset, TFM_HANDLER: w.handler, ...(Object.keys(config.issuers).length ? { TFM_ISSUERS: JSON.stringify(config.issuers) } : {}), AWS_LAMBDA_FUNCTION_NAME: w.functionName });
       if (config.AWS_ENDPOINT_URL) env.AWS_ENDPOINT_URL = String(config.AWS_ENDPOINT_URL);
       if (machines) env.AWS_ENDPOINT_URL_SFN = machines.url;
       if (bus) env.AWS_ENDPOINT_URL_EVENTBRIDGE = bus.url;
+      if (lambda) env.AWS_ENDPOINT_URL_LAMBDA = lambda.url;
       child = fork(w.localWorker, [], { cwd: w.localAsset, env, execArgv: process.allowedNodeEnvironmentFlags.has('--permission') ? ['--permission', `--allow-fs-read=${w.localAsset}`, ...(sdk ? [`--allow-fs-read=${sdk}`, `--allow-fs-read=${path.join(tempRoot, 'node_modules')}`] : []), ...(process.allowedNodeEnvironmentFlags.has('--allow-net') ? ['--allow-net'] : [])] : [], detached: true, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] }); children.set(name, child); child.setMaxListeners(0); // one listener per request in flight
       for (const stream of [child.stdout, child.stderr]) logLines(stream, name, redact);
       child.once('exit', (code, signal) => { try { process.kill(-child.pid, 'SIGKILL'); } catch {} if (children.get(name) === child) children.delete(name); if (!stopping) console.error(`${name}: function process exited (${signal ?? code}); it will restart on the next call`); });
@@ -123,7 +126,7 @@ export async function runLocal(assembly, config = {}, { signal, seat } = {}) {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => { cleanup(); stopChild(child); reject(Object.assign(Error(`${name}: timed out`), { name: 'States.Timeout' })); }, timeout);
       const cleanup = () => { clearTimeout(timer); child.off('message', message); child.off('exit', exited); };
-      const message = m => { if (m.id !== id) return; cleanup(); if (m.error) { console.error(`[${name}] ${redact(m.error)}`); reject(Object.assign(Error(`${name}: function returned an error`), { name: m.errorType ?? 'Error' })); } else resolve(m.result); };
+      const message = m => { if (m.id !== id) return; cleanup(); if (Object.hasOwn(m, 'error')) { console.error(`[${name}] ${redact(m.error)}`); reject(Object.assign(Error(`${name}: function returned an error`), { name: m.errorType ?? 'Error', functionMessage: redact(m.error) })); } else resolve(m.result); };
       const exited = () => { cleanup(); reject(Error(`${name}: function crashed`)); };
       child.on('message', message); child.once('exit', exited); child.send({ id, event, timeout }, e => { if (e) { cleanup(); reject(e); } });
     });
@@ -180,6 +183,7 @@ export async function runLocal(assembly, config = {}, { signal, seat } = {}) {
     // Collect independent signals without printing environment values or policy contents.
     const ruled = config.schedules === false ? undefined : assembly.stacks.find(s => Object.values(s.template.Resources ?? {}).some(r => r.Type === 'AWS::Events::Rule' && r.Properties?.EventPattern));
     const here = new Set([...(plan.machines.length ? ['states', 'sfn'] : []), ...(ruled ? ['events', 'eventbridge'] : [])]); // served by this run itself
+    let callsLambda = false;
     for (const w of workloads.values()) {
       const signals = new Map();
       const add = (service, source) => { if (!service || here.has(service) || ['logs', 'execute-api'].includes(service)) return; const sources = signals.get(service) ?? new Set(); sources.add(source); signals.set(service, sources); };
@@ -192,6 +196,7 @@ export async function runLocal(assembly, config = {}, { signal, seat } = {}) {
       for (const m of policies.matchAll(/\b([a-z0-9-]+):(?:\*|[A-Za-z][A-Za-z0-9*]*)/gi)) add(m[1].toLowerCase(), 'policy');
       const scan = async dir => { for (const e of await fs.readdir(dir, { withFileTypes: true })) { const p = path.join(dir, e.name); if (e.isDirectory()) await scan(p); else if (/\.(?:js|cjs|mjs|json)$/.test(e.name)) { const data = await fs.readFile(p, 'utf8'); for (const m of data.matchAll(/@aws-sdk\/client-([a-z0-9-]+)/gi)) add(m[1].toLowerCase(), 'bundle'); } } };
       if (w.localAsset) await scan(w.localAsset);
+      if (signals.has('lambda')) { callsLambda = true; signals.delete('lambda'); }
       if (signals.size) result.services.push({ function: w.functionName, services: [...signals.keys()].sort(), signals: Object.fromEntries([...signals].map(([k,v]) => [k, [...v].sort()])), endpoint: config.AWS_ENDPOINT_URL ? 'configured' : null, ...(config.AWS_ENDPOINT_URL ? {} : { warning: 'No AWS_ENDPOINT_URL configured; service calls may reach AWS or fail.' }) });
     }
     for (const entry of result.services) console.error(`${entry.function}: ${Object.entries(entry.signals).map(([name, sources]) => `${name} (${sources.join(', ')})`).join(', ')}${entry.warning ? `: ${entry.warning}` : ''}`);
@@ -254,6 +259,7 @@ export async function runLocal(assembly, config = {}, { signal, seat } = {}) {
     if (plan.machines.length) { machines = await startMachines(plan.machines, invoke); servers.push(machines.server); result.addresses.push({ resource: 'StepFunctions', address: await through('StepFunctions', machines) }); }
     const place = stack => ({ account: plan.resolver.pseudo('AWS::AccountId', { stack }), region: plan.resolver.pseudo('AWS::Region', { stack }) });
     if (ruled) { bus = await startBus(place(ruled.name)); servers.push(bus.server); result.addresses.push({ resource: 'EventBridge', address: await through('EventBridge', bus) }); }
+    if (callsLambda) { lambda = await startLambda(name => [...workloads.values()].find(w => w.localAsset && (name === w.functionName || name === `function:${w.functionName}` || name.endsWith(`:function:${w.functionName}`)))?.name, invoke); servers.push(lambda.server); result.addresses.push({ resource: 'Lambda', address: await through('Lambda', lambda) }); }
     const deps = new Map();
     for (const h of plan.hooks) {
       const key = `${h.stack}/${h.logicalId}`, dependencies = new Set((h.dependsOn ?? []).map(id => `${h.stack}/${id}`));
@@ -271,7 +277,7 @@ export async function runLocal(assembly, config = {}, { signal, seat } = {}) {
     const orderedHooks = [...done].map(key => hookByKey.get(key));
     for (const api of plan.apis.filter(a => a.protocol === 'WEBSOCKET')) {
       const credentials = { accessKeyId: randomBytes(16).toString('hex'), secretAccessKey: randomBytes(32).toString('hex'), region: plan.websocketCallbacks.find(c => c.secret === `${api.gateway}-auth`)?.region ?? 'us-east-1' };
-      machines?.credentials.push(credentials); bus?.credentials.push(credentials);
+      machines?.credentials.push(credentials); bus?.credentials.push(credentials); lambda?.credentials.push(credentials);
       const gateway = await startGateway(api, { credentials, invoke, host: '127.0.0.1', port: seat ? 0 : config.ports?.[api.name] ?? 0, managementPort: 0 }); gateways.push(gateway);
       const front = await seat?.tcp(api.name, config.ports?.[api.name] ?? 0, address(gateway.server)) ?? address(gateway.server);
       const callback = plan.websocketCallbacks.find(c => c.secret === `${api.gateway}-auth`), management = address(gateway.management);
@@ -345,9 +351,12 @@ export async function runLocal(assembly, config = {}, { signal, seat } = {}) {
         const remove = () => { for (let i = unavailable.length - 1; i >= 0; i--) if (unavailable[i].resource === name) unavailable.splice(i, 1); };
         remove();
         const p = fill(plan.resolver.resolve(resource.Properties ?? {}, plan.resolver.ctx(stack, id)));
-        const unsupported = Object.keys(p).filter(k => !['FunctionName','EventSourceArn','Enabled','BatchSize','StartingPosition','MaximumRetryAttempts','FunctionResponseTypes'].includes(k));
+        const unsupported = Object.keys(p).filter(k => !['FunctionName','EventSourceArn','Enabled','BatchSize','StartingPosition','MaximumRetryAttempts','FunctionResponseTypes','FilterCriteria'].includes(k));
         if (unsupported.length) unavailable.push({ resource: name, reason: `unsupported mapping settings: ${unsupported.join(', ')}` });
-        if (p.FilterCriteria || p.Enabled === false) continue;
+        if (p.Enabled === false) continue;
+        let filters;
+        try { if (p.FilterCriteria !== undefined) { if (!Array.isArray(p.FilterCriteria?.Filters) || !p.FilterCriteria.Filters.length) throw Error('expected filters'); filters = p.FilterCriteria.Filters.map(f => { const pattern = JSON.parse(f.Pattern); const matches = compilePattern(pattern); return { matches, bodyObject: pattern.body !== null && typeof pattern.body === 'object' && !Array.isArray(pattern.body) }; }); } }
+        catch (error) { unavailable.push({ resource: name, reason: `invalid filter: ${error.message}` }); continue; }
         const target = [...workloads.values()].find(w => w.functionName === p.FunctionName || p.FunctionName?.endsWith(`:function:${w.functionName}`) || w.name === p.FunctionName);
         const source = [...provisioned.values()].find(v => v.Arn === p.EventSourceArn || v.StreamArn === p.EventSourceArn);
         const kind = source?.QueueUrl ? 'sqs' : source?.StreamArn === p.EventSourceArn ? 'stream' : null;
@@ -357,7 +366,7 @@ export async function runLocal(assembly, config = {}, { signal, seat } = {}) {
         if (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > (kind === 'sqs' ? 10000 : 1000)) { unavailable.push({ resource: name, reason: 'invalid batch size' }); continue; }
         const retries = p.MaximumRetryAttempts === undefined || Number(p.MaximumRetryAttempts) < 0 ? 5 : Number(p.MaximumRetryAttempts);
         if (kind === 'stream' && (p.MaximumRetryAttempts === undefined || Number(p.MaximumRetryAttempts) < 0)) unavailable.push({ resource: name, reason: 'stream retries limited to 5 when MaximumRetryAttempts is unset or unlimited' });
-        mappings.push({ name, kind, function: target.name, arn: p.EventSourceArn, url: source.QueueUrl, region: p.EventSourceArn.split(':')[3], batchSize, start: p.StartingPosition, retries, partial: p.FunctionResponseTypes?.includes('ReportBatchItemFailures') });
+        mappings.push({ filters, name, kind, function: target.name, arn: p.EventSourceArn, url: source.QueueUrl, region: p.EventSourceArn.split(':')[3], batchSize, start: p.StartingPosition, retries, partial: p.FunctionResponseTypes?.includes('ReportBatchItemFailures') });
       }
       begin = places => { stopTriggers = startTriggers(mappings, config, invoke, places); beginRules(places); };
     }
