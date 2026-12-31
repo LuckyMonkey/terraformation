@@ -62,7 +62,7 @@ module that takes a Deployment and a Service, Keycloak for identity, and plain c
 | `AWS::IAM::Role` / `Policy`, `AWS::Logs::LogGroup`, `AWS::Lambda::Permission`, `AWS::CDK::Metadata` | folded into the workload they serve; IAM becomes an allow-list in the report | 1 |
 | `AWS::EC2::*` (VPC, subnets, routes, gateways, endpoints, security groups) | folded: the platform has its own network; security-group rules are reported as allowed connections | 1 |
 | `AWS::ApiGatewayV2::*` HTTP API (routes, integrations, JWT authorizers) | router routes to workloads; JWT checks against Keyclognito's JWKS | 2 |
-| `AWS::ApiGatewayV2::*` WebSocket API | a WebSocket gateway workload and a secret-protected management API | 4 |
+| `AWS::ApiGatewayV2::*` WebSocket API | a WebSocket gateway workload and a SigV4 or secret-protected management API | 5 |
 | `AWS::CloudFront::*` (distribution, functions, key-value store, policies) | static site served by the router, with routing rules | 2 |
 | `AWS::SQS::Queue` (+ policy, redrive) | a queue on the platform's Redis-compatible adapter | 2 |
 | `AWS::DynamoDB::Table` / `GlobalTable` | a DynamoDB-compatible adapter table description | 2 |
@@ -96,5 +96,5 @@ a bucket notification that calls a function, hooks of both kinds, and state mach
 
 ## Status
 
-Phase 4 (WebSocket gateway and its limits) is described in `docs/REPORT-0.4.md`. Phase 3 (hooks, state machines,
+Phase 5 (AWS-signed WebSocket management requests and their limits) is described in `docs/REPORT-0.5.md`. Phase 4 is described in `docs/REPORT-0.4.md`. Phase 3 (hooks, state machines,
 `apply --dry-run`) is covered in `docs/REPORT-0.3.md`; `docs/REPORT-0.2.md` covers adapter descriptions.

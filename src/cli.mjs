@@ -41,7 +41,16 @@ else {
       phase2(plan, record);
       phase3(plan, record);
       for (const field of ['workloads', 'storage', 'allowedConnections']) plan[field] = record.fill(plan[field]);
-      for (const w of plan.workloads.filter(w => w.kind === 'lambda')) for (const [name, value] of Object.entries(w.environment ?? {})) if (typeof value === 'string') for (const callback of plan.websocketCallbacks ?? []) if (value.startsWith(callback.from)) w.environment[name] = callback.to + value.slice(callback.from.length);
+      for (const w of plan.workloads.filter(w => w.kind === 'lambda')) {
+        const matches = Object.entries(w.environment ?? {}).flatMap(([name, value]) => typeof value === 'string' ? (plan.websocketCallbacks ?? []).filter(c => value.startsWith(c.from)).map(callback => ({ name, value, callback })) : []);
+        if (!matches.length) continue;
+        const row = plan.rows.find(r => r.stack === w.stack && r.logicalId === w.logicalId);
+        if (['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY'].some(n => Object.hasOwn(w.environment, n) || Object.hasOwn(w.secretEnv ?? {}, n)) || new Set(matches.map(m => m.callback.secret)).size !== 1) { row.detail += '; callback credential conflict: environment unchanged'; continue; }
+        for (const { name, value, callback } of matches) w.environment[name] = callback.to + value.slice(callback.from.length);
+        if (!Object.hasOwn(w.environment, 'AWS_REGION') && !Object.hasOwn(w.secretEnv ?? {}, 'AWS_REGION')) w.environment.AWS_REGION = matches[0].callback.region;
+        const name = matches[0].callback.secret;
+        w.secretEnv = { ...w.secretEnv, AWS_ACCESS_KEY_ID: { name, key: 'access-key-id' }, AWS_SECRET_ACCESS_KEY: { name, key: 'secret-access-key' } };
+      }
       delete record.fill;
       if (command === 'apply') process.stdout.write(dump(dryRun(plan, record, option('--deployment', 'default'))));
       else { const root = await writePlan(plan, option('--out', 'out'), option('--deployment', 'default'), { environment: option('--environment', 'dev'), record }); process.stdout.write(`${root}\n`); } }

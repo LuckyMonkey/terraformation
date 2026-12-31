@@ -36,6 +36,28 @@
             ],
             "env": [
               {
+                "name": "AWS_ACCESS_KEY_ID",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "key": "access-key-id",
+                    "name": "ws-socket-api-2c0c4dae-auth"
+                  }
+                }
+              },
+              {
+                "name": "AWS_REGION",
+                "value": "eu-west-2"
+              },
+              {
+                "name": "AWS_SECRET_ACCESS_KEY",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "key": "secret-access-key",
+                    "name": "ws-socket-api-2c0c4dae-auth"
+                  }
+                }
+              },
+              {
                 "name": "CALLBACK_URL",
                 "value": "http://ws-socket-api-2c0c4dae:8081"
               },

@@ -29,6 +29,28 @@
             ],
             "env": [
               {
+                "name": "AWS_ACCESS_KEY_ID",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "key": "access-key-id",
+                    "name": "ws-my-web-socket-api-ca2ff911-auth"
+                  }
+                }
+              },
+              {
+                "name": "AWS_REGION",
+                "value": "us-east-1"
+              },
+              {
+                "name": "AWS_SECRET_ACCESS_KEY",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "key": "secret-access-key",
+                    "name": "ws-my-web-socket-api-ca2ff911-auth"
+                  }
+                }
+              },
+              {
                 "name": "TFM_WEBSOCKET_API",
                 "value": "{\"name\":\"MyWebSocketAPI\",\"protocol\":\"WEBSOCKET\",\"endpoint\":\"wss://ca2ff9115b.execute-api.us-east-1.amazonaws.com\",\"cors\":null,\"stages\":[\"prod\"],\"routes\":[{\"routeKey\":\"$connect\",\"workload\":\"connect-route-function\",\"authorization\":{\"type\":\"request\",\"workload\":\"authorizer-function\",\"identitySource\":[\"route.request.querystring.token\"]},\"routeResponse\":false},{\"routeKey\":\"$default\",\"workload\":\"default-route-function\",\"authorization\":null,\"routeResponse\":true},{\"routeKey\":\"$disconnect\",\"workload\":\"disconnect-route-function\",\"authorization\":null,\"routeResponse\":false},{\"routeKey\":\"customAction\",\"workload\":\"custom-action-route-function\",\"authorization\":null,\"routeResponse\":true}],\"routeSelectionExpression\":\"$request.body.action\",\"callbackUrl\":\"http://ws-my-web-socket-api-ca2ff911:8081/@connections\",\"gateway\":\"ws-my-web-socket-api-ca2ff911\"}"
               },

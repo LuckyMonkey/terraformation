@@ -29,6 +29,28 @@
             ],
             "env": [
               {
+                "name": "AWS_ACCESS_KEY_ID",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "key": "access-key-id",
+                    "name": "ws-socket-api-2c0c4dae-auth"
+                  }
+                }
+              },
+              {
+                "name": "AWS_REGION",
+                "value": "eu-west-2"
+              },
+              {
+                "name": "AWS_SECRET_ACCESS_KEY",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "key": "secret-access-key",
+                    "name": "ws-socket-api-2c0c4dae-auth"
+                  }
+                }
+              },
+              {
                 "name": "TFM_WEBSOCKET_API",
                 "value": "{\"name\":\"corner-shop-till\",\"protocol\":\"WEBSOCKET\",\"endpoint\":\"wss://2c0c4dae03.execute-api.eu-west-2.amazonaws.com\",\"cors\":null,\"stages\":[\"live\"],\"routes\":[{\"routeKey\":\"$connect\",\"workload\":\"connect-fn\",\"authorization\":{\"type\":\"request\",\"workload\":\"socket-auth-fn\",\"identitySource\":[\"route.request.querystring.token\"]},\"routeResponse\":false},{\"routeKey\":\"$disconnect\",\"workload\":\"disconnect-fn\",\"authorization\":null,\"routeResponse\":false},{\"routeKey\":\"$default\",\"workload\":\"default-fn\",\"authorization\":null,\"routeResponse\":false},{\"routeKey\":\"notify\",\"workload\":\"notify-fn\",\"authorization\":null,\"routeResponse\":true}],\"routeSelectionExpression\":\"$request.body.action\",\"callbackUrl\":\"http://ws-socket-api-2c0c4dae:8081/@connections\",\"gateway\":\"ws-socket-api-2c0c4dae\"}"
               },

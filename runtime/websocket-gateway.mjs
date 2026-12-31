@@ -1,6 +1,6 @@
 import http from 'node:http';
 import fs from 'node:fs';
-import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { TextDecoder } from 'node:util';
 
@@ -14,9 +14,47 @@ function frame(op, data = Buffer.alloc(0)) {
 }
 const codeValid = n => n >= 1000 && n < 5000 && ![1004, 1005, 1006, 1015].includes(n) && !(n >= 1016 && n < 3000);
 
+const sha = b => createHash('sha256').update(b).digest('hex');
+const hmac = (key, value) => createHmac('sha256', key).update(value).digest();
+const encode = s => encodeURIComponent(s).replace(/[!'()*]/g, c => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+function signedRequest(req, body, credentials) {
+  try {
+    if (!credentials?.accessKeyId || !credentials?.secretAccessKey || !credentials?.region) return false;
+    const raw = req.rawHeaders, headers = {};
+    for (let i = 0; i < raw.length; i += 2) { const k = raw[i].toLowerCase(); if (headers[k] !== undefined) return false; headers[k] = raw[i + 1]; }
+    if (headers['x-amz-security-token']) return false;
+    const auth = headers.authorization;
+    if (!auth || auth.length > 4096) return false;
+    const m = /^AWS4-HMAC-SHA256 Credential=([^/ ,]+)\/(\d{8})\/([a-z0-9-]+)\/execute-api\/aws4_request, SignedHeaders=([a-z0-9;-]+), Signature=([a-f0-9]{64})$/.exec(auth);
+    if (!m || m[1] !== credentials.accessKeyId || m[3] !== credentials.region) return false;
+    const names = m[4].split(';');
+    if (!names.includes('host') || !names.includes('x-amz-date') || names.some((n, i) => !n || !headers[n] || (i && names[i-1] >= n))) return false;
+    const date = headers['x-amz-date'];
+    if (!/^\d{8}T\d{6}Z$/.test(date) || date.slice(0, 8) !== m[2]) return false;
+    const time = Date.parse(`${date.slice(0,4)}-${date.slice(4,6)}-${date.slice(6,8)}T${date.slice(9,11)}:${date.slice(11,13)}:${date.slice(13,15)}Z`);
+    if (!Number.isFinite(time) || new Date(time).toISOString().replace(/[-:]/g, '').replace('.000', '') !== date || Math.abs(Date.now() - time) > 300000) return false;
+    const [path, query = ''] = req.url.split('?');
+    const pairs = query ? query.split('&').map(p => { const at = p.indexOf('='); return [decodeURIComponent((at < 0 ? p : p.slice(0, at)).replace(/\+/g, ' ')), decodeURIComponent((at < 0 ? '' : p.slice(at + 1)).replace(/\+/g, ' '))]; }) : [];
+    if (pairs.some(([k]) => /^x-amz-(signature|credential|algorithm|security-token)$/i.test(k))) return false;
+    const canonicalQuery = pairs.map(([k,v]) => [encode(k), encode(v)]).sort((a,b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0).map(p => p.join('=')).join('&');
+    const hash = sha(body);
+    if (headers['x-amz-content-sha256'] && headers['x-amz-content-sha256'] !== hash) return false;
+    const canonicalPath = path.split('/').map(encode).join('/') || '/';
+    const canonicalHeaders = names.map(n => `${n}:${headers[n].trim().replace(/[ \t]+/g, ' ')}\n`).join('');
+    const canonical = [req.method, canonicalPath, canonicalQuery, canonicalHeaders, m[4], hash].join('\n');
+    const scope = `${m[2]}/${m[3]}/execute-api/aws4_request`;
+    const stringToSign = `AWS4-HMAC-SHA256\n${date}\n${scope}\n${sha(canonical)}`;
+    const key = hmac(hmac(hmac(hmac(`AWS4${credentials.secretAccessKey}`, m[2]), m[3]), 'execute-api'), 'aws4_request');
+    return timingSafeEqual(hmac(key, stringToSign), Buffer.from(m[5], 'hex'));
+  } catch { return false; }
+}
+function awsError(res, status, type) {
+  res.writeHead(status, { 'content-type': 'application/json', 'x-amzn-errortype': type }).end(JSON.stringify({ message: type === 'GoneException' ? 'Gone' : type === 'ForbiddenException' ? 'Forbidden' : 'Payload too large' }));
+}
+
 // Servers can be given ephemeral ports and an invoke function for local integration tests.
-export async function startGateway(api, { secret, invoke, host = '0.0.0.0', port = 8080, managementPort = 8081, maxConnections = 10000, idleMs = 600000, totalMs = 7200000, closeMs = 5000 } = {}) {
-  if (!secret) throw new Error('TFM_WEBSOCKET_SECRET is required');
+export async function startGateway(api, { secret, credentials, invoke, host = '0.0.0.0', port = 8080, managementPort = 8081, maxConnections = 10000, idleMs = 600000, totalMs = 7200000, closeMs = 5000 } = {}) {
+  if (!secret && !(credentials?.accessKeyId && credentials?.secretAccessKey && credentials?.region)) throw new Error('TFM_WEBSOCKET_SECRET or AWS credentials and region are required');
   if (!invoke) throw new Error('invoke is required');
   const sockets = new Set();
   let pending = 0;
@@ -25,18 +63,25 @@ export async function startGateway(api, { secret, invoke, host = '0.0.0.0', port
   // The API's own name, never the caller's Host header: functions build the address of @connections from it.
   const domainName = /^wss?:\/\/([^/]+)/.exec(api.endpoint ?? '')?.[1] ?? 'localhost';
   const management = http.createServer((req, res) => {
-    const supplied = Buffer.from(req.headers['x-tfm-secret'] ?? ''), expected = Buffer.from(secret);
-    if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) { res.writeHead(403).end(); return; }
-    const match = /^\/@connections\/([^/?]+)$/.exec(req.url);
-    if (!match) { res.writeHead(404).end(); return; }
-    const c = connections.get(match[1]);
-    if (!c || c.closed) { res.writeHead(410).end(); return; }
-    if (req.method === 'GET') { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ConnectedAt: new Date(c.connectedAt).toISOString(), LastActiveAt: new Date(c.lastActive).toISOString(), Identity: { SourceIp: c.ip } })); return; }
-    if (req.method === 'DELETE') { c.close(1001); res.writeHead(200).end(); return; }
-    if (req.method !== 'POST') { res.writeHead(405).end(); return; }
     let chunks = [], length = 0, tooLarge = false;
-    req.on('data', b => { length += b.length; if (length > MAX) tooLarge = true; else chunks.push(b); });
-    req.on('end', () => { if (tooLarge) { res.writeHead(413).end(); return; } if (c.closed) { res.writeHead(410).end(); return; } const b = Buffer.concat(chunks); if (!c.send(frame(validText(b) === null ? 2 : 1, b))) { res.writeHead(503).end(); return; } res.writeHead(200).end(); });
+    req.on('data', b => { length += b.length; if (length > MAX) { tooLarge = true; chunks = []; } else if (!tooLarge) chunks.push(b); });
+    req.on('end', () => {
+      if (tooLarge) return awsError(res, 413, 'PayloadTooLargeException');
+      if (req.headers['x-amz-security-token'] || /(?:^|[?&])x-amz-(?:signature|credential|algorithm|security-token)=/i.test(req.url)) return awsError(res, 403, 'ForbiddenException');
+      const body = Buffer.concat(chunks), supplied = Buffer.from(req.headers['x-tfm-secret'] ?? ''), expected = Buffer.from(secret ?? '');
+      const headerOK = !!secret && supplied.length === expected.length && timingSafeEqual(supplied, expected) && req.rawHeaders.filter((_, i) => i % 2 === 0 && req.rawHeaders[i].toLowerCase() === 'x-tfm-secret').length === 1;
+      if (!headerOK && !signedRequest(req, body, credentials)) return awsError(res, 403, 'ForbiddenException');
+      // Split first, then decode: an id may hold an escaped slash.
+      let parts; try { parts = req.url.split('?')[0].split('/').slice(1).map(decodeURIComponent); } catch { res.writeHead(404).end(); return; }
+      const [stage, word, id] = parts.length === 2 ? [null, ...parts] : parts;
+      if (parts.length < 2 || parts.length > 3 || word !== '@connections' || !id || (stage !== null && !stages.includes(stage))) { res.writeHead(404).end(); return; }
+      const c = connections.get(id);
+      if (!c || c.closed) return awsError(res, 410, 'GoneException');
+      if (req.method === 'GET') { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ConnectedAt: new Date(c.connectedAt).toISOString(), LastActiveAt: new Date(c.lastActive).toISOString(), Identity: { SourceIp: c.ip } })); return; }
+      if (req.method === 'DELETE') { c.close(1001); res.writeHead(200).end(); return; }
+      if (req.method !== 'POST') { res.writeHead(405).end(); return; }
+      if (!c.send(frame(validText(body) === null ? 2 : 1, body))) { res.writeHead(503).end(); return; } res.writeHead(200).end();
+    });
   });
   const server = http.createServer((req, res) => res.writeHead(404).end());
   server.on('upgrade', async (req, socket, head) => {
@@ -56,6 +101,8 @@ export async function startGateway(api, { secret, invoke, host = '0.0.0.0', port
       const auth = route('$connect')?.authorization;
       if (auth) {
         if (auth.type !== 'request' || !auth.workload) throw new Error('unsupported authorizer');
+        const present = (auth.identitySource ?? []).every(source => { const m = /^(?:\$request|route.request)\.(header|querystring)\.(.+)$/i.exec(source); if (!m) return false; const value = m[1].toLowerCase() === 'header' ? req.headers[m[2].toLowerCase()] : url.searchParams.get(m[2]); return value != null && value !== ''; });
+        if (!present) { socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n'); return; }
         const methodArn = `arn:aws:execute-api:local:local:${api.name}/${stage}/$connect`;
         const result = await invoke(auth.workload, { type: 'REQUEST', methodArn, ...connectEvent });
         const statements = result?.policyDocument?.Statement;
@@ -84,7 +131,7 @@ export async function startGateway(api, { secret, invoke, host = '0.0.0.0', port
       const r = route(chosen); if (!r?.workload) return;
       if (queuedBytes + payload.length > MAX || queuedCount >= 100) { c.close(1013); return; }
       queuedBytes += payload.length; queuedCount++;
-      queue = queue.then(async () => { const result = await invoke(r.workload, { requestContext: context(chosen, 'MESSAGE'), body, isBase64Encoded: false }); if (r.routeResponse && result?.body != null && !c.closed) { const b = Buffer.from(String(result.body)); if (b.length <= MAX && !c.send(frame(1, b))) c.close(1011); } }).catch(() => {}).finally(() => { queuedBytes -= payload.length; queuedCount--; });
+      queue = queue.then(async () => { const requestId = randomUUID(); const result = await invoke(r.workload, { requestContext: { ...context(chosen, 'MESSAGE'), requestId }, body, isBase64Encoded: false }).catch(() => { if (!c.closed) c.send(frame(1, JSON.stringify({ message: 'Internal server error', connectionId: id, requestId }))); return null; }); if (r.routeResponse && result?.body != null && !c.closed) { const b = Buffer.from(String(result.body)); if (b.length <= MAX && !c.send(frame(1, b))) c.close(1011); } }).catch(() => {}).finally(() => { queuedBytes -= payload.length; queuedCount--; });
     };
     function consume(chunk) {
       if (done) return; reset(); buffer = Buffer.concat([buffer, chunk]);
@@ -115,6 +162,6 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const data = process.env.TFM_WEBSOCKET_API ? JSON.parse(process.env.TFM_WEBSOCKET_API) : JSON.parse(fs.readFileSync(process.env.TFM_ROUTER ?? '/tfm/router.json', 'utf8')).apis.find(a => a.name === process.env.TFM_WEBSOCKET_NAME);
   const template = process.env.TFM_WORKLOAD_URL ?? 'http://{workload}:8080/invoke';
   const invoke = async (workload, event) => { const r = await fetch(template.replace('{workload}', workload), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(event), signal: AbortSignal.timeout(29000) }); if (!r.ok) throw new Error(`invoke HTTP ${r.status}`); return r.json(); };
-  const gateway = await startGateway(data, { secret: process.env.TFM_WEBSOCKET_SECRET, invoke, port: Number(process.env.PORT ?? 8080), managementPort: Number(process.env.TFM_MANAGEMENT_PORT ?? 8081) });
+  const gateway = await startGateway(data, { secret: process.env.TFM_WEBSOCKET_SECRET, credentials: { accessKeyId: process.env.AWS_ACCESS_KEY_ID, secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY, region: process.env.AWS_REGION }, invoke, port: Number(process.env.PORT ?? 8080), managementPort: Number(process.env.TFM_MANAGEMENT_PORT ?? 8081) });
   console.log(`WebSocket gateway listening on ${gateway.server.address().port}; management on ${gateway.management.address().port}`);
 }
