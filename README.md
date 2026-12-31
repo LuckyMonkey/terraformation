@@ -109,3 +109,8 @@ identify their environment, IAM policy, and SDK bundle signals; they are heurist
 must already be present in `asset.<hash>` folders. Assets are checked and copied for each run; supported Node versions
 restrict child filesystem reads to those copies. This is not a security boundary for untrusted code. This command is experimental:
 see [the 0.7 report](docs/REPORT-0.7.md) for the verified behavior and important gaps before using it. A small signed-in app is in [examples/notes](examples/notes/README.md).
+
+With `"provision": true` and `AWS_ENDPOINT_URL` in the `--config` file, `run` first creates the app's tables, queues, buckets,
+topics, secrets and parameters on a local AWS stand-in such as moto, then lets queue messages and table changes start its
+functions. It refuses AWS addresses and never reads your AWS credentials. [`examples/orders`](examples/orders/README.md) is a small app to try;
+[REPORT-0.8](docs/REPORT-0.8.md) lists what is covered and what is not.
