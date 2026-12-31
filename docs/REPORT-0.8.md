@@ -20,4 +20,26 @@ The review also ran `fixtures/corner-shop` twice and `fixtures/task-board/dev` o
 
 ## Limits
 
-SQS and DynamoDB stream event source polling, SNS, Secrets Manager and SSM provisioning, and the orders example are not implemented in part A. DynamoDB TTL and S3 bucket properties beyond the bucket name are not configured and are reported as unavailable. The bucket check establishes existence only; it does not compare bucket configuration. DynamoDB and SQS configuration beyond the properties implemented by the provisioner is not reconciled. No resources are removed after failure or shutdown. Functions can still access the network; the runner is not a security sandbox for untrusted code.
+SNS, Secrets Manager and SSM provisioning are not implemented. DynamoDB TTL and S3 bucket properties beyond the bucket name are not configured and are reported as unavailable. The bucket check establishes existence only; it does not compare bucket configuration. DynamoDB and SQS configuration beyond the properties implemented by the provisioner is not reconciled. No resources are removed after failure or shutdown. Functions can still access the network; the runner is not a security sandbox for untrusted code.
+
+## Part B: triggers and orders
+
+With `provision: true`, the runner starts supported SQS and DynamoDB Streams mappings after the listeners and hooks are ready. SQS batches carry the message and attribute fields, support `ReportBatchItemFailures`, and leave failed messages to the queue's visibility and redrive policy. FIFO messages following a failure in the same group are not deleted. Stream workers discover shards, retain shard order and retry failed batches; an unset or unlimited retry count is capped at five and reported as unavailable. Dropped batches are identified on stderr without their contents. Each mapping processes one batch at a time. Disabled mappings do not run; filters are reported and prevent the mapping from starting. Other unsupported mapping properties are reported under unavailable.
+
+Polling errors back off and retry. Shutdown cancels idle polling and waits for an active invocation and its acknowledgement before stopping function processes. The shared loopback stand-in models queue visibility, redrive and stream shards. `examples/orders` includes a synthesized assembly, signed `fetch` clients, an HTTP handler and a queue processor; its README contains moto and runner commands.
+
+After the final implementation and test changes, on Node v22.23.2, three consecutive complete runs of `TMPDIR="$PWD/.test-tmp" node --test` produced:
+
+| Run | Tests | Passed | Failed | Duration (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 78 | 78 | 0 | 14899.528527 |
+| 2 | 78 | 78 | 0 | 15161.400283 |
+| 3 | 78 | 78 | 0 | 14152.547337 |
+
+These runs include the unchanged golden tests and tests for partial failures, FIFO redrive, stream retries and shard order, service errors, filters, a SIGTERM during an invocation, and the orders API through its queue.
+
+### Review
+
+The review ran the orders example against moto: 25 orders in a row, all done; a second run used the existing table and queue. With a stream on the table, the function received all 25 inserts and 25 changes. Two faults were fixed, each with a test: a failure list naming a message that is not in the batch now keeps the whole batch, as on AWS, where it used to delete it; and a stream whose place was trimmed goes on from its oldest record. A warning with more than ten requests in flight is gone. After that the suite passed in containers without a network on Node 24 and Node 22, three times each: 80 passed, 0 failed.
+
+SNS, Secrets Manager and SSM remain unavailable. Mapping filters, batching windows, destinations, other sources, and stream partial-batch responses are not implemented. Unsupported mapping properties are reported; a mapping with a filter does not start. The runner does not configure other queue or stream features beyond those described above. The orders example is deliberately small: its table write and queue send are separate operations and are not transactional.
