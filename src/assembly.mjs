@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { readSiteAsset } from './site-assets.mjs';
 
 export async function readAssembly(directory) {
   const root = path.resolve(directory);
@@ -60,6 +61,24 @@ export async function readAssembly(directory) {
       await visit(asset, '', new Set()); assetHashes[`${stack.name}/${id}`] = hash.digest('hex');
     } catch { /* Missing or invalid assets remain unavailable to the local runner. */ }
   }
-  return { directory: root, manifest, stacks: ordered, assetHashes };
+  const siteAssetHashes = {};
+  for (const stack of ordered) for (const [id, resource] of Object.entries(stack.template.Resources ?? {})) {
+    if (resource.Type !== 'Custom::CDKBucketDeployment') continue;
+    const keys = resource.Properties?.SourceObjectKeys;
+    if (!Array.isArray(keys)) continue;
+    const hash = createHash('sha256'), budget = { count: 0, bytes: 0 };
+    try {
+      for (const key of keys) {
+        if (typeof key !== 'string') continue;
+        const name = key.replace(/\.zip$/, '').split(':').pop();
+        if (!name || /[/\\]/.test(name) || name === '.' || name === '..') throw Error('invalid asset');
+        let file = path.join(root, name.startsWith('asset.') ? name : `asset.${name}`);
+        try { await fs.lstat(file); } catch (error) { if (error.code !== 'ENOENT') throw error; file += '.zip'; }
+        for (const [rel, data] of await readSiteAsset(file, budget)) { hash.update(JSON.stringify([rel, data.length])); hash.update(data); }
+      }
+      siteAssetHashes[`${stack.name}/${id}`] = hash.digest('hex');
+    } catch { siteAssetHashes[`${stack.name}/${id}`] = null; }
+  }
+  return { directory: root, manifest, stacks: ordered, assetHashes, siteAssetHashes };
 }
 

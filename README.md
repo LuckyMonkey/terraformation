@@ -63,7 +63,7 @@ module that takes a Deployment and a Service, Keycloak for identity, and plain c
 | `AWS::EC2::*` (VPC, subnets, routes, gateways, endpoints, security groups) | folded: the platform has its own network; security-group rules are reported as allowed connections | 1 |
 | `AWS::ApiGatewayV2::*` HTTP API (routes, integrations, JWT authorizers) | router routes to workloads; JWT checks against Keyclognito's JWKS | 2 |
 | `AWS::ApiGatewayV2::*` WebSocket API | a WebSocket gateway workload and a SigV4 or secret-protected management API | 5 |
-| `AWS::CloudFront::*` (distribution, functions, key-value store, policies) | static site served by the router, with routing rules | 2 |
+| `AWS::CloudFront::*` (distribution, functions, key-value store, policies) | experimental local static sites; see [local site limitations](docs/SITES.md) | 2 |
 | `AWS::SQS::Queue` (+ policy, redrive) | a queue on the platform's Redis-compatible adapter | 2 |
 | `AWS::DynamoDB::Table` / `GlobalTable` | a DynamoDB-compatible adapter table description | 2 |
 | `Custom::S3BucketNotifications` / `Custom::S3AutoDeleteObjects` | storage notifications / development no-op | 2 |
@@ -140,3 +140,5 @@ for the supported calls and limits.
 EventBridge runs locally too: rules and schedules start functions, state machines and provisioned queues, by the clock or by
 events that functions send with `PutEvents`. See [SCHEDULES](docs/SCHEDULES.md). Functions can call each
 other, and the filters of queue and stream mappings work: [INVOKE](docs/INVOKE.md).
+
+Local distribution support is experimental and incomplete; see [SITES](docs/SITES.md).

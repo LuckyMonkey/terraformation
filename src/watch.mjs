@@ -26,7 +26,14 @@ function seats() {
     };
     return {
       hooks,
-      http: (name, port, handler) => place(name, port, handler, p => http.createServer((req, res) => p.lead ? p.lead(req, res) : res.writeHead(503).end())),
+      http: (name, port, handler) => place(name, port, handler, p => {
+        const server = http.createServer((req, res) => p.lead ? p.lead(req, res) : res.writeHead(503).end());
+        server.on('upgrade', (req, socket, head) => {
+          if (p.lead?.upgrade) p.lead.upgrade(req, socket, head);
+          else socket.destroy();
+        });
+        return server;
+      }),
       // A WebSocket gateway has a server of its own: whole connections are passed on.
       tcp: (name, port, address) => place(name, port, address, p => net.createServer(socket => {
         if (!p.lead) return socket.destroy();
@@ -93,6 +100,7 @@ export function describe(before, after) {
   const d = diffAssemblies(before, after), name = x => `${x.stack}/${x.logicalId}`;
   const type = (assembly, x) => assembly.stacks.find(s => s.name === x.stack)?.template.Resources[x.logicalId]?.Type ?? '';
   return [
+    ...Object.keys({ ...before.siteAssetHashes, ...after.siteAssetHashes }).filter(k => before.siteAssetHashes?.[k] !== after.siteAssetHashes?.[k]).map(k => `${k}: new site files`),
     ...d.functionsCode.map(x => `${name(x)}: new code`), ...d.functionsSettings.map(x => `${name(x)}: new settings (${x.keys.join(', ')})`),
     ...['functions', 'routes', 'triggers', 'stateMachines', 'authorizers', 'otherResources'].flatMap(kind => d[kind].map(x => `${name(x)}: ${x.change}${x.change === 'removed' && holdsData.test(type(before, x)) ? '; what it holds is kept' : ''}`)),
   ];

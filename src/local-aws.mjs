@@ -26,9 +26,9 @@ export function localAws(config) {
   };
   return { pass, async call(service, operation, input = {}, options = {}) {
     const s3 = service === 's3';
-    if (!['dynamodb', 'streams.dynamodb', 'sqs', 's3', 'sns', 'secretsmanager', 'ssm', 'cognito-idp'].includes(service) || (s3 && !['CreateBucket', 'HeadBucket'].includes(operation))) throw Error(`${service} ${operation}: UnsupportedOperation`);
-    const url = new URL(endpoint); url.pathname = endpoint.pathname.replace(/\/$/, '') + (s3 ? '/' + esc(input.Bucket) : '/') || '/';
-    const method = s3 ? (operation === 'HeadBucket' ? 'HEAD' : 'PUT') : 'POST';
+    if (!['dynamodb', 'streams.dynamodb', 'sqs', 's3', 'sns', 'secretsmanager', 'ssm', 'cognito-idp'].includes(service) || (s3 && !['CreateBucket', 'HeadBucket', 'GetObject'].includes(operation))) throw Error(`${service} ${operation}: UnsupportedOperation`);
+    const url = new URL(endpoint); url.pathname = endpoint.pathname.replace(/\/$/, '') + (s3 ? '/' + esc(input.Bucket) + (operation === 'GetObject' ? '/' + input.Key.split('/').map(esc).join('/') : '') : '/') || '/';
+    const method = s3 ? (operation === 'HeadBucket' ? 'HEAD' : operation === 'GetObject' ? 'GET' : 'PUT') : 'POST';
     const sns = service === 'sns';
     const body = s3 ? '' : sns ? new URLSearchParams({ Action: operation, Version: '2010-03-31', ...input }).toString() : JSON.stringify(input);
     const stamp = now();
@@ -39,6 +39,7 @@ export function localAws(config) {
     let response;
     try { response = await fetch(url, { method, headers, ...(body ? { body } : {}), redirect: 'error', signal: options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(10000)]) : AbortSignal.timeout(10000) }); }
     catch { throw Object.assign(Error(`${service} ${operation}: RequestFailed`), { code: 'RequestFailed' }); }
+    if (s3 && operation === 'GetObject' && response.ok) return Buffer.from(await response.arrayBuffer());
     let data = {}, text = '';
     if (method !== 'HEAD') { try { text = await response.text(); data = text ? (sns ? Object.fromEntries([...text.matchAll(/<(TopicArn|SubscriptionArn|NextToken|Protocol|Endpoint)>([^<]*)<\/\1>/g)].map(m => [m[1], m[2].replaceAll('&amp;', '&').replaceAll('&lt;', '<').replaceAll('&gt;', '>')])) : JSON.parse(text)) : {}; } catch { data = {}; } }
     if (!response.ok) {

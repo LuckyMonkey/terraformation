@@ -1,3 +1,4 @@
+import { siteFunctionStores } from './site-functions.mjs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -21,6 +22,7 @@ import { localAws } from './local-aws.mjs';
 import { startLambda } from './local-lambda.mjs';
 import { startCognito } from './local-cognito.mjs';
 import { compilePattern } from './event-pattern.mjs';
+import { siteFiles, siteHandler, siteUnavailable } from './local-site.mjs';
 
 const worker = fileURLToPath(new URL('../runtime/local-function.mjs', import.meta.url));
 const limit = 6 * 1024 * 1024;
@@ -33,6 +35,8 @@ export async function runLocal(assembly, config = {}, { signal, seat } = {}) {
   if (config.provision === true) validateLocalEndpoint(config);
   const plan = mapFridge(assembly), record = deploymentRecord(assembly);
   phase2(plan, record); phase3(plan, record);
+  const siteDeployments = !plan.sites.length ? [] : assembly.stacks.flatMap(stack => Object.entries(stack.template.Resources ?? {}).filter(([, r]) => r.Type === 'Custom::CDKBucketDeployment').map(([id, r]) => ({ stack, id, properties: plan.resolver.resolve(r.Properties ?? {}, plan.resolver.ctx(stack, id)) })));
+  if (plan.sites.length) plan.hooks = plan.hooks.filter(h => h.type !== 'Custom::CDKBucketDeployment');
   const given = givenValues(config.values);
   const children = new Map(), starts = new Map(), servers = [], gateways = [], answers = new Map(), unavailable = [];
   const tempRoot = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'tfm-run-'))); // not beside the caller's package.json: it would decide how the copies load
@@ -99,7 +103,9 @@ export async function runLocal(assembly, config = {}, { signal, seat } = {}) {
   // Serves one address: with a server of this run, or on the one that --watch keeps.
   const serve = async (name, port, handler) => {
     if (seat) return seat.http(name, port, handler);
-    const server = http.createServer(handler); await listen(server, port); servers.push(server);
+    const server = http.createServer(handler);
+    if (handler.upgrade) server.on('upgrade', handler.upgrade);
+    await listen(server, port); servers.push(server);
     return address(server);
   };
   const through = (name, part) => seat ? seat.http(name, 0, (req, res) => part.server.emit('request', req, res)) : part.url;
@@ -178,7 +184,7 @@ export async function runLocal(assembly, config = {}, { signal, seat } = {}) {
     }
     const rows = plan.rows.filter(r => r.outcome === 'not-mapped').map(r => ({ resource: `${r.stack}/${r.logicalId}`, reason: r.detail }));
     unavailable.push(...rows.filter(r => resources.get(r.resource)?.Type !== 'AWS::Lambda::Url'));
-    const supported = new Set(['AWS::Lambda::Function', 'AWS::ApiGatewayV2::Api', 'AWS::StepFunctions::StateMachine', ...(config.provision === true ? Object.keys(provisionable) : [])]);
+    const supported = new Set(['AWS::Lambda::Function', 'AWS::ApiGatewayV2::Api', 'AWS::StepFunctions::StateMachine', 'AWS::CloudFront::Distribution', ...(config.provision === true ? Object.keys(provisionable) : [])]);
     for (const r of plan.rows.filter(r => r.outcome === 'mapped' && !supported.has(r.type) && !plan.hooks.some(h => h.stack === r.stack && h.logicalId === r.logicalId))) unavailable.push({ resource: `${r.stack}/${r.logicalId}`, reason: `${r.type} is not implemented by the local runner` });
     for (const w of plan.workloads.filter(w => !['lambda','websocket'].includes(w.kind))) unavailable.push({ resource: `${w.stack}/${w.logicalId}`, reason: `${w.kind} is not run locally` });
     const result = { addresses: [], functions: [...workloads.values()].map(w => ({ name: w.functionName, workload: w.name, available: !!w.localAsset })), hooks: [], unavailable, services: [] };
@@ -337,6 +343,55 @@ export async function runLocal(assembly, config = {}, { signal, seat } = {}) {
     const hookResults = await runHooks(orderedHooks.filter(h => !doneBefore(h)).map(h => ({ ...h, properties: fill(known(h.properties)), dependsOn: (h.dependsOn ?? []).filter(id => !seat?.hooks.has(`${h.stack}/${id}`)) })), { invoke, safeMessages: true, onResult: (hook, answer) => answers.set(`${hook.stack}/${hook.logicalId}`, answer) });
     for (const hook of hookResults) { const h = plan.hooks.find(x => x.name === hook.name && x.logicalId === hook.logicalId); answers.set(`${h.stack}/${h.logicalId}`, hook); result.hooks.push({ name: hook.name, logicalId: hook.logicalId }); }
     if (stopping || shutdownPromise) throw Error('run stopped');
+    const siteFill = value => {
+      if (typeof value === 'string') {
+        return value.replace(/\$\{tfm:([^}]+)\}|__TFM_HOOK_([0-9a-f]+)__/g, (whole, token, hex) => {
+          const ref = token ?? Buffer.from(hex, 'hex').toString();
+          if (given.has(ref)) return given.get(ref);
+          const dot = ref.indexOf('.', ref.lastIndexOf('/'));
+          const key = dot < 0 ? ref : ref.slice(0, dot);
+          const attr = dot < 0 ? 'Ref' : ref.slice(dot + 1);
+          const answer = answers.get(key)?.Data?.[attr];
+          if (answer !== undefined) return String(answer);
+          if (hex || hookByKey.has(key)) return whole;
+          const stack = assembly.stacks.find(item => key.startsWith(`${item.name}/`));
+          const entry = stack && record.stacks.find(item => item.StackName === (stack.properties.stackName ?? stack.name)).Resources.find(item => item.LogicalResourceId === key.slice(stack.name.length + 1));
+          const type = resources.get(key)?.Type;
+          const knownType = ['AWS::S3::Bucket', 'AWS::ApiGatewayV2::Api', 'AWS::Lambda::Function', 'AWS::Lambda::Url', 'AWS::StepFunctions::StateMachine'].includes(type);
+          if (provisioned.get(key)?.[attr] === undefined && (!knownType || !entry || (attr !== 'Ref' && !Object.hasOwn(entry.Attributes ?? {}, attr)))) return whole;
+          if (provisioned.get(key)?.[attr] !== undefined) return String(provisioned.get(key)[attr]);
+          return record.fill(`\${tfm:${ref}}`);
+        });
+      }
+      if (Array.isArray(value)) return value.map(siteFill);
+      if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, siteFill(item)]));
+      return value;
+    };
+    const openValues = new Map();
+    const deployed = await siteFiles(assembly, siteDeployments, siteFill, unavailable, transforms, openValues);
+    const siteBuckets = new Map();
+    for (const storage of plan.storage) {
+      const bucket = fill(storage.bucket);
+      if (deployed.get(bucket)?.size) siteBuckets.set(storage.name, deployed.get(bucket));
+      else if (config.provision === true && [...provisioned.values()].some(value => value.Ref === bucket) && /^\$\{tfm:[^}]+\}$/.test(storage.bucket)) {
+        siteBuckets.set(storage.name, key => localAws(config).call('s3', 'GetObject', { Bucket: bucket, Key: key }));
+      } else if (deployed.has(bucket)) {
+        siteBuckets.set(storage.name, deployed.get(bucket));
+      }
+    }
+    const siteOrigins = new Map();
+    for (const api of plan.apis) { const local = result.addresses.find(a => a.resource === api.name)?.address; if (local && api.endpoint) { try { siteOrigins.set(new URL(api.endpoint).hostname, local.replace(/^ws:/, 'http:')); } catch {} } }
+    const functionStores = await siteFunctionStores(assembly, plan.keyValueStores);
+    for (const [name, site] of plan.sources) if (plan.sites.includes(site)) {
+      for (const origin of site.origins) {
+        const storage = plan.storage.find(item => item.name === origin.storage);
+        const bucket = storage && fill(storage.bucket);
+        for (const ref of openValues.get(bucket) ?? []) unavailable.push({ resource: name, reason: `site value ${ref} is unresolved` });
+      }
+      unavailable.push(...siteUnavailable(name, site, siteBuckets, siteOrigins, plan.sitePolicies, plan.functions, functionStores));
+      const at = await serve(name, config.ports?.[name] ?? config.ports?.[name.split('/').at(-1)] ?? 0, siteHandler(site, siteBuckets, siteOrigins, plan.sitePolicies, plan.functions, functionStores));
+      result.addresses.push({ resource: name, address: at });
+    }
     await seedUsers?.();
     const clear = name => { for (let i = unavailable.length - 1; i >= 0; i--) if (unavailable[i].resource === name) unavailable.splice(i, 1); };
     const rules = [];
