@@ -579,6 +579,7 @@ test('CloudFront functions run viewer events with imported key values and recove
     for (const route of ['/throw', '/loop', '/invalid']) assert.equal((await fetch(base + route)).status, 503);
     assert.equal((await fetch(base + '/rewrite?a=1&a=2', { headers: { cookie: 'example=yes' } })).status, 200);
     assert.ok(!run.result.unavailable.some(item => item.reason.includes('CloudFront Function')));
+    assert.ok(!run.result.unavailable.some(item => /\/(?:Request|Response)Function$/.test(item.resource))); // they run, so they are not listed as missing
   } finally {
     await run?.close();
     await fs.rm(dir, { recursive: true, force: true });

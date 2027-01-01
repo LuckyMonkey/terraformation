@@ -184,7 +184,7 @@ export async function runLocal(assembly, config = {}, { signal, seat } = {}) {
     }
     const rows = plan.rows.filter(r => r.outcome === 'not-mapped').map(r => ({ resource: `${r.stack}/${r.logicalId}`, reason: r.detail }));
     unavailable.push(...rows.filter(r => resources.get(r.resource)?.Type !== 'AWS::Lambda::Url'));
-    const supported = new Set(['AWS::Lambda::Function', 'AWS::ApiGatewayV2::Api', 'AWS::StepFunctions::StateMachine', 'AWS::CloudFront::Distribution', ...(config.provision === true ? Object.keys(provisionable) : [])]);
+    const supported = new Set(['AWS::Lambda::Function', 'AWS::ApiGatewayV2::Api', 'AWS::StepFunctions::StateMachine', 'AWS::CloudFront::Distribution', 'AWS::CloudFront::Function', ...(config.provision === true ? Object.keys(provisionable) : [])]);
     for (const r of plan.rows.filter(r => r.outcome === 'mapped' && !supported.has(r.type) && !plan.hooks.some(h => h.stack === r.stack && h.logicalId === r.logicalId))) unavailable.push({ resource: `${r.stack}/${r.logicalId}`, reason: `${r.type} is not implemented by the local runner` });
     for (const w of plan.workloads.filter(w => !['lambda','websocket'].includes(w.kind))) unavailable.push({ resource: `${w.stack}/${w.logicalId}`, reason: `${w.kind} is not run locally` });
     const result = { addresses: [], functions: [...workloads.values()].map(w => ({ name: w.functionName, workload: w.name, available: !!w.localAsset })), hooks: [], unavailable, services: [] };
@@ -271,7 +271,7 @@ export async function runLocal(assembly, config = {}, { signal, seat } = {}) {
         }
         if (Object.keys(triggers).length) pools.set(id, { ...pool, triggers });
       }
-      if (pools.size) { cognito = await startCognito({ pools, clients: provisionResult.clients, config, invoke }); servers.push(cognito.server); result.addresses.push({ resource: 'Cognito', address: await through('Cognito', cognito) });
+      if (pools.size) { cognito = await startCognito({ pools, clients: provisionResult.clients, rotating: provisionResult.rotating, config, invoke }); servers.push(cognito.server); result.addresses.push({ resource: 'Cognito', address: await through('Cognito', cognito) });
         // Tokens that a trigger changes are signed here, so the keys are read here too.
         for (const [id, pool] of pools) if (pool.triggers.PreTokenGeneration && config.issuers[pool.issuer] === provisionResult.issuers[pool.issuer]) config.issuers[pool.issuer] = `${result.addresses.at(-1).address}/${id}`;
         seedUsers = () => provisionResult.seed(cognito.seeding); }

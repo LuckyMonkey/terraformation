@@ -129,6 +129,18 @@ test('PreTokenGeneration version 1 changes the ID token, and only the groups of 
   } finally { await x.close(); }
 });
 
+test('GetTokensFromRefreshToken works on a stand-in that does not have it, with a refresh token when the client rotates them', async () => {
+  const x = await guarded({ triggers: ['PreTokenGeneration'], code: "e.response = { claimsOverrideDetails: { claimsToAddOrOverride: { team: 'blue' } } };" }), ask = (more = {}) => x.ask('GetTokensFromRefreshToken', { ClientId: 'client1', RefreshToken: 'refresh-t@x.test', ...more });
+  try {
+    x.template.Resources.Client.Properties.RefreshTokenRotation = { Feature: 'ENABLED', RetryGracePeriodSeconds: 10 }; await fs.writeFile(x.file, JSON.stringify(x.template)); await x.start();
+    const { status, json: { AuthenticationResult: a } } = await ask(); assert.equal(status, 200); assert.equal(a.RefreshToken, 'refresh-t@x.test'); assert.equal(claims(a.IdToken).team, 'blue'); assert.equal(x.got.at(-1).triggerSource, 'TokenGeneration_RefreshTokens'); assert.equal(await x.open(a.IdToken), 200);
+    assert.equal((await ask({ RefreshToken: 'refresh-nobody' })).json.__type, 'NotAuthorizedException');
+    x.fake.refreshes = true; const refused = await ask(); assert.equal(refused.status, 400); assert.equal(refused.json.__type, 'RefreshTokenReuseException'); x.fake.refreshes = false; // what the stand-in itself refuses stays refused
+    await x.run.close(); x.run = null; delete x.template.Resources.Client.Properties.RefreshTokenRotation; await fs.writeFile(x.file, JSON.stringify(x.template)); await x.start();
+    assert.equal((await ask()).json.AuthenticationResult.RefreshToken, undefined);
+  } finally { await x.close(); }
+});
+
 test('version 2 also changes claims and scopes of the access token; an answer without changes keeps the tokens', async () => {
   const x = await guarded({ triggers: [], lambdaConfig: { PreTokenGenerationConfig: { LambdaVersion: 'V2_0', LambdaArn: { 'Fn::GetAtt': ['Trigger', 'Arn'] } } }, code: "if (e.triggerSource.endsWith('Authentication')) e.response = { claimsAndScopeOverrideDetails: { idTokenGeneration: { claimsToAddOrOverride: { n: [1, true] } }, accessTokenGeneration: { claimsToAddOrOverride: { plan: { a: 1 }, aud: 'client1', username: 'other', both: 1 }, claimsToSuppress: ['both'], scopesToAdd: ['tasks/read', 'not ok'], scopesToSuppress: ['aws.cognito.signin.user.admin'] }, groupOverrideDetails: null } };" });
   try {
