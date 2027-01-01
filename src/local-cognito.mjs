@@ -15,8 +15,8 @@ const open = new Set(`SignUp ConfirmSignUp ResendConfirmationCode InitiateAuth R
 const object = list => Object.fromEntries((Array.isArray(list) ? list : []).map(x => [x.Name, x.Value]));
 const refuse = (code, message) => { throw Object.assign(Error(message), { code, shown: true }); };
 
-// pools: id -> { resource, region, triggers: { PreSignUp: workload, … }, tokenVersion }; clients: client id -> pool id.
-export async function startCognito({ pools, clients, config, invoke }) {
+// pools: id -> { resource, region, triggers: { PreSignUp: workload, … }, tokenVersion }; clients: client id -> pool id; rotating: the clients that ask for refresh token rotation.
+export async function startCognito({ pools, clients, rotating = new Set(), config, invoke }) {
   const aws = localAws(config), credentials = [{ accessKeyId: 'test-key', secretAccessKey: 'test-secret' }];
   const call = async (UserPoolId, trigger, source, userName, clientId, request, version = '1') => {
     const { region, triggers } = pools.get(UserPoolId); if (!triggers[trigger]) return {};
@@ -124,7 +124,16 @@ export async function startCognito({ pools, clients, config, invoke }) {
       return tokens(pool, p, done, 'Authentication');
     },
     RespondToAuthChallenge: async (pool, p, pass) => tokens(pool, p, await pass(), p.ChallengeName === 'NEW_PASSWORD_REQUIRED' ? 'NewPasswordChallenge' : 'Authentication', p.ClientMetadata),
-    GetTokensFromRefreshToken: async (pool, p, pass) => tokens(pool, p, await pass(), 'RefreshTokens'),
+    async GetTokensFromRefreshToken(pool, p, pass) {
+      let done = await pass();
+      // A stand-in may not know this newer operation: then it says so without a Cognito error. The older refresh gives the same tokens.
+      if (!done.ok && !done.error() && typeof p.RefreshToken === 'string' && p.ClientSecret === undefined) {
+        done = await pass('InitiateAuth', { AuthFlow: 'REFRESH_TOKEN_AUTH', ClientId: p.ClientId, AuthParameters: { REFRESH_TOKEN: p.RefreshToken } });
+        // With rotation the answer must hold a refresh token. The stand-in cannot replace it, so the same one stays valid.
+        if (done.ok && rotating.has(p.ClientId)) { const answer = done.json(); answer.AuthenticationResult.RefreshToken ??= p.RefreshToken; const body = JSON.stringify(answer); done = { ...done, json: () => JSON.parse(body), reply: { ...done.reply, body } }; }
+      }
+      return tokens(pool, p, done, 'RefreshTokens', p.ClientMetadata);
+    },
   };
   // These name their user in the tokens or the session, not in a field of the request.
   const unnamed = new Set(['InitiateAuth', 'AdminInitiateAuth', 'RespondToAuthChallenge', 'AdminRespondToAuthChallenge', 'GetTokensFromRefreshToken']);
@@ -132,7 +141,7 @@ export async function startCognito({ pools, clients, config, invoke }) {
   around.AdminConfirmSignUp = around.ConfirmSignUp; around.AdminInitiateAuth = around.InitiateAuth;
 
   const passed = async response => { const body = Buffer.from(await response.arrayBuffer()), headers = Object.fromEntries([...response.headers].filter(([k]) => !['content-length', 'content-encoding', 'transfer-encoding', 'connection', 'keep-alive', 'date', 'server'].includes(k)));
-    return { ok: response.ok, json: () => JSON.parse(body), reply: { status: response.status, headers, body } }; };
+    return { ok: response.ok, json: () => JSON.parse(body), error: () => { try { return JSON.parse(body).__type; } catch { return undefined; } }, reply: { status: response.status, headers, body } }; };
   const server = http.createServer(async (req, res) => {
     const send = ({ status, headers = { 'content-type': 'application/x-amz-json-1.1' }, body }) => res.writeHead(status, headers).end(body);
     const fail = (code, message, status = 400) => send({ status, body: JSON.stringify({ __type: code, message }) });
@@ -151,7 +160,7 @@ export async function startCognito({ pools, clients, config, invoke }) {
       if (signed ? !credentials.some(c => signedRequest(req, body, { ...c, region }, 'cognito-idp')) : !open.has(operation)) return fail(signed ? 'UnrecognizedClientException' : 'MissingAuthenticationTokenException', 'The request is not signed with the keys of this run', 403);
       let p, sent = body; try { p = JSON.parse(body); } catch { /* the stand-in says what is wrong with it */ }
       if (typeof p?.AccessToken === 'string' && originalToken(p.AccessToken) !== p.AccessToken) sent = Buffer.from(JSON.stringify({ ...p, AccessToken: originalToken(p.AccessToken) }));
-      const pass = async () => passed(await aws.pass('/', { operation, body: sent, signed }));
+      const pass = async (other, input) => passed(await aws.pass('/', other ? { operation: other, body: Buffer.from(JSON.stringify(input)), signed } : { operation, body: sent, signed }));
       const pool = p && typeof p === 'object' ? p.UserPoolId ?? clients.get(p.ClientId) : undefined;
       send(Object.hasOwn(around, operation) && pools.has(pool) && (unnamed.has(operation) || typeof p.Username === 'string') ? await around[operation](pool, p, pass) : (await pass()).reply);
     } catch (error) { if (!res.headersSent) fail(/Exception$/.test(error.code ?? '') ? error.code : 'InternalErrorException', error.shown ? error.message : 'The request to the stand-in failed', /Exception$/.test(error.code ?? '') ? 400 : 500); }

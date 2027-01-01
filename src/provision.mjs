@@ -79,7 +79,7 @@ export async function provision(assembly, plan, record, config) {
     try { await client.call('s3', 'HeadBucket', { Bucket: name }); } catch (e) { if (!absent(e)) throw e; exists = false; await client.call('s3', 'CreateBucket', { Bucket: name }); }
     values.set(item.key, { Ref: name, Arn: `arn:aws:s3:::${name}` }); (exists ? existing : created).push(item.key);
   }
-  const secrets = new Map(), sensitive = new Set(), poolsById = new Map(), clientPools = new Map();
+  const secrets = new Map(), sensitive = new Set(), poolsById = new Map(), clientPools = new Map(), rotating = new Set();
   const poolKeys = ['UsernameAttributes','AliasAttributes','AutoVerifiedAttributes','Policies','Schema','MfaConfiguration'];
   const clientKeys = ['ExplicitAuthFlows','RefreshTokenValidity','AccessTokenValidity','IdTokenValidity','TokenValidityUnits','AllowedOAuthFlows','AllowedOAuthScopes','AllowedOAuthFlowsUserPoolClient','CallbackURLs','LogoutURLs','DefaultRedirectURI','SupportedIdentityProviders'];
   const reportIgnored = (item, p, keys) => { const ignored = Object.keys(p).filter(k => !keys.includes(k) && p[k] !== false); if (ignored.length) unavailable.push({resource:item.key, reason:`Cognito properties not configured locally: ${ignored.join(', ')}`}); };
@@ -112,7 +112,7 @@ export async function provision(assembly, plan, record, config) {
     const exists = clients.length > 0, input = {UserPoolId:p.UserPoolId,ClientName:name,...pick(p,clientKeys)};
     const clientInfo = exists ? (await client.call('cognito-idp','DescribeUserPoolClient',{UserPoolId:p.UserPoolId,ClientId:clients[0].ClientId})).UserPoolClient : (await client.call('cognito-idp','CreateUserPoolClient',input)).UserPoolClient;
     if (exists && !matches(pick(p,clientKeys),clientInfo)) mismatch(item);
-    clientPools.set(clientInfo.ClientId, p.UserPoolId); values.set(item.key,{Ref:clientInfo.ClientId}); (exists ? existing : created).push(item.key);
+    clientPools.set(clientInfo.ClientId, p.UserPoolId); if (p.RefreshTokenRotation?.Feature === 'ENABLED') rotating.add(clientInfo.ClientId); values.set(item.key,{Ref:clientInfo.ClientId}); (exists ? existing : created).push(item.key);
   }
   for (const item of active.filter(x => x.resource.Type === 'AWS::Cognito::UserPoolDomain')) {
     const p = props(item); reportIgnored(item,p,['Domain','UserPoolId']);
@@ -194,5 +194,5 @@ export async function provision(assembly, plan, record, config) {
     if (!exists) { try { await client.call('ssm','PutParameter',{Name:name, Type:p.Type, Value:p.Value}); } catch { throw Error(`${item.key}: parameter request failed`); } }
     values.set(item.key,{Ref:name, Value:p.Value, Type:p.Type}); (exists ? existing : created).push(item.key);
   }
-  return { created, existing, unavailable, values, secrets, sensitive, issuers, pools: poolsById, clients: clientPools, seed };
+  return { created, existing, unavailable, values, secrets, sensitive, issuers, pools: poolsById, clients: clientPools, rotating, seed };
 }

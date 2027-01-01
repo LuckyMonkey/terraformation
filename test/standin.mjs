@@ -21,6 +21,8 @@ export async function standin() {
         const groups=user.groups ? {'cognito:groups':user.groups} : {}, AccessToken=jwt({iss:issuer,client_id:p.ClientId,sub:name,username:name,token_use:'access',scope:'aws.cognito.signin.user.admin',exp,...groups}); accessTokens.set(AccessToken,name);
         res.end(JSON.stringify({AuthenticationResult:{IdToken:jwt({iss:issuer,aud:p.ClientId,sub:name,exp,...groups}),AccessToken,...(refresh ? {} : {RefreshToken:`refresh-${name}`})}})); return;
       }
+      // Like moto: an operation it does not have is a 500 with a page. With found.refreshes it refuses as Cognito does.
+      if (req.headers['x-amz-target'] === 'AWSCognitoIdentityProviderService.GetTokensFromRefreshToken') { requests.push('GetTokensFromRefreshToken'); if (found.refreshes) return fail('RefreshTokenReuseException'); res.writeHead(500, {'content-type':'text/html'}); res.end('<h1>Internal Server Error</h1>'); return; }
       if (req.headers['x-amz-target'] === 'AWSCognitoIdentityProviderService.GetUser') { const chunks=[]; for await (const chunk of req) chunks.push(chunk); const name=accessTokens.get(JSON.parse(Buffer.concat(chunks)).AccessToken); if (!name) return fail('NotAuthorizedException'); res.end(JSON.stringify({Username:name})); return; }
       if (/\.(SignUp|ConfirmSignUp|ForgotPassword|ConfirmForgotPassword)$/.test(req.headers['x-amz-target'] ?? '') && !req.headers.authorization) {
         const op=req.headers['x-amz-target'].split('.')[1], chunks=[]; for await (const chunk of req) chunks.push(chunk); const p=JSON.parse(Buffer.concat(chunks)), key=`${clients.get(p.ClientId)?.UserPoolId}/${p.Username}`; requests.push(op);
