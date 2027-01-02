@@ -52,14 +52,20 @@ function holds(rule, input, context) {
   throw failure('States.Runtime', 'a Choice rule uses a comparison this runner does not have');
 }
 const failure = (name, message) => Object.assign(new Error(message), { name });
-const matches = (list, error) => (list ?? []).some(e => e === 'States.ALL' || e === error.name || (e === 'States.TaskFailed' && error.name !== 'States.Timeout'));
+const matches = (list, error) => (list ?? []).some(e => e === error.name || (e === 'States.ALL' && !['States.Runtime', 'States.DataLimitExceeded'].includes(error.name)) || (e === 'States.TaskFailed' && !['States.Timeout', 'States.Runtime', 'States.DataLimitExceeded'].includes(error.name)));
+const MAX_DATA = 256 * 1024, MAX_DEPTH = 32, MAX_HISTORY = 25000;
+function checkSize(value) {
+  const json = JSON.stringify(value);
+  if (json !== undefined && Buffer.byteLength(json) > MAX_DATA) throw failure('States.DataLimitExceeded', 'data exceeds 256 KiB');
+  return value;
+}
 
 // machine: an entry of machines.json ({ definition, tasks: { <state>: <workload> } }).
 // invoke(workload, payload, { timeoutSeconds, signal }) resolves with the function's answer or rejects with an Error whose
 // name is the error type. Returns { status, output | error + cause, history }.
 // A limit of 40 matches the maximum concurrency of an inline Map.
 const MAX_CONCURRENCY = 40;
-export async function runMachine(machine, input = {}, { invoke, sleep = (ms, signal) => new Promise(resolve => { let timer; const done = () => { clearTimeout(timer); signal?.removeEventListener('abort', done); resolve(); }; const next = () => { if (signal?.aborted || ms <= 0) return done(); const delay = Math.min(ms, 2147483647); ms -= delay; timer = setTimeout(next, delay); }; signal?.addEventListener('abort', done, { once: true }); next(); }), maxTransitions = 1000, onState = () => {}, execution = {} } = {}) {
+export async function runMachine(machine, input = {}, { invoke, sleep = (ms, signal) => new Promise(resolve => { let timer; const done = () => { clearTimeout(timer); signal?.removeEventListener('abort', done); resolve(); }; const next = () => { if (signal?.aborted || ms <= 0) return done(); const delay = Math.min(ms, 2147483647); ms -= delay; timer = setTimeout(next, delay); }; signal?.addEventListener('abort', done, { once: true }); next(); }), maxTransitions = 1000, maxHistory = MAX_HISTORY, onState = () => {}, execution = {} } = {}) {
   const history = []; let transitions = 0;
   const id = execution.id ?? randomUUID(), startTime = execution.startTime ?? new Date().toISOString();
   const baseContext = { Execution: { Id: id, Input: structuredClone(input), StartTime: startTime, Name: execution.name ?? id }, StateMachine: { Id: machine.arn ?? machine.name ?? 'local', Name: machine.machineName ?? machine.name ?? 'local' } };
@@ -89,18 +95,22 @@ export async function runMachine(machine, input = {}, { invoke, sleep = (ms, sig
       timer.abort(); work.abort(); parent.removeEventListener('abort', abort);
     }
   }
-  async function graph(definition, input, prefix, signal) {
+  async function graph(definition, input, prefix, signal, depth = 0) {
+    if (depth > MAX_DEPTH) throw failure('States.Runtime', `nesting exceeds ${MAX_DEPTH}`);
+    checkSize(input);
     let name = definition.StartAt, data = structuredClone(input);
     for (;;) {
       if (signal.aborted) throw cancelled();
       if (transitions++ >= maxTransitions) throw failure('States.Runtime', `more than ${maxTransitions} transitions`);
       const state = definition.States[name];
       if (!state) throw failure('States.Runtime', `no state named ${name}`);
+      if (history.length >= Math.min(maxHistory, MAX_HISTORY)) throw failure('States.Runtime', 'history limit exceeded');
       history.push(name); onState(name);
       const context = { ...baseContext, State: { Name: name, EnteredTime: new Date().toISOString(), RetryCount: 0 } };
       let effective = state.InputPath === null ? {} : get(data, state.InputPath ?? '$', context);
       if (state.Parameters && state.Type !== 'Map') effective = parameters(state.Parameters, effective, context);
-      const leave = value => state.OutputPath === null ? {} : get(value, state.OutputPath ?? '$', context);
+      checkSize(effective);
+      const leave = value => checkSize(state.OutputPath === null ? {} : get(value, state.OutputPath ?? '$', context));
       if (state.Type === 'Succeed') return leave(effective);
       if (state.Type === 'Fail') throw failure(state.Error ?? 'States.TaskFailed', state.Cause ?? '');
       if (state.Type === 'Choice') {
@@ -122,7 +132,7 @@ export async function runMachine(machine, input = {}, { invoke, sleep = (ms, sig
           if (!Array.isArray(items)) throw failure('States.Runtime', 'Map ItemsPath does not select an array');
           const controller = new AbortController(), abort = () => controller.abort();
           signal.addEventListener('abort', abort, { once: true });
-          const output = new Array(items.length); let index = 0;
+          const output = new Array(items.length); let index = 0, outputBytes = 2;
           const limit = state.Type === 'Map' ? Math.min(state.MaxConcurrency || MAX_CONCURRENCY, MAX_CONCURRENCY) : items.length;
           const worker = async () => {
             while (index < items.length && !controller.signal.aborted) {
@@ -131,7 +141,9 @@ export async function runMachine(machine, input = {}, { invoke, sleep = (ms, sig
                 const map = state.Type === 'Map', selector = state.ItemSelector ?? state.Parameters;
                 const selected = map ? (selector ? parameters(selector, effective, { ...context, Map: { Item: { Index: i, Value: items[i] } } }) : items[i]) : effective;
                 output[i] = await graph(map ? state.ItemProcessor ?? state.Iterator : items[i], selected,
-                  `${prefix}${name}/${map ? 'ItemProcessor' : `Branches/${i}`}/`, controller.signal);
+                  `${prefix}${name}/${map ? 'ItemProcessor' : `Branches/${i}`}/`, controller.signal, depth + 1);
+                outputBytes += Buffer.byteLength(JSON.stringify(output[i]) ?? 'null') + (i ? 1 : 0);
+                if (outputBytes > MAX_DATA) throw failure('States.DataLimitExceeded', 'data exceeds 256 KiB');
               } catch (error) { controller.abort(); throw error; }
             }
           };
@@ -142,7 +154,7 @@ export async function runMachine(machine, input = {}, { invoke, sleep = (ms, sig
       };
       const attempts = new Map();
       for (;;) {
-        try { result = await perform(); break; }
+        try { result = checkSize(await perform()); break; }
         catch (error) {
           if (signal.aborted) throw cancelled();
           const retrier = (state.Retry ?? []).find(r => matches(r.ErrorEquals, error)), tried = attempts.get(retrier) ?? 0;
@@ -154,14 +166,14 @@ export async function runMachine(machine, input = {}, { invoke, sleep = (ms, sig
         }
       }
       if (caught) continue;
-      if (state.ResultSelector && ['Task', 'Parallel', 'Map'].includes(state.Type)) result = parameters(state.ResultSelector, result, context);
-      const combined = state.Type === 'Wait' || state.ResultPath === null ? data : set(data, state.ResultPath ?? '$', result);
+      if (state.ResultSelector && ['Task', 'Parallel', 'Map'].includes(state.Type)) result = checkSize(parameters(state.ResultSelector, result, context));
+      const combined = checkSize(state.Type === 'Wait' || state.ResultPath === null ? data : set(data, state.ResultPath ?? '$', result));
       data = leave(combined);
       if (state.End) return data;
       name = state.Next;
     }
   }
-  try { return { status: 'SUCCEEDED', output: await deadline(machine.definition.TimeoutSeconds, new AbortController().signal, signal => graph(machine.definition, input, '', signal)), history }; }
+  try { checkSize(input); return { status: 'SUCCEEDED', output: await deadline(machine.definition.TimeoutSeconds, new AbortController().signal, signal => graph(machine.definition, input, '', signal)), history }; }
   catch (error) { return { status: 'FAILED', error: error.name, cause: error.message, history }; }
 }
 

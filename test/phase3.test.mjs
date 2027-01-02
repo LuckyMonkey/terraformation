@@ -128,7 +128,7 @@ test('analyzeMachine names what the runner does not have', () => {
   assert.deepEqual(problems({ A: { Type: 'Pass', InputPath: '$$.Execution.Id', ResultPath: '$.list[0]', End: true } }), []);
   assert.deepEqual(problems({ A: { Type: 'Wait', Timestamp: '2027-01-01T00:00:00Z', End: true } }), ['Timestamp on A']);
   assert.deepEqual(analyzeMachine({ QueryLanguage: 'JSONata', StartAt: 'B', States: { A: { Type: 'Succeed' } } }).problems, ['JSONata query language', 'StartAt names no state']);
-  assert.deepEqual(problems({ A: { Type: 'Task', Resource: 'arn:aws:states:::lambda:invoke.waitForTaskToken', End: true } }), ['service integration arn:aws:states:::lambda:invoke.waitForTaskToken (A)']);
+  assert.deepEqual(problems({ A: { Type: 'Task', Resource: 'arn:aws:states:::lambda:invoke.waitForTaskToken', End: true } }), ['callback task (A): waitForTaskToken is not supported']);
 });
 
 test('task board prod: 44 mapped, 230 folded, 5 not mapped, each with a reason that names no later phase', async () => {

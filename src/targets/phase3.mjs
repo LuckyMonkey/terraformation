@@ -44,15 +44,17 @@ export function analyzeMachine(definition) {
     const used = Object.keys(r).filter(k => !['Variable', 'Next', 'Comment'].includes(k));
     if (used.length !== 1 || !COMPARISONS.includes(used[0])) problems.push(`comparison ${used.join('+') || '(none)'} in ${where}`);
   };
-  function graph(definition, prefix = '') {
+  function graph(definition, prefix = '', depth = 0) {
+    if (depth > 32) { problems.push('state machine nesting exceeds 32'); return; }
     if (definition.TimeoutSeconds !== undefined && (prefix || !Number.isSafeInteger(definition.TimeoutSeconds) || definition.TimeoutSeconds <= 0)) problems.push(`invalid TimeoutSeconds ${prefix ? `in ${prefix}` : 'on machine'}`);
     if (definition.QueryLanguage && definition.QueryLanguage !== 'JSONPath') problems.push(`${definition.QueryLanguage} query language`);
     if (!definition.States?.[definition.StartAt]) problems.push('StartAt names no state');
     for (const [name, state] of Object.entries(definition.States ?? {})) {
       const key = prefix + name;
+      if (state.QueryLanguage && state.QueryLanguage !== 'JSONPath') problems.push(`${state.QueryLanguage} query language on ${key}`);
       const allowed = FIELDS[state.Type];
       if (!allowed) { problems.push(`${state.Type} state (${name})`); continue; }
-      for (const field of Object.keys(state)) if (!COMMON.includes(field) && !allowed.includes(field)) problems.push(`${field} on ${name}`);
+      for (const field of Object.keys(state)) if (field !== 'QueryLanguage' && !COMMON.includes(field) && !allowed.includes(field)) problems.push(`${field} on ${name}`);
       for (const field of ['InputPath', 'OutputPath', 'ResultPath', 'SecondsPath', 'ItemsPath']) path(state[field], name, field === 'ResultPath');
       parameters(state.Parameters, name);
       parameters(state.ItemSelector, name);
@@ -61,20 +63,22 @@ export function analyzeMachine(definition) {
       for (const c of state.Choices ?? []) rule(c, name);
       if (state.Type === 'Parallel') {
         if (!Array.isArray(state.Branches) || !state.Branches.length) problems.push(`invalid Branches on ${name}`);
-        else state.Branches.forEach((branch, i) => graph(branch, `${key}/Branches/${i}/`));
+        else state.Branches.forEach((branch, i) => graph(branch, `${key}/Branches/${i}/`, depth + 1));
       }
       if (state.Type === 'Map') {
         const processor = state.ItemProcessor ?? state.Iterator;
         if (processor?.ProcessorConfig?.Mode && processor.ProcessorConfig.Mode !== 'INLINE') problems.push(`distributed Map (${name})`);
         else if (!processor) problems.push(`missing ItemProcessor or Iterator on ${name}`);
-        else graph(processor, `${key}/ItemProcessor/`);
+        else graph(processor, `${key}/ItemProcessor/`, depth + 1);
         if (state.MaxConcurrency !== undefined && (!Number.isInteger(state.MaxConcurrency) || state.MaxConcurrency < 0)) problems.push(`invalid MaxConcurrency on ${name}`);
       }
       if (state.Type !== 'Task') continue;
       for (const field of ['TimeoutSeconds', 'HeartbeatSeconds']) if (state[field] !== undefined && (!Number.isSafeInteger(state[field]) || state[field] <= 0)) problems.push(`invalid ${field} on ${name}`);
       if (state.HeartbeatSeconds !== undefined && state.TimeoutSeconds !== undefined && state.HeartbeatSeconds >= state.TimeoutSeconds) problems.push(`HeartbeatSeconds must be less than TimeoutSeconds on ${name}`);
       const resource = String(state.Resource ?? '');
-      if (resource === LAMBDA_INVOKE) {
+      if (resource.includes('.waitForTaskToken')) { tasks[key] = null; problems.push(`callback task (${key}): waitForTaskToken is not supported`); }
+      else if (/^arn:[^:]+:states:[^:]*:[^:]*:activity:/.test(resource)) { tasks[key] = null; problems.push(`activity task (${key}) is not supported`); }
+      else if (resource === LAMBDA_INVOKE) {
         tasks[key] = LAMBDA_ARN.exec(String(state.Parameters?.FunctionName ?? ''))?.[0] ?? null;
         if (!tasks[key]) problems.push(`task ${key} does not call a mapped function`);
       }
