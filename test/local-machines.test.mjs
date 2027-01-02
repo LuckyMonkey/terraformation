@@ -55,3 +55,29 @@ test('local machines invoke functions, isolate executions, and stop', async () =
     assert.ok((await call(url,'GetExecutionHistory',{executionArn:b.executionArn})).body.events.length);
   } finally { await running?.close(); await fs.rm(dir,{recursive:true,force:true}); }
 });
+
+
+test('corner shop shelf summary runs Map and Parallel with selectors and intrinsics', async () => {
+  let running;
+  try {
+    running = await runLocal(await readAssembly('fixtures/corner-shop'), { values: {
+      'corner-shop-DataStack/OrdersTable': 'orders',
+      'corner-shop-DataStack/ConnectionsTable': 'connections',
+      'corner-shop-DataStack/StockTable': 'stock'
+    }, hooksDone: {
+      'corner-shop-WorkflowStack/SeedCatalog': { CatalogVersion: '3' },
+      'corner-shop-WorkflowStack/WarmCache': {}
+    } });
+    const url = running.result.addresses.find(x => x.resource === 'StepFunctions').address;
+    const arn = 'arn:aws:states:eu-west-2:222222222222:stateMachine:corner-shop-shelf-summary';
+    for (const [shelves, expected] of [
+      [['bread', 'milk', 'tea'], [{ label: '0: bread', position: 1 }, { label: '1: milk', position: 2 }, { label: '2: tea', position: 3 }]],
+      [[], []]
+    ]) {
+      const result = await call(url, 'StartSyncExecution', { stateMachineArn: arn, input: JSON.stringify({ shelves }) });
+      assert.equal(result.status, 200);
+      assert.equal(result.body.status, 'SUCCEEDED');
+      assert.deepEqual(JSON.parse(result.body.output), { shelves: expected });
+    }
+  } finally { await running?.close(); }
+});

@@ -649,6 +649,15 @@
         },
         {
           "Attributes": {
+            "Arn": "arn:aws:states:eu-west-2:222222222222:stateMachine:corner-shop-shelf-summary",
+            "Name": "corner-shop-shelf-summary"
+          },
+          "LogicalResourceId": "ShelfSummary",
+          "PhysicalResourceId": "arn:aws:states:eu-west-2:222222222222:stateMachine:corner-shop-shelf-summary",
+          "ResourceType": "AWS::StepFunctions::StateMachine"
+        },
+        {
+          "Attributes": {
             "Arn": "arn:aws:states:eu-west-2:222222222222:stateMachine:corner-shop-WorkflowStack-NightlyReport-7186caa9d13d",
             "Name": "corner-shop-WorkflowStack-NightlyReport-7186caa9d13d"
           },

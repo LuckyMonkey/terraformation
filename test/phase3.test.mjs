@@ -36,7 +36,7 @@ test('corner shop: the plan matches its golden and two runs are byte-identical',
   const first = await planned('fixtures/corner-shop');
   assert.deepEqual(first, await snapshot('golden-phase3/corner-shop'));
   for (const [file, content] of Object.entries(first)) assert.doesNotMatch(content, /Fn::|\$\{tfm:|\[object Object\]|undefined/, file);
-  assert.deepEqual(totals(first['REPORT.md']), { folded: 23, mapped: 22, 'not-mapped': 4 });
+  assert.deepEqual(totals(first['REPORT.md']), { folded: 23, mapped: 23, 'not-mapped': 4 });
 });
 
 test('corner shop: DynamoDB tables carry keys, indexes, TTL, stream and billing mode', async () => {
@@ -112,23 +112,23 @@ test('corner shop: hooks are mapped only when a mapped function does the work', 
 
 test('corner shop: a state machine is mapped when the runner has every state it uses, and named plainly when not', async () => {
   const first = await planned('fixtures/corner-shop'), { machines } = JSON.parse(first['machines.json']), report = rows(first['REPORT.md']);
-  assert.equal(machines.length, 1);
+  assert.equal(machines.length, 2);
   assert.deepEqual([machines[0].name, machines[0].arn, machines[0].machineName], ['order-flow', 'arn:aws:states:eu-west-2:222222222222:stateMachine:corner-shop-order-flow', 'corner-shop-order-flow']);
   assert.deepEqual(machines[0].tasks, { Reserve: 'reserve-stock', Charge: 'charge-card', Tell: 'notify-fn' });
   assert.deepEqual(analyzeMachine(machines[0].definition).problems, []);
   assert.equal(JSON.parse(first['stacks.json']).stacks.flatMap(s => s.Outputs).find(o => o.OutputKey === 'OrderFlowArn').OutputValue, machines[0].arn);
-  assert.equal(report.find(r => r.logicalId === 'NightlyReport').detail, 'state machine: the runner cannot run it: intrinsic function in Store; service integration arn:aws:states:::dynamodb:putItem (Store)');
+  assert.equal(report.find(r => r.logicalId === 'NightlyReport').detail, 'state machine: the runner cannot run it: service integration arn:aws:states:::dynamodb:putItem (Store)');
 });
 
 test('analyzeMachine names what the runner does not have', () => {
   const problems = states => analyzeMachine({ StartAt: Object.keys(states)[0], States: states }).problems;
   assert.deepEqual(problems({ A: { Type: 'Parallel', Branches: [], End: true } }), ['invalid Branches on A']);
-  assert.deepEqual(problems({ A: { Type: 'Task', Resource: 'arn:aws:lambda:eu-west-2:222222222222:function:f', ResultSelector: {}, HeartbeatSeconds: 3, End: true } }), ['ResultSelector on A', 'HeartbeatSeconds on A']);
+  assert.deepEqual(problems({ A: { Type: 'Task', Resource: 'arn:aws:lambda:eu-west-2:222222222222:function:f', ResultSelector: {}, HeartbeatSeconds: 3, End: true } }), []);
   assert.deepEqual(problems({ A: { Type: 'Choice', Choices: [{ Variable: '$.a', StringMatches: 'x*', Next: 'A' }] } }), ['comparison StringMatches in A']);
-  assert.deepEqual(problems({ A: { Type: 'Pass', InputPath: '$$.Execution.Id', ResultPath: '$.list[0]', End: true } }), ['path $$.Execution.Id in A', 'path $.list[0] in A']);
+  assert.deepEqual(problems({ A: { Type: 'Pass', InputPath: '$$.Execution.Id', ResultPath: '$.list[0]', End: true } }), []);
   assert.deepEqual(problems({ A: { Type: 'Wait', Timestamp: '2027-01-01T00:00:00Z', End: true } }), ['Timestamp on A']);
   assert.deepEqual(analyzeMachine({ QueryLanguage: 'JSONata', StartAt: 'B', States: { A: { Type: 'Succeed' } } }).problems, ['JSONata query language', 'StartAt names no state']);
-  assert.deepEqual(problems({ A: { Type: 'Task', Resource: 'arn:aws:states:::lambda:invoke.waitForTaskToken', End: true } }), ['service integration arn:aws:states:::lambda:invoke.waitForTaskToken (A)']);
+  assert.deepEqual(problems({ A: { Type: 'Task', Resource: 'arn:aws:states:::lambda:invoke.waitForTaskToken', End: true } }), ['callback task (A): waitForTaskToken is not supported']);
 });
 
 test('task board prod: 44 mapped, 230 folded, 5 not mapped, each with a reason that names no later phase', async () => {
