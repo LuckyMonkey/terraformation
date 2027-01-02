@@ -32,6 +32,10 @@ const listen = (server, port = 0) => new Promise((resolve, reject) => { server.o
 const close = server => new Promise(resolve => { server.close(resolve); server.closeAllConnections?.(); });
 const address = server => `http://127.0.0.1:${server.address().port}`;
 
+export function setLocalSnsEndpoint(env, config, topics) {
+  if (!Object.hasOwn(env, 'AWS_ENDPOINT_URL_SNS') && (config.AWS_ENDPOINT_URL_SNS || topics)) env.AWS_ENDPOINT_URL_SNS = String(config.AWS_ENDPOINT_URL_SNS ?? topics.url);
+}
+
 // `seat` is only for --watch (src/watch.mjs): it owns the addresses, so that one run can take them over from another.
 export async function runLocal(assembly, config = {}, { signal, seat } = {}) {
   if (config.provision === true) validateLocalEndpoint(config);
@@ -123,7 +127,7 @@ export async function runLocal(assembly, config = {}, { signal, seat } = {}) {
       Object.assign(env, w.localSecrets ?? {}, { TFM_TASK_ROOT: w.localAsset, TFM_HANDLER: w.handler, ...(Object.keys(config.issuers).length ? { TFM_ISSUERS: JSON.stringify(config.issuers) } : {}), AWS_LAMBDA_FUNCTION_NAME: w.functionName });
       if (config.AWS_ENDPOINT_URL) env.AWS_ENDPOINT_URL = String(config.AWS_ENDPOINT_URL);
       if (machines) env.AWS_ENDPOINT_URL_SFN = machines.url;
-      if (config.AWS_ENDPOINT_URL_SNS || topics) env.AWS_ENDPOINT_URL_SNS = String(config.AWS_ENDPOINT_URL_SNS ?? topics.url);
+      setLocalSnsEndpoint(env, config, topics);
       if (bus) env.AWS_ENDPOINT_URL_EVENTBRIDGE = bus.url;
       if (lambda) env.AWS_ENDPOINT_URL_LAMBDA = lambda.url;
       if (cognito) env.AWS_ENDPOINT_URL_COGNITO_IDENTITY_PROVIDER = cognito.url;
