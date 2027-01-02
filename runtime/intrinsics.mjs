@@ -6,6 +6,42 @@ const check = (condition, message = 'invalid intrinsic arguments') => { if (!con
 const arities = { Format: [1, Infinity], StringToJson: [1, 1], JsonToString: [1, 1], Array: [0, Infinity], ArrayPartition: [2, 2], ArrayContains: [2, 2], ArrayRange: [3, 3], ArrayGetItem: [2, 2], ArrayLength: [1, 1], ArrayUnique: [1, 1], Base64Encode: [1, 1], Base64Decode: [1, 1], Hash: [2, 2], JsonMerge: [3, 3], MathRandom: [2, 3], MathAdd: [2, 2], StringSplit: [2, 2], UUID: [0, 0] };
 const validation = Symbol.for('terraformation.intrinsic.validation');
 
+// Parse the supported reference-path subset, optionally as a prefix of an intrinsic argument.
+export function parsePath(text, prefix = false) {
+  if (typeof text !== 'string' || !text.startsWith('$')) return null;
+  let pos = text.startsWith('$$') ? 2 : 1; const context = pos === 2, keys = [];
+  while (pos < text.length) {
+    if (text[pos] === '.' && text[pos + 1] !== '[') {
+      const match = /^[A-Za-z_][A-Za-z0-9_-]*/.exec(text.slice(pos + 1));
+      if (!match) return null;
+      keys.push(match[0]); pos += match[0].length + 1;
+    } else if (text[pos] === '[' || (text[pos] === '.' && text[pos + 1] === '[')) {
+      if (text[pos] === '.') pos++;
+      pos++; let key;
+      if (text[pos] === "'") {
+        pos++; key = ''; let closed = false;
+        while (pos < text.length) {
+          const ch = text[pos++];
+          if (ch === "'") { closed = true; break; }
+          if (ch === '\\') { if (pos >= text.length || !"'\\".includes(text[pos])) return null; key += text[pos++]; }
+          else key += ch;
+        }
+        if (!closed) return null;
+      } else {
+        const match = /^(?:0|[1-9]\d*)/.exec(text.slice(pos)); if (!match) return null;
+        key = Number(match[0]); if (!Number.isSafeInteger(key)) return null; pos += match[0].length;
+      }
+      if (text[pos++] !== ']') return null;
+      keys.push(key);
+    } else break;
+  }
+  if (!prefix && pos !== text.length) return null;
+  return { context, keys, length: pos };
+}
+export function pathValue(data, keys) {
+  return keys.reduce((value, key) => value !== null && typeof value === 'object' && Object.hasOwn(value, key) ? value[key] : undefined, data);
+}
+
 // The mapper uses the same parser, without evaluating paths or calling functions.
 export function intrinsic(text, input, context = {}) {
   let pos = 0;
@@ -32,19 +68,8 @@ export function intrinsic(text, input, context = {}) {
     }
     if (text[pos] === "'") return { value: string() };
     if (text[pos] === '$') {
-      pos++; const isContext = text[pos] === '$'; if (isContext) pos++;
-      const keys = [];
-      for (;;) {
-        if (text[pos] === '.' && text[pos + 1] !== '[') { pos++; const key = /^[A-Za-z_][A-Za-z0-9_-]*/.exec(text.slice(pos))?.[0]; check(key, 'unsupported path'); keys.push(key); pos += key.length; }
-        else if (text[pos] === '[' || (text[pos] === '.' && text[pos + 1] === '[')) {
-          if (text[pos] === '.') pos++; pos++;
-          let key; if (text[pos] === "'") key = string().replace(/\\([{}])/g, '$1');
-          else { key = /^\d+/.exec(text.slice(pos))?.[0]; check(key !== undefined, 'unsupported path'); pos += key.length; }
-          check(text[pos++] === ']', 'unsupported path'); keys.push(key);
-        } else break;
-      }
-      if (isContext && context[validation]) check(context[validation].map && keys.length === 3 && keys[0] === 'Map' && keys[1] === 'Item' && ['Index', 'Value'].includes(keys[2]), 'unsupported context path');
-      return { keys, isContext };
+      const path = parsePath(text.slice(pos), true); check(path, 'unsupported path'); pos += path.length;
+      return { keys: path.keys, isContext: path.context };
     }
     const literal = /^(?:-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null)/.exec(text.slice(pos))?.[0];
     check(literal !== undefined, 'expected argument'); pos += literal.length; const value = JSON.parse(literal); check(typeof value !== 'number' || Number.isFinite(value), 'invalid number'); return { value };
@@ -53,7 +78,7 @@ export function intrinsic(text, input, context = {}) {
     check(typeof text === 'string', 'intrinsic must be a string'); const tree = expression(0); space(); check(pos === text.length && tree.name, 'invalid intrinsic expression');
     if (context[validation]) return true;
     const evaluate = (node, preserveBraces = false) => {
-      if (node.keys) { const value = node.keys.reduce((v, k) => v != null && Object.hasOwn(Object(v), k) ? v[k] : undefined, node.isContext ? context : input); check(value !== undefined, 'path not found'); return value; }
+      if (node.keys) { const value = pathValue(node.isContext ? context : input, node.keys); check(value !== undefined, 'path not found'); return value; }
       if (!node.name) return typeof node.value === 'string' && !preserveBraces ? node.value.replace(/\\([{}])/g, '$1') : node.value;
       const name = node.name, a = node.args.map((arg, i) => evaluate(arg, name === 'Format' && i === 0));
       const array = x => { check(Array.isArray(x)); return x; };

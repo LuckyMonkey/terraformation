@@ -3,22 +3,21 @@
 // runner (runtime/state-machine-runner.mjs) implements every state it uses and every task calls a mapped workload.
 // Everything else keeps the outcome not-mapped, with the reason in plain words.
 import { kebab } from './fridge.mjs';
-import { intrinsic } from '../../runtime/intrinsics.mjs';
+import { intrinsic, parsePath } from '../../runtime/intrinsics.mjs';
 
 const isCustom = type => type.startsWith('Custom::') || type === 'AWS::CloudFormation::CustomResource';
 const TOKEN = /\$\{tfm:([^}]+)\}/g;
 const tokensIn = value => [...new Set([...JSON.stringify(value ?? null).matchAll(TOKEN)].map(m => m[1]))].sort();
 const tokenKey = token => { const dot = token.indexOf('.', token.lastIndexOf('/')); return dot < 0 ? token : token.slice(0, dot); };
 const LAMBDA_ARN = /arn:aws:lambda:[a-z0-9-]+:\d{12}:function:[A-Za-z0-9_-]+/;
-const PATH = /^\$(\.[A-Za-z_][A-Za-z0-9_-]*)*$/;
 
 // What the runner implements. Anything outside these lists makes a machine not-mapped.
 const COMMON = ['Type', 'Comment', 'Next', 'End', 'InputPath', 'OutputPath'];
 const FIELDS = {
-  Pass: ['Result', 'ResultPath', 'Parameters'], Task: ['Resource', 'Parameters', 'ResultPath', 'Retry', 'Catch', 'TimeoutSeconds'],
+  Pass: ['Result', 'ResultPath', 'Parameters'], Task: ['Resource', 'Parameters', 'ResultPath', 'ResultSelector', 'Retry', 'Catch', 'TimeoutSeconds'],
   Choice: ['Choices', 'Default'], Wait: ['Seconds', 'SecondsPath'], Succeed: [], Fail: ['Error', 'Cause'],
-  Parallel: ['Branches', 'Parameters', 'ResultPath', 'Retry', 'Catch'],
-  Map: ['ItemsPath', 'ItemSelector', 'Parameters', 'MaxConcurrency', 'ItemProcessor', 'Iterator', 'ResultPath', 'Retry', 'Catch'],
+  Parallel: ['Branches', 'Parameters', 'ResultPath', 'ResultSelector', 'Retry', 'Catch'],
+  Map: ['ItemsPath', 'ItemSelector', 'Parameters', 'MaxConcurrency', 'ItemProcessor', 'Iterator', 'ResultPath', 'ResultSelector', 'Retry', 'Catch'],
 };
 export const COMPARISONS = ['StringEquals', 'NumericEquals', 'NumericGreaterThan', 'NumericGreaterThanEquals', 'NumericLessThan', 'NumericLessThanEquals', 'BooleanEquals', 'IsPresent', 'IsNull'];
 export const LAMBDA_INVOKE = 'arn:aws:states:::lambda:invoke';
@@ -26,16 +25,16 @@ export const LAMBDA_INVOKE = 'arn:aws:states:::lambda:invoke';
 // Reads a state machine definition: which function each Task calls, and what the runner cannot do.
 export function analyzeMachine(definition) {
   const problems = [], tasks = {};
-  const path = (value, where) => { if (value !== null && value !== undefined && !PATH.test(String(value))) problems.push(`path ${value} in ${where}`); };
-  const parameters = (value, where, mapContext = false) => {
+  const path = (value, where, reference = false) => { if (value !== null && value !== undefined && (!parsePath(value) || (reference && parsePath(value).context))) problems.push(`path ${value} in ${where}`); };
+  const parameters = (value, where) => {
     for (const [k, v] of Object.entries(value ?? {})) {
       if (k.endsWith('.$')) {
         if (String(v).startsWith('States.')) {
-          try { intrinsic(v, null, { [Symbol.for('terraformation.intrinsic.validation')]: { map: mapContext } }); }
-          catch (error) { problems.push(`intrinsic function in ${where}: ${error.message}`); }
-        } else if (!(mapContext && (v === '$$.Map.Item.Index' || v === '$$.Map.Item.Value'))) path(v, where);
+          try { intrinsic(v, null, { [Symbol.for('terraformation.intrinsic.validation')]: true }); }
+          catch (error) { problems.push(`intrinsic function ${v} in ${where}: ${error.message}`); }
+        } else if (typeof v !== 'string' || !parsePath(v)) problems.push(`path ${v} in ${where}`);
       }
-      else if (v && typeof v === 'object') parameters(v, where, mapContext);
+      else if (v && typeof v === 'object') parameters(v, where);
     }
   };
   const rule = (r, where) => {
@@ -53,10 +52,11 @@ export function analyzeMachine(definition) {
       const allowed = FIELDS[state.Type];
       if (!allowed) { problems.push(`${state.Type} state (${name})`); continue; }
       for (const field of Object.keys(state)) if (!COMMON.includes(field) && !allowed.includes(field)) problems.push(`${field} on ${name}`);
-      for (const field of ['InputPath', 'OutputPath', 'ResultPath', 'SecondsPath', 'ItemsPath']) path(state[field], name);
-      parameters(state.Parameters, name, state.Type === 'Map');
-      parameters(state.ItemSelector, name, true);
-      for (const c of state.Catch ?? []) path(c.ResultPath, name);
+      for (const field of ['InputPath', 'OutputPath', 'ResultPath', 'SecondsPath', 'ItemsPath']) path(state[field], name, field === 'ResultPath');
+      parameters(state.Parameters, name);
+      parameters(state.ItemSelector, name);
+      parameters(state.ResultSelector, name);
+      for (const c of state.Catch ?? []) path(c.ResultPath, name, true);
       for (const c of state.Choices ?? []) rule(c, name);
       if (state.Type === 'Parallel') {
         if (!Array.isArray(state.Branches) || !state.Branches.length) problems.push(`invalid Branches on ${name}`);

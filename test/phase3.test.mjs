@@ -123,9 +123,9 @@ test('corner shop: a state machine is mapped when the runner has every state it 
 test('analyzeMachine names what the runner does not have', () => {
   const problems = states => analyzeMachine({ StartAt: Object.keys(states)[0], States: states }).problems;
   assert.deepEqual(problems({ A: { Type: 'Parallel', Branches: [], End: true } }), ['invalid Branches on A']);
-  assert.deepEqual(problems({ A: { Type: 'Task', Resource: 'arn:aws:lambda:eu-west-2:222222222222:function:f', ResultSelector: {}, HeartbeatSeconds: 3, End: true } }), ['ResultSelector on A', 'HeartbeatSeconds on A']);
+  assert.deepEqual(problems({ A: { Type: 'Task', Resource: 'arn:aws:lambda:eu-west-2:222222222222:function:f', ResultSelector: {}, HeartbeatSeconds: 3, End: true } }), ['HeartbeatSeconds on A']);
   assert.deepEqual(problems({ A: { Type: 'Choice', Choices: [{ Variable: '$.a', StringMatches: 'x*', Next: 'A' }] } }), ['comparison StringMatches in A']);
-  assert.deepEqual(problems({ A: { Type: 'Pass', InputPath: '$$.Execution.Id', ResultPath: '$.list[0]', End: true } }), ['path $$.Execution.Id in A', 'path $.list[0] in A']);
+  assert.deepEqual(problems({ A: { Type: 'Pass', InputPath: '$$.Execution.Id', ResultPath: '$.list[0]', End: true } }), []);
   assert.deepEqual(problems({ A: { Type: 'Wait', Timestamp: '2027-01-01T00:00:00Z', End: true } }), ['Timestamp on A']);
   assert.deepEqual(analyzeMachine({ QueryLanguage: 'JSONata', StartAt: 'B', States: { A: { Type: 'Succeed' } } }).problems, ['JSONata query language', 'StartAt names no state']);
   assert.deepEqual(problems({ A: { Type: 'Task', Resource: 'arn:aws:states:::lambda:invoke.waitForTaskToken', End: true } }), ['service integration arn:aws:states:::lambda:invoke.waitForTaskToken (A)']);

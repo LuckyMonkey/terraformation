@@ -38,7 +38,7 @@ export async function startMachines(machines, invoke) {
       const e = { executionArn: arn, stateMachineArn: m.arn, name, input, status: 'RUNNING', startDate: Date.now() / 1000, history: [] }; executions.set(arn, e);
       e.promise = (async () => {
         try {
-          const answer = await runMachine(m, data, { invoke: (...args) => { if (e.status !== 'RUNNING') throw Error('stopped'); return invoke(...args); }, sleep: ms => sleep(ms, e), onState: name => e.history.push(name) });
+          const answer = await runMachine(m, data, { invoke: (...args) => { if (e.status !== 'RUNNING') throw Error('stopped'); return invoke(...args); }, sleep: ms => sleep(ms, e), execution: { id: e.executionArn, name: e.name, startTime: new Date(e.startDate * 1000).toISOString() }, onState: name => e.history.push(name) });
           if (e.status !== 'RUNNING') return;
           e.history = answer.history; e.status = answer.status;
           if (answer.status === 'SUCCEEDED') {

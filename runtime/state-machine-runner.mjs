@@ -1,30 +1,44 @@
 // A small state-machine runner for the machines Terraformation maps (machines.json), including Parallel and inline Map.
-// Data paths use plain $.a.b paths, with Retry and Catch on Task, Parallel and Map.
+// Data paths support reference paths, with Retry and Catch on Task, Parallel and Map.
 // A Task calls its workload (a Lambda runner) over HTTP. Terraformation maps a machine only when it stays inside
 // this list, so nothing here guesses.
 import http from 'node:http';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { intrinsic } from './intrinsics.mjs';
+import { intrinsic, parsePath, pathValue } from './intrinsics.mjs';
+import { randomUUID } from 'node:crypto';
 
 const LAMBDA_INVOKE = 'arn:aws:states:::lambda:invoke';
-const get = (data, path) => path === '$' ? data : path.slice(2).split('.').reduce((o, k) => o?.[k], data);
+const get = (data, path, context = {}) => {
+  const parsed = parsePath(path);
+  if (!parsed) throw failure('States.Runtime', `invalid path ${path}`);
+  return pathValue(parsed.context ? context : data, parsed.keys);
+};
 function set(data, path, value) {
-  if (path === '$') return value;
-  const out = data && typeof data === 'object' ? structuredClone(data) : {}, keys = path.slice(2).split('.'); let node = out;
-  for (const k of keys.slice(0, -1)) node = node[k] = node[k] && typeof node[k] === 'object' ? node[k] : {};
-  node[keys.at(-1)] = value; return out;
+  const parsed = parsePath(path);
+  if (!parsed || parsed.context) throw failure('States.Runtime', `invalid ResultPath ${path}`);
+  const keys = parsed.keys;
+  if (!keys.length) return value;
+  const out = structuredClone(data); let node = out;
+  for (const k of keys.slice(0, -1)) {
+    if (node === null || typeof node !== 'object') throw failure('States.ReferencePathConflict', `cannot apply ${path}`);
+    if (!Object.hasOwn(node, k)) Object.defineProperty(node, k, { value: {}, writable: true, enumerable: true, configurable: true });
+    node = node[k];
+  }
+  const key = keys.at(-1);
+  if (node === null || typeof node !== 'object') throw failure('States.ReferencePathConflict', `cannot apply ${path}`);
+  Object.defineProperty(node, key, { value, writable: true, enumerable: true, configurable: true }); return out;
 }
 function parameters(template, input, context = {}) {
   if (Array.isArray(template)) return template.map(v => parameters(v, input, context));
   if (!template || typeof template !== 'object') return template;
-  return Object.fromEntries(Object.entries(template).map(([k, v]) => k.endsWith('.$') ? [k.slice(0, -2), v.startsWith('States.') ? intrinsic(v, input, context) : get(v.startsWith('$$.') ? context : input, v.startsWith('$$.') ? v.slice(1) : v)] : [k, parameters(v, input, context)]));
+  return Object.fromEntries(Object.entries(template).map(([k, v]) => k.endsWith('.$') ? [k.slice(0, -2), v.startsWith('States.') ? intrinsic(v, input, context) : get(input, v, context)] : [k, parameters(v, input, context)]));
 }
-function holds(rule, input) {
-  if (rule.And) return rule.And.every(r => holds(r, input));
-  if (rule.Or) return rule.Or.some(r => holds(r, input));
-  if (rule.Not) return !holds(rule.Not, input);
-  const v = get(input, rule.Variable);
+function holds(rule, input, context) {
+  if (rule.And) return rule.And.every(r => holds(r, input, context));
+  if (rule.Or) return rule.Or.some(r => holds(r, input, context));
+  if (rule.Not) return !holds(rule.Not, input, context);
+  const v = get(input, rule.Variable, context);
   if ('IsPresent' in rule) return (v !== undefined) === rule.IsPresent;
   if ('IsNull' in rule) return (v === null) === rule.IsNull;
   if ('StringEquals' in rule) return typeof v === 'string' && v === rule.StringEquals;
@@ -45,8 +59,10 @@ const matches = (list, error) => (list ?? []).some(e => e === 'States.ALL' || e 
 // name is the error type. Returns { status, output | error + cause, history }.
 // A limit of 40 matches the maximum concurrency of an inline Map.
 const MAX_CONCURRENCY = 40;
-export async function runMachine(machine, input = {}, { invoke, sleep = (ms, signal) => new Promise(resolve => { const done = () => { clearTimeout(timer); signal?.removeEventListener('abort', done); resolve(); }; const timer = setTimeout(done, ms); signal?.addEventListener('abort', done, { once: true }); }), maxTransitions = 1000, onState = () => {} } = {}) {
+export async function runMachine(machine, input = {}, { invoke, sleep = (ms, signal) => new Promise(resolve => { const done = () => { clearTimeout(timer); signal?.removeEventListener('abort', done); resolve(); }; const timer = setTimeout(done, ms); signal?.addEventListener('abort', done, { once: true }); }), maxTransitions = 1000, onState = () => {}, execution = {} } = {}) {
   const history = []; let transitions = 0;
+  const id = execution.id ?? randomUUID(), startTime = execution.startTime ?? new Date().toISOString();
+  const baseContext = { Execution: { Id: id, Input: structuredClone(input), StartTime: startTime, Name: execution.name ?? id }, StateMachine: { Id: machine.arn ?? machine.name ?? 'local', Name: machine.machineName ?? machine.name ?? 'local' } };
   const cancelled = () => failure('States.Cancelled', 'branch stopped');
   const wait = (promise, signal) => {
     if (signal.aborted) return Promise.reject(cancelled());
@@ -64,19 +80,20 @@ export async function runMachine(machine, input = {}, { invoke, sleep = (ms, sig
       const state = definition.States[name];
       if (!state) throw failure('States.Runtime', `no state named ${name}`);
       history.push(name); onState(name);
-      let effective = state.InputPath === null ? {} : get(data, state.InputPath ?? '$');
-      if (state.Parameters && state.Type !== 'Map') effective = parameters(state.Parameters, effective);
-      const leave = value => state.OutputPath === null ? {} : get(value, state.OutputPath ?? '$');
+      const context = { ...baseContext, State: { Name: name, EnteredTime: new Date().toISOString(), RetryCount: 0 } };
+      let effective = state.InputPath === null ? {} : get(data, state.InputPath ?? '$', context);
+      if (state.Parameters && state.Type !== 'Map') effective = parameters(state.Parameters, effective, context);
+      const leave = value => state.OutputPath === null ? {} : get(value, state.OutputPath ?? '$', context);
       if (state.Type === 'Succeed') return leave(effective);
       if (state.Type === 'Fail') throw failure(state.Error ?? 'States.TaskFailed', state.Cause ?? '');
       if (state.Type === 'Choice') {
-        const next = state.Choices.find(rule => holds(rule, effective))?.Next ?? state.Default;
+        const next = state.Choices.find(rule => holds(rule, effective, context))?.Next ?? state.Default;
         if (!next) throw failure('States.NoChoiceMatched', name);
         data = leave(effective); name = next; continue;
       }
       let result = effective, caught = false;
       const perform = async () => {
-        if (state.Type === 'Wait') { await wait(sleep(1000 * Number(state.Seconds ?? get(effective, state.SecondsPath)), signal), signal); return effective; }
+        if (state.Type === 'Wait') { await wait(sleep(1000 * Number(state.Seconds ?? get(effective, state.SecondsPath, context)), signal), signal); return effective; }
         if (state.Type === 'Pass') return state.Result ?? effective;
         if (state.Type === 'Task') {
           const wrapped = state.Resource === LAMBDA_INVOKE;
@@ -84,7 +101,7 @@ export async function runMachine(machine, input = {}, { invoke, sleep = (ms, sig
           return wrapped ? { StatusCode: 200, Payload: answer } : answer;
         }
         if (state.Type === 'Parallel' || state.Type === 'Map') {
-          const items = state.Type === 'Parallel' ? state.Branches : get(effective, state.ItemsPath ?? '$');
+          const items = state.Type === 'Parallel' ? state.Branches : get(effective, state.ItemsPath ?? '$', context);
           if (!Array.isArray(items)) throw failure('States.Runtime', 'Map ItemsPath does not select an array');
           const controller = new AbortController(), abort = () => controller.abort();
           signal.addEventListener('abort', abort, { once: true });
@@ -95,7 +112,7 @@ export async function runMachine(machine, input = {}, { invoke, sleep = (ms, sig
               const i = index++;
               try {
                 const map = state.Type === 'Map', selector = state.ItemSelector ?? state.Parameters;
-                const selected = map ? (selector ? parameters(selector, effective, { Map: { Item: { Index: i, Value: items[i] } } }) : items[i]) : effective;
+                const selected = map ? (selector ? parameters(selector, effective, { ...context, Map: { Item: { Index: i, Value: items[i] } } }) : items[i]) : effective;
                 output[i] = await graph(map ? state.ItemProcessor ?? state.Iterator : items[i], selected,
                   `${prefix}${name}/${map ? 'ItemProcessor' : `Branches/${i}`}/`, controller.signal);
               } catch (error) { controller.abort(); throw error; }
@@ -112,7 +129,7 @@ export async function runMachine(machine, input = {}, { invoke, sleep = (ms, sig
         catch (error) {
           if (signal.aborted) throw cancelled();
           const retrier = (state.Retry ?? []).find(r => matches(r.ErrorEquals, error)), tried = attempts.get(retrier) ?? 0;
-          if (retrier && tried < (retrier.MaxAttempts ?? 3)) { attempts.set(retrier, tried + 1); await wait(sleep(1000 * (retrier.IntervalSeconds ?? 1) * (retrier.BackoffRate ?? 2) ** tried, signal), signal); continue; }
+          if (retrier && tried < (retrier.MaxAttempts ?? 3)) { attempts.set(retrier, tried + 1); context.State.RetryCount++; await wait(sleep(1000 * (retrier.IntervalSeconds ?? 1) * (retrier.BackoffRate ?? 2) ** tried, signal), signal); continue; }
           const catcher = (state.Catch ?? []).find(c => matches(c.ErrorEquals, error));
           if (!catcher) throw error;
           data = catcher.ResultPath === null ? data : set(data, catcher.ResultPath ?? '$', { Error: error.name, Cause: error.message });
@@ -120,6 +137,7 @@ export async function runMachine(machine, input = {}, { invoke, sleep = (ms, sig
         }
       }
       if (caught) continue;
+      if (state.ResultSelector && ['Task', 'Parallel', 'Map'].includes(state.Type)) result = parameters(state.ResultSelector, result, context);
       const combined = state.Type === 'Wait' || state.ResultPath === null ? data : set(data, state.ResultPath ?? '$', result);
       data = leave(combined);
       if (state.End) return data;
