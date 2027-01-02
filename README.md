@@ -67,7 +67,7 @@ module that takes a Deployment and a Service, Keycloak for identity, and plain c
 | `AWS::SQS::Queue` (+ policy, redrive) | a queue on the platform's Redis-compatible adapter | 2 |
 | `AWS::DynamoDB::Table` / `GlobalTable` | a DynamoDB-compatible adapter table description | 2 |
 | `Custom::S3BucketNotifications` / `Custom::S3AutoDeleteObjects` | storage notifications / development no-op | 2 |
-| `AWS::StepFunctions::StateMachine` | a machine on the small runner (`runtime/state-machine-runner.mjs`) when it uses only Pass, Task (Lambda), Choice, Wait, Succeed, Fail; otherwise not mapped, with what is missing | 3 |
+| `AWS::StepFunctions::StateMachine` | a machine on the small runner (`runtime/state-machine-runner.mjs`) when it uses only Pass, Task (Lambda), Choice, Wait, Succeed, Fail, Parallel and inline Map; otherwise not mapped, with what is missing | 3 |
 | `Custom::*` and `AWS::CloudFormation::CustomResource` | a deploy-time hook (`hooks.json`, run once by `runtime/hook-runner.mjs`) when the function that does its work is a mapped workload; otherwise not mapped | 3 |
 | CDK provider-framework functions and their waiter state machine | folded into the hook they serve | 3 |
 | `AWS::BedrockAgentCore::*` and other AWS-only services | not mapped (reported) | — |
@@ -132,7 +132,7 @@ name them in the `--config` file; the first run lists everything it is missing i
 
 Sign-up and sign-in triggers of a user pool are called: see [`docs/POOL-TRIGGERS.md`](docs/POOL-TRIGGERS.md). [`examples/task-board`](examples/task-board/README.md) uses these settings to run a 13-stack production app without AWS.
 
-Mapped Step Functions state machines also run locally. Functions use the SDK's service-specific `AWS_ENDPOINT_URL_SFN`
+Mapped Step Functions state machines also run locally. Inline Map runs at most 40 items concurrently, including when MaxConcurrency is 0 or greater than 40. On a branch failure the runner stops sibling state transitions and cancels outstanding HTTP requests; a Lambda invocation already running may continue. Functions use the SDK's service-specific `AWS_ENDPOINT_URL_SFN`
 setting to reach the loopback JSON endpoint; other services keep their configured endpoint. Executions and their limited
 state-entry history last only for the run. See [REPORT-0.11](docs/REPORT-0.11.md)
 for the supported calls and limits.

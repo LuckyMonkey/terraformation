@@ -34,7 +34,7 @@ test('local machines invoke functions, isolate executions, and stop', async () =
     const values=await (await fetch(running.result.addresses.find(x=>x.resource==='local-api').address)).json();
     const fromFunction=await (await fetch(running.result.addresses.find(x=>x.resource==='local-api').address+'/start')).json(); assert.equal(fromFunction.output,'{\"other\":true}');
     assert.equal(values[0],values[1]); assert.equal(values[2],'example'); const url=values[3], arn=values[0];
-    assert.ok(running.result.unavailable.some(x=>x.resource==='Local/Bad' && x.reason.includes('Map state')));
+    assert.ok(running.result.unavailable.some(x=>x.resource==='Local/Bad' && x.reason.includes('missing ItemProcessor or Iterator')));
     const start=async (name,input)=> (await call(url,'StartExecution',{stateMachineArn:arn,name,input:JSON.stringify(input)})).body;
     const a=await start('a',{wait:true}); assert.equal((await start('a',{wait:true})).executionArn,a.executionArn);
     assert.equal((await call(url,'StartExecution',{stateMachineArn:arn,name:'a',input:'{}'})).body.__type,'ExecutionAlreadyExists');

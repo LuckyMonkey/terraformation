@@ -1,5 +1,5 @@
-// A small state-machine runner for the machines Terraformation maps (machines.json): Pass, Task, Choice, Wait,
-// Succeed and Fail, with InputPath / Parameters / ResultPath / OutputPath on plain $.a.b paths, Retry and Catch.
+// A small state-machine runner for the machines Terraformation maps (machines.json), including Parallel and inline Map.
+// Data paths use plain $.a.b paths, with Retry and Catch on Task, Parallel and Map.
 // A Task calls its workload (a Lambda runner) over HTTP. Terraformation maps a machine only when it stays inside
 // this list, so nothing here guesses.
 import http from 'node:http';
@@ -14,10 +14,10 @@ function set(data, path, value) {
   for (const k of keys.slice(0, -1)) node = node[k] = node[k] && typeof node[k] === 'object' ? node[k] : {};
   node[keys.at(-1)] = value; return out;
 }
-function parameters(template, input) {
-  if (Array.isArray(template)) return template.map(v => parameters(v, input));
+function parameters(template, input, context = {}) {
+  if (Array.isArray(template)) return template.map(v => parameters(v, input, context));
   if (!template || typeof template !== 'object') return template;
-  return Object.fromEntries(Object.entries(template).map(([k, v]) => k.endsWith('.$') ? [k.slice(0, -2), get(input, v)] : [k, parameters(v, input)]));
+  return Object.fromEntries(Object.entries(template).map(([k, v]) => k.endsWith('.$') ? [k.slice(0, -2), get(v.startsWith('$$.') ? context : input, v.startsWith('$$.') ? v.slice(1) : v)] : [k, parameters(v, input, context)]));
 }
 function holds(rule, input) {
   if (rule.And) return rule.And.every(r => holds(r, input));
@@ -42,55 +42,98 @@ const matches = (list, error) => (list ?? []).some(e => e === 'States.ALL' || e 
 // machine: an entry of machines.json ({ definition, tasks: { <state>: <workload> } }).
 // invoke(workload, payload, { timeoutSeconds }) resolves with the function's answer or rejects with an Error whose
 // name is the error type. Returns { status, output | error + cause, history }.
-export async function runMachine(machine, input = {}, { invoke, sleep = ms => new Promise(r => setTimeout(r, ms)), maxTransitions = 1000, onState = () => {} } = {}) {
-  const { definition } = machine, history = [];
-  let name = definition.StartAt, data = input;
-  for (let n = 0; n < maxTransitions; n++) {
-    const state = definition.States[name];
-    if (!state) return { status: 'FAILED', error: 'States.Runtime', cause: `no state named ${name}`, history };
-    history.push(name); onState(name);
-    let effective = state.InputPath === null ? {} : get(data, state.InputPath ?? '$');
-    if (state.Parameters) effective = parameters(state.Parameters, effective);
-    const leave = value => state.OutputPath === null ? {} : get(value, state.OutputPath ?? '$');
-    if (state.Type === 'Succeed') return { status: 'SUCCEEDED', output: leave(effective), history };
-    if (state.Type === 'Fail') return { status: 'FAILED', error: state.Error ?? null, cause: state.Cause ?? null, history };
-    if (state.Type === 'Choice') {
-      const next = state.Choices.find(rule => holds(rule, effective))?.Next ?? state.Default;
-      if (!next) return { status: 'FAILED', error: 'States.NoChoiceMatched', cause: name, history };
-      data = leave(effective); name = next; continue;
-    }
-    let result = effective;
-    if (state.Type === 'Wait') await sleep(1000 * Number(state.Seconds ?? get(effective, state.SecondsPath)));
-    else if (state.Type === 'Pass') result = state.Result ?? effective;
-    else if (state.Type === 'Task') {
-      const wrapped = state.Resource === LAMBDA_INVOKE, attempts = new Map();
+// A limit of 40 matches the maximum concurrency of an inline Map.
+const MAX_CONCURRENCY = 40;
+export async function runMachine(machine, input = {}, { invoke, sleep = (ms, signal) => new Promise(resolve => { const done = () => { clearTimeout(timer); signal?.removeEventListener('abort', done); resolve(); }; const timer = setTimeout(done, ms); signal?.addEventListener('abort', done, { once: true }); }), maxTransitions = 1000, onState = () => {} } = {}) {
+  const history = []; let transitions = 0;
+  const cancelled = () => failure('States.Cancelled', 'branch stopped');
+  const wait = (promise, signal) => {
+    if (signal.aborted) return Promise.reject(cancelled());
+    return new Promise((resolve, reject) => {
+      const abort = () => reject(cancelled());
+      signal.addEventListener('abort', abort, { once: true });
+      Promise.resolve(promise).then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
+    });
+  };
+  async function graph(definition, input, prefix, signal) {
+    let name = definition.StartAt, data = structuredClone(input);
+    for (;;) {
+      if (signal.aborted) throw cancelled();
+      if (transitions++ >= maxTransitions) throw failure('States.Runtime', `more than ${maxTransitions} transitions`);
+      const state = definition.States[name];
+      if (!state) throw failure('States.Runtime', `no state named ${name}`);
+      history.push(name); onState(name);
+      let effective = state.InputPath === null ? {} : get(data, state.InputPath ?? '$');
+      if (state.Parameters && state.Type !== 'Map') effective = parameters(state.Parameters, effective);
+      const leave = value => state.OutputPath === null ? {} : get(value, state.OutputPath ?? '$');
+      if (state.Type === 'Succeed') return leave(effective);
+      if (state.Type === 'Fail') throw failure(state.Error ?? 'States.TaskFailed', state.Cause ?? '');
+      if (state.Type === 'Choice') {
+        const next = state.Choices.find(rule => holds(rule, effective))?.Next ?? state.Default;
+        if (!next) throw failure('States.NoChoiceMatched', name);
+        data = leave(effective); name = next; continue;
+      }
+      let result = effective, caught = false;
+      const perform = async () => {
+        if (state.Type === 'Wait') { await wait(sleep(1000 * Number(state.Seconds ?? get(effective, state.SecondsPath)), signal), signal); return effective; }
+        if (state.Type === 'Pass') return state.Result ?? effective;
+        if (state.Type === 'Task') {
+          const wrapped = state.Resource === LAMBDA_INVOKE;
+          const answer = await wait(invoke(machine.tasks[prefix + name], wrapped ? effective.Payload ?? {} : effective, { timeoutSeconds: state.TimeoutSeconds, signal }), signal);
+          return wrapped ? { StatusCode: 200, Payload: answer } : answer;
+        }
+        if (state.Type === 'Parallel' || state.Type === 'Map') {
+          const items = state.Type === 'Parallel' ? state.Branches : get(effective, state.ItemsPath ?? '$');
+          if (!Array.isArray(items)) throw failure('States.Runtime', 'Map ItemsPath does not select an array');
+          const controller = new AbortController(), abort = () => controller.abort();
+          signal.addEventListener('abort', abort, { once: true });
+          const output = new Array(items.length); let index = 0;
+          const limit = state.Type === 'Map' ? Math.min(state.MaxConcurrency || MAX_CONCURRENCY, MAX_CONCURRENCY) : items.length;
+          const worker = async () => {
+            while (index < items.length && !controller.signal.aborted) {
+              const i = index++;
+              try {
+                const map = state.Type === 'Map', selector = state.ItemSelector ?? state.Parameters;
+                const selected = map ? (selector ? parameters(selector, effective, { Map: { Item: { Index: i, Value: items[i] } } }) : items[i]) : effective;
+                output[i] = await graph(map ? state.ItemProcessor ?? state.Iterator : items[i], selected,
+                  `${prefix}${name}/${map ? 'ItemProcessor' : `Branches/${i}`}/`, controller.signal);
+              } catch (error) { controller.abort(); throw error; }
+            }
+          };
+          try { await Promise.all(Array.from({ length: limit }, worker)); return output; }
+          finally { signal.removeEventListener('abort', abort); controller.abort(); }
+        }
+        throw failure('States.Runtime', `${state.Type} states are not run here`);
+      };
+      const attempts = new Map();
       for (;;) {
-        try { const answer = await invoke(machine.tasks[name], wrapped ? effective.Payload ?? {} : effective, { timeoutSeconds: state.TimeoutSeconds });
-          result = wrapped ? { StatusCode: 200, Payload: answer } : answer; break; }
+        try { result = await perform(); break; }
         catch (error) {
+          if (signal.aborted) throw cancelled();
           const retrier = (state.Retry ?? []).find(r => matches(r.ErrorEquals, error)), tried = attempts.get(retrier) ?? 0;
-          if (retrier && tried < (retrier.MaxAttempts ?? 3)) { attempts.set(retrier, tried + 1); await sleep(1000 * (retrier.IntervalSeconds ?? 1) * (retrier.BackoffRate ?? 2) ** tried); continue; }
+          if (retrier && tried < (retrier.MaxAttempts ?? 3)) { attempts.set(retrier, tried + 1); await wait(sleep(1000 * (retrier.IntervalSeconds ?? 1) * (retrier.BackoffRate ?? 2) ** tried, signal), signal); continue; }
           const catcher = (state.Catch ?? []).find(c => matches(c.ErrorEquals, error));
-          if (!catcher) return { status: 'FAILED', error: error.name, cause: error.message, history };
+          if (!catcher) throw error;
           data = catcher.ResultPath === null ? data : set(data, catcher.ResultPath ?? '$', { Error: error.name, Cause: error.message });
-          result = undefined; name = catcher.Next; break;
+          name = catcher.Next; caught = true; break;
         }
       }
-      if (result === undefined) continue;
-    } else return { status: 'FAILED', error: 'States.Runtime', cause: `${state.Type} states are not run here`, history };
-    const combined = state.Type === 'Wait' || state.ResultPath === null ? data : set(data, state.ResultPath ?? '$', result);
-    data = leave(combined);
-    if (state.End) return { status: 'SUCCEEDED', output: data, history };
-    name = state.Next;
+      if (caught) continue;
+      const combined = state.Type === 'Wait' || state.ResultPath === null ? data : set(data, state.ResultPath ?? '$', result);
+      data = leave(combined);
+      if (state.End) return data;
+      name = state.Next;
+    }
   }
-  return { status: 'FAILED', error: 'States.Runtime', cause: `more than ${maxTransitions} transitions`, history };
+  try { return { status: 'SUCCEEDED', output: await graph(machine.definition, input, '', new AbortController().signal), history }; }
+  catch (error) { return { status: 'FAILED', error: error.name, cause: error.message, history }; }
 }
 
 // Calls a workload's Lambda runner. The URL template names where workloads listen ({workload} is replaced).
 export function httpInvoke(template = 'http://{workload}:8080/invoke') {
-  return async (workload, payload, { timeoutSeconds } = {}) => {
+  return async (workload, payload, { timeoutSeconds, signal } = {}) => {
     let response;
-    try { response = await fetch(template.replace('{workload}', workload), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload ?? {}), signal: timeoutSeconds ? AbortSignal.timeout(timeoutSeconds * 1000) : undefined }); }
+    try { response = await fetch(template.replace('{workload}', workload), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload ?? {}), signal: timeoutSeconds ? (signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutSeconds * 1000)]) : AbortSignal.timeout(timeoutSeconds * 1000)) : signal }); }
     catch (error) { throw failure(error.name === 'TimeoutError' ? 'States.Timeout' : 'States.TaskFailed', `${workload}: ${error.message}`); }
     const answer = await response.json().catch(() => null);
     if (!response.ok) throw failure(answer?.errorType ?? 'States.TaskFailed', answer?.error ?? `${workload} answered HTTP ${response.status}`);

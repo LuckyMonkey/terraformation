@@ -16,6 +16,8 @@ const COMMON = ['Type', 'Comment', 'Next', 'End', 'InputPath', 'OutputPath'];
 const FIELDS = {
   Pass: ['Result', 'ResultPath', 'Parameters'], Task: ['Resource', 'Parameters', 'ResultPath', 'Retry', 'Catch', 'TimeoutSeconds'],
   Choice: ['Choices', 'Default'], Wait: ['Seconds', 'SecondsPath'], Succeed: [], Fail: ['Error', 'Cause'],
+  Parallel: ['Branches', 'Parameters', 'ResultPath', 'Retry', 'Catch'],
+  Map: ['ItemsPath', 'ItemSelector', 'Parameters', 'MaxConcurrency', 'ItemProcessor', 'Iterator', 'ResultPath', 'Retry', 'Catch'],
 };
 export const COMPARISONS = ['StringEquals', 'NumericEquals', 'NumericGreaterThan', 'NumericGreaterThanEquals', 'NumericLessThan', 'NumericLessThanEquals', 'BooleanEquals', 'IsPresent', 'IsNull'];
 export const LAMBDA_INVOKE = 'arn:aws:states:::lambda:invoke';
@@ -24,10 +26,10 @@ export const LAMBDA_INVOKE = 'arn:aws:states:::lambda:invoke';
 export function analyzeMachine(definition) {
   const problems = [], tasks = {};
   const path = (value, where) => { if (value !== null && value !== undefined && !PATH.test(String(value))) problems.push(`path ${value} in ${where}`); };
-  const parameters = (value, where) => {
+  const parameters = (value, where, mapContext = false) => {
     for (const [k, v] of Object.entries(value ?? {})) {
-      if (k.endsWith('.$')) { if (String(v).startsWith('States.')) problems.push(`intrinsic function in ${where}`); else path(v, where); }
-      else if (v && typeof v === 'object' && !Array.isArray(v)) parameters(v, where);
+      if (k.endsWith('.$')) { if (String(v).startsWith('States.')) problems.push(`intrinsic function in ${where}`); else if (!(mapContext && (v === '$$.Map.Item.Index' || v === '$$.Map.Item.Value'))) path(v, where); }
+      else if (v && typeof v === 'object') parameters(v, where, mapContext);
     }
   };
   const rule = (r, where) => {
@@ -37,22 +39,41 @@ export function analyzeMachine(definition) {
     const used = Object.keys(r).filter(k => !['Variable', 'Next', 'Comment'].includes(k));
     if (used.length !== 1 || !COMPARISONS.includes(used[0])) problems.push(`comparison ${used.join('+') || '(none)'} in ${where}`);
   };
-  if (definition.QueryLanguage && definition.QueryLanguage !== 'JSONPath') problems.push(`${definition.QueryLanguage} query language`);
-  if (!definition.States?.[definition.StartAt]) problems.push('StartAt names no state');
-  for (const [name, state] of Object.entries(definition.States ?? {})) {
-    const allowed = FIELDS[state.Type];
-    if (!allowed) { problems.push(`${state.Type} state (${name})`); continue; }
-    for (const field of Object.keys(state)) if (!COMMON.includes(field) && !allowed.includes(field)) problems.push(`${field} on ${name}`);
-    for (const field of ['InputPath', 'OutputPath', 'ResultPath', 'SecondsPath']) path(state[field], name);
-    parameters(state.Parameters, name);
-    for (const c of state.Catch ?? []) path(c.ResultPath, name);
-    for (const c of state.Choices ?? []) rule(c, name);
-    if (state.Type !== 'Task') continue;
-    const resource = String(state.Resource ?? '');
-    if (resource === LAMBDA_INVOKE) tasks[name] = LAMBDA_ARN.exec(String(state.Parameters?.FunctionName ?? ''))?.[0] ?? null;
-    else if (LAMBDA_ARN.test(resource)) tasks[name] = LAMBDA_ARN.exec(resource)[0];
-    else { tasks[name] = null; problems.push(`service integration ${resource || '(none)'} (${name})`); }
+  function graph(definition, prefix = '') {
+    if (definition.QueryLanguage && definition.QueryLanguage !== 'JSONPath') problems.push(`${definition.QueryLanguage} query language`);
+    if (!definition.States?.[definition.StartAt]) problems.push('StartAt names no state');
+    for (const [name, state] of Object.entries(definition.States ?? {})) {
+      const key = prefix + name;
+      const allowed = FIELDS[state.Type];
+      if (!allowed) { problems.push(`${state.Type} state (${name})`); continue; }
+      for (const field of Object.keys(state)) if (!COMMON.includes(field) && !allowed.includes(field)) problems.push(`${field} on ${name}`);
+      for (const field of ['InputPath', 'OutputPath', 'ResultPath', 'SecondsPath', 'ItemsPath']) path(state[field], name);
+      parameters(state.Parameters, name, state.Type === 'Map');
+      parameters(state.ItemSelector, name, true);
+      for (const c of state.Catch ?? []) path(c.ResultPath, name);
+      for (const c of state.Choices ?? []) rule(c, name);
+      if (state.Type === 'Parallel') {
+        if (!Array.isArray(state.Branches) || !state.Branches.length) problems.push(`invalid Branches on ${name}`);
+        else state.Branches.forEach((branch, i) => graph(branch, `${key}/Branches/${i}/`));
+      }
+      if (state.Type === 'Map') {
+        const processor = state.ItemProcessor ?? state.Iterator;
+        if (processor?.ProcessorConfig?.Mode && processor.ProcessorConfig.Mode !== 'INLINE') problems.push(`distributed Map (${name})`);
+        else if (!processor) problems.push(`missing ItemProcessor or Iterator on ${name}`);
+        else graph(processor, `${key}/ItemProcessor/`);
+        if (state.MaxConcurrency !== undefined && (!Number.isInteger(state.MaxConcurrency) || state.MaxConcurrency < 0)) problems.push(`invalid MaxConcurrency on ${name}`);
+      }
+      if (state.Type !== 'Task') continue;
+      const resource = String(state.Resource ?? '');
+      if (resource === LAMBDA_INVOKE) {
+        tasks[key] = LAMBDA_ARN.exec(String(state.Parameters?.FunctionName ?? ''))?.[0] ?? null;
+        if (!tasks[key]) problems.push(`task ${key} does not call a mapped function`);
+      }
+      else if (LAMBDA_ARN.test(resource)) tasks[key] = LAMBDA_ARN.exec(resource)[0];
+      else { tasks[key] = null; problems.push(`service integration ${resource || '(none)'} (${name})`); }
+    }
   }
+  graph(definition);
   return { tasks, problems: [...new Set(problems)] };
 }
 
@@ -124,7 +145,7 @@ export function phase3(plan, record) {
     const workloads = {};
     for (const [state, arn] of Object.entries(tasks)) {
       const f = functions.get(arn), w = f && workloadOf(f);
-      if (w) workloads[state] = w; else if (arn || definition.States[state].Resource === LAMBDA_INVOKE) problems.push(`task ${state} does not call a mapped function`);
+      if (w) workloads[state] = w; else if (arn) problems.push(`task ${state} does not call a mapped function`);
     }
     if (problems.length) { outcome(i, 'not-mapped', `state machine: the runner cannot run it: ${problems.join('; ')}`); continue; }
     const r = rec(i);
