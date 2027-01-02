@@ -4,6 +4,8 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { createHash, createHmac } from 'node:crypto';
+import http from 'node:http';
+import { signedRequest } from '../runtime/websocket-gateway.mjs';
 import { readAssembly } from '../src/assembly.mjs';
 import { runLocal } from '../src/run.mjs';
 
@@ -80,4 +82,53 @@ test('corner shop shelf summary runs Map and Parallel with selectors and intrins
       assert.deepEqual(JSON.parse(result.body.output), { shelves: expected });
     }
   } finally { await running?.close(); }
+});
+
+
+test('DynamoDB tasks use the configured signed endpoint and Retry and Catch service errors', async () => {
+  const requests = []; let failCount = 0, running;
+  const server = http.createServer(async (req, res) => {
+    const chunks = []; for await (const chunk of req) chunks.push(chunk);
+    const body = Buffer.concat(chunks);
+    assert.ok(signedRequest(req, body, { accessKeyId: 'test-key', secretAccessKey: 'test-secret', region: 'us-east-1' }, 'dynamodb'));
+    const operation = req.headers['x-amz-target'].split('.')[1], input = JSON.parse(body);
+    requests.push({ operation, input });
+    res.setHeader('content-type', 'application/x-amz-json-1.0');
+    if (operation === 'UpdateItem' && failCount++ < 1) { res.statusCode = 400; return res.end(JSON.stringify({ __type: 'com.amazonaws.dynamodb.v20120810#ConditionalCheckFailedException' })); }
+    if (operation === 'DeleteItem') { res.statusCode = 400; return res.end(JSON.stringify({ __type: 'ResourceNotFoundException' })); }
+    res.end(JSON.stringify(operation === 'GetItem' ? { Item: { pk: { S: 'x' } } } : {}));
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'tfm-ddb-machine-'));
+  try {
+    await fs.cp('fixtures/local', dir, { recursive: true });
+    const file = path.join(dir, 'stack.json'), stack = JSON.parse(await fs.readFile(file));
+    stack.Resources.Table = { Type: 'AWS::DynamoDB::Table', Properties: { TableName: 'local-table', AttributeDefinitions: [{ AttributeName: 'pk', AttributeType: 'S' }], KeySchema: [{ AttributeName: 'pk', KeyType: 'HASH' }], BillingMode: 'PAY_PER_REQUEST' } };
+    const task = (op, next) => ({ Type: 'Task', Resource: `arn:aws:states:::dynamodb:${op}`, Parameters: { TableName: { Ref: 'Table' }, Key: { pk: { S: 'x' } } }, ResultPath: null, Next: next });
+    const states = { Put: task('putItem', 'Get'), Get: task('getItem', 'Update'), Update: task('updateItem', 'Delete'), Delete: task('deleteItem', 'Done'), Done: { Type: 'Succeed' }, Caught: { Type: 'Pass', End: true } };
+    states.Put.Parameters = { TableName: { Ref: 'Table' }, Item: { pk: { S: 'x' } } };
+    states.Update.Retry = [{ ErrorEquals: ['DynamoDB.ConditionalCheckFailedException'], IntervalSeconds: 0, MaxAttempts: 1 }];
+    states.Delete.Catch = [{ ErrorEquals: ['DynamoDB.ResourceNotFoundException'], Next: 'Caught' }];
+    stack.Resources.Machine = { Type: 'AWS::StepFunctions::StateMachine', Properties: { StateMachineName: 'ddb', StateMachineType: 'EXPRESS', Definition: { StartAt: 'Put', States: states } } };
+    stack.Resources.BadTable = { Type: 'AWS::StepFunctions::StateMachine', Properties: { Definition: { StartAt: 'A', States: { A: { ...task('getItem', 'Done'), Parameters: { 'TableName.$': '$.table' } }, Done: { Type: 'Succeed' } } } } };
+    await fs.writeFile(file, JSON.stringify(stack));
+    running = await runLocal(await readAssembly(dir), { AWS_ENDPOINT_URL: `http://127.0.0.1:${server.address().port}`, values: { 'Local/Table': 'actual-table' } });
+    assert.ok(running.result.unavailable.some(x => x.resource === 'Local/BadTable' && x.reason.includes('does not name a mapped table')));
+    const url = running.result.addresses.find(x => x.resource === 'StepFunctions').address;
+    const result = await call(url, 'StartSyncExecution', { stateMachineArn: 'arn:aws:states:us-east-1:111111111111:stateMachine:ddb', input: '{}' });
+    assert.equal(result.body.status, 'SUCCEEDED');
+    assert.equal(JSON.parse(result.body.output).Error, 'DynamoDB.ResourceNotFoundException');
+    assert.deepEqual(requests.map(x => x.operation), ['PutItem', 'GetItem', 'UpdateItem', 'UpdateItem', 'DeleteItem']);
+    assert.ok(requests.every(x => x.input.TableName === 'actual-table'));
+    await running.close();
+    running = await runLocal(await readAssembly('fixtures/corner-shop'), { AWS_ENDPOINT_URL: `http://127.0.0.1:${server.address().port}`, values: {
+      'corner-shop-DataStack/OrdersTable': 'orders', 'corner-shop-DataStack/ConnectionsTable': 'connections', 'corner-shop-DataStack/StockTable': 'stock'
+    }, hooksDone: { 'corner-shop-WorkflowStack/SeedCatalog': { CatalogVersion: '3' }, 'corner-shop-WorkflowStack/WarmCache': {} } });
+    const cornerUrl = running.result.addresses.find(x => x.resource === 'StepFunctions').address;
+    const start = await call(cornerUrl, 'StartExecution', { stateMachineArn: 'arn:aws:states:eu-west-2:222222222222:stateMachine:corner-shop-WorkflowStack-NightlyReport-7186caa9d13d', input: JSON.stringify({ shelves: [], night: 'monday' }) });
+    let execution;
+    for (let i = 0; i < 100; i++) { execution = (await call(cornerUrl, 'DescribeExecution', { executionArn: start.body.executionArn })).body; if (execution.status !== 'RUNNING') break; await new Promise(r => setTimeout(r, 10)); }
+    assert.equal(execution.status, 'SUCCEEDED', JSON.stringify(execution));
+    assert.deepEqual(requests.at(-1), { operation: 'PutItem', input: { TableName: 'orders', Item: { pk: { S: 'report' }, sk: { S: 'night-monday' } } } });
+  } finally { await running?.close(); await new Promise(resolve => server.close(resolve)); await fs.rm(dir, { recursive: true, force: true }); }
 });

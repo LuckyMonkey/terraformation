@@ -36,7 +36,7 @@ test('corner shop: the plan matches its golden and two runs are byte-identical',
   const first = await planned('fixtures/corner-shop');
   assert.deepEqual(first, await snapshot('golden-phase3/corner-shop'));
   for (const [file, content] of Object.entries(first)) assert.doesNotMatch(content, /Fn::|\$\{tfm:|\[object Object\]|undefined/, file);
-  assert.deepEqual(totals(first['REPORT.md']), { folded: 23, mapped: 23, 'not-mapped': 4 });
+  assert.deepEqual(totals(first['REPORT.md']), { folded: 23, mapped: 24, 'not-mapped': 3 });
 });
 
 test('corner shop: DynamoDB tables carry keys, indexes, TTL, stream and billing mode', async () => {
@@ -112,12 +112,12 @@ test('corner shop: hooks are mapped only when a mapped function does the work', 
 
 test('corner shop: a state machine is mapped when the runner has every state it uses, and named plainly when not', async () => {
   const first = await planned('fixtures/corner-shop'), { machines } = JSON.parse(first['machines.json']), report = rows(first['REPORT.md']);
-  assert.equal(machines.length, 2);
+  assert.equal(machines.length, 3);
   assert.deepEqual([machines[0].name, machines[0].arn, machines[0].machineName], ['order-flow', 'arn:aws:states:eu-west-2:222222222222:stateMachine:corner-shop-order-flow', 'corner-shop-order-flow']);
   assert.deepEqual(machines[0].tasks, { Reserve: 'reserve-stock', Charge: 'charge-card', Tell: 'notify-fn' });
   assert.deepEqual(analyzeMachine(machines[0].definition).problems, []);
   assert.equal(JSON.parse(first['stacks.json']).stacks.flatMap(s => s.Outputs).find(o => o.OutputKey === 'OrderFlowArn').OutputValue, machines[0].arn);
-  assert.equal(report.find(r => r.logicalId === 'NightlyReport').detail, 'state machine: the runner cannot run it: service integration arn:aws:states:::dynamodb:putItem (Store)');
+  assert.equal(report.find(r => r.logicalId === 'NightlyReport').outcome, 'mapped');
 });
 
 test('analyzeMachine names what the runner does not have', () => {

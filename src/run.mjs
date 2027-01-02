@@ -279,7 +279,12 @@ export async function runLocal(assembly, config = {}, { signal, seat } = {}) {
       result.provision = { created: provisionResult.created, existing: provisionResult.existing, unavailable, retainedOnExit: true };
       unavailable.push(...provisionResult.unavailable);
     }
-    if (plan.machines.length) { machines = await startMachines(plan.machines, invoke); servers.push(machines.server); result.addresses.push({ resource: 'StepFunctions', address: await through('StepFunctions', machines) }); }
+    if (plan.machines.length) { machines = await startMachines(plan.machines, invoke, async (target, input, options) => {
+      try {
+        const table = given.get(`${target.stack}/${target.logicalId}`) ?? provisioned.get(`${target.stack}/${target.logicalId}`)?.Ref ?? target.table;
+        return await localAws(config).call('dynamodb', target.operation[0].toUpperCase() + target.operation.slice(1), { ...input, TableName: table }, options);
+      } catch (error) { throw Object.assign(Error(error.message), { name: `DynamoDB.${error.code ?? 'RequestFailed'}` }); }
+    }); servers.push(machines.server); result.addresses.push({ resource: 'StepFunctions', address: await through('StepFunctions', machines) }); }
     const place = stack => ({ account: plan.resolver.pseudo('AWS::AccountId', { stack }), region: plan.resolver.pseudo('AWS::Region', { stack }) });
     if (ruled) { bus = await startBus(place(ruled.name)); servers.push(bus.server); result.addresses.push({ resource: 'EventBridge', address: await through('EventBridge', bus) }); }
     if (callsLambda) { lambda = await startLambda(name => [...workloads.values()].find(w => w.localAsset && (name === w.functionName || name === `function:${w.functionName}` || name.endsWith(`:function:${w.functionName}`)))?.name, invoke); servers.push(lambda.server); result.addresses.push({ resource: 'Lambda', address: await through('Lambda', lambda) }); }

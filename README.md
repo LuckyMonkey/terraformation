@@ -67,7 +67,7 @@ module that takes a Deployment and a Service, Keycloak for identity, and plain c
 | `AWS::SQS::Queue` (+ policy, redrive) | a queue on the platform's Redis-compatible adapter | 2 |
 | `AWS::DynamoDB::Table` / `GlobalTable` | a DynamoDB-compatible adapter table description | 2 |
 | `Custom::S3BucketNotifications` / `Custom::S3AutoDeleteObjects` | storage notifications / development no-op | 2 |
-| `AWS::StepFunctions::StateMachine` | a machine on the small runner (`runtime/state-machine-runner.mjs`) when it uses only Pass, Task (Lambda), Choice, Wait, Succeed, Fail, Parallel and inline Map; otherwise not mapped, with what is missing | 3 |
+| `AWS::StepFunctions::StateMachine` | a machine on the small runner (`runtime/state-machine-runner.mjs`) when it uses only Pass, Task (Lambda and optimized DynamoDB getItem, putItem, updateItem and deleteItem on mapped tables), Choice, Wait, Succeed, Fail, Parallel and inline Map; otherwise not mapped, with what is missing | 3 |
 | `Custom::*` and `AWS::CloudFormation::CustomResource` | a deploy-time hook (`hooks.json`, run once by `runtime/hook-runner.mjs`) when the function that does its work is a mapped workload; otherwise not mapped | 3 |
 | CDK provider-framework functions and their waiter state machine | folded into the hook they serve | 3 |
 | `AWS::BedrockAgentCore::*` and other AWS-only services | not mapped (reported) | — |
@@ -136,7 +136,7 @@ Task and machine TimeoutSeconds are enforced locally; a Task timeout can be caug
 
 The corner-shop fixture includes a shelf summary machine that runs inline Map, Parallel, ResultSelector, States.Format and States.MathAdd locally; see [REPORT-0.12](docs/REPORT-0.12.md).
 
-Mapped Step Functions state machines also run locally. The runner limits JSON input and each intermediate result to 256 KiB, nested Map and Parallel graphs to 32 levels, history to 25,000 state entries, and transitions to 1,000 by default. Data that exceeds the size limit fails with States.DataLimitExceeded; nesting and history limits fail with States.Runtime. Inline Map runs at most 40 items concurrently, including when MaxConcurrency is 0 or greater than 40. On a branch failure the runner stops sibling state transitions and cancels outstanding HTTP requests; a Lambda invocation already running may continue. Functions use the SDK's service-specific `AWS_ENDPOINT_URL_SFN`
+Mapped Step Functions state machines also run locally. Optimized DynamoDB tasks use the configured `AWS_ENDPOINT_URL` and require a statically named mapped table; service errors use the `DynamoDB.` prefix for Retry and Catch. The runner limits JSON input and each intermediate result to 256 KiB, nested Map and Parallel graphs to 32 levels, history to 25,000 state entries, and transitions to 1,000 by default. Data that exceeds the size limit fails with States.DataLimitExceeded; nesting and history limits fail with States.Runtime. Inline Map runs at most 40 items concurrently, including when MaxConcurrency is 0 or greater than 40. On a branch failure the runner stops sibling state transitions and cancels outstanding HTTP requests; a Lambda invocation already running may continue. Functions use the SDK's service-specific `AWS_ENDPOINT_URL_SFN`
 setting to reach the loopback JSON endpoint; other services keep their configured endpoint. Executions and their limited
 state-entry history last only for the run. See [REPORT-0.11](docs/REPORT-0.11.md)
 for the supported calls and limits.

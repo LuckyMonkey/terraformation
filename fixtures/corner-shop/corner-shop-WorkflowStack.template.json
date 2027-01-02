@@ -465,6 +465,7 @@
          }
         }
        },
+       "ResultPath": "$.counts",
        "Next": "Store"
       },
       "Store": {
@@ -478,7 +479,9 @@
          "pk": {
           "S": "report"
          },
-         "sk.$": "States.Format('night-{}', $.night)"
+         "sk": {
+          "S.$": "States.Format('night-{}', $.night)"
+         }
         }
        },
        "End": true
