@@ -59,7 +59,7 @@ test('machine plans give each mapped machine its own stable workload and disclos
     const explicit = JSON.parse(await read('one', `workloads/${explicitFile}`)).spec.template.spec.containers[0];
     assert.equal(explicit.env.find(e => e.name === 'AWS_ENDPOINT_URL_SFN').value, 'http://custom:8080');
     const report = await read('one', 'REPORT.md');
-    assert.match(report, /\| One \|[^\n]*EventBridge rules[^\n]*only in a local run[^\n]*functions[^\n]*Step Functions SDK/);
+    assert.match(report, /\| One \|[^\n]*functions[^\n]*Step Functions SDK[^\n]*EventBridge rule Local\/Rule starts it in deployment/);
     assert.match(report, /\| Bad \|[^\n]*not-mapped/);
   } finally { await fs.rm(dir, { recursive: true, force: true }); }
 });

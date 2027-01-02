@@ -6,6 +6,7 @@ import { kebab } from './fridge.mjs';
 import { intrinsic, parsePath } from '../../runtime/intrinsics.mjs';
 import { planTopics } from './topics.mjs';
 import { createHash } from 'node:crypto';
+import { readRule } from '../schedules.mjs';
 
 const isCustom = type => type.startsWith('Custom::') || type === 'AWS::CloudFormation::CustomResource';
 const TOKEN = /\$\{tfm:([^}]+)\}/g;
@@ -193,10 +194,8 @@ export function phase3(plan, record, options = {}) {
   planTopics(plan, record, options);
   for (const machine of plan.machines) {
     const i = byKey.get(`${machine.stack}/${machine.logicalId}`);
-    const rules = items.filter(x => x.r.Type === 'AWS::Events::Rule' && (record.fill(raw(x)).Targets ?? []).some(t => t.Arn === machine.arn));
     const callers = items.filter(x => x.r.Type === 'AWS::Lambda::Function' && JSON.stringify(record.fill(raw(x).Environment?.Variables ?? {})).includes(machine.arn));
     const note = [`state machine workload sfn-${kebab(i.id).slice(0, 50).replace(/-+$/, '')}-${createHash('sha256').update(key(i)).digest('hex').slice(0, 8)}`];
-    if (rules.length) note.push(`EventBridge rules ${rules.map(x => `${x.stack.name}/${x.id}`).join(', ')} start it only in a local run`);
     if (callers.length) note.push(`functions ${callers.map(x => `${x.stack.name}/${x.id}`).join(', ')} can start it with the Step Functions SDK`);
     outcome(i, 'mapped', note.join('; '));
     if (options.deploy === false) continue;
@@ -230,6 +229,36 @@ export function phase3(plan, record, options = {}) {
         if (r) r.detail += '; Step Functions credentials must match the runner auth Secret';
       }
     }
+  }
+
+  if (options.deploy !== false) for (const i of items.filter(i => ['AWS::Events::Rule', 'AWS::Scheduler::Schedule'].includes(i.r.Type))) {
+    if (i.r.Condition && !resolver.condition(i.r.Condition, resolver.ctx(i.stack, i.id))) { outcome(i, 'not-mapped', 'schedule switched off by its condition'); continue; }
+    const p = record.fill(raw(i)), scheduler = i.r.Type === 'AWS::Scheduler::Schedule';
+    if (p.State === 'DISABLED') { outcome(i, 'not-mapped', 'schedule is disabled'); continue; }
+    if (!p.ScheduleExpression) { outcome(i, 'not-mapped', p.EventPattern ? 'event pattern delivery is available only in a local run' : 'schedule expression is missing'); continue; }
+    const targets = scheduler ? [p.Target ?? {}] : p.Targets ?? [], results = [], starters = [];
+    const region = String(i.stack.environment ?? '').split('/')[3] || 'us-east-1', account = String(i.stack.environment ?? '').split('/')[2] || '000000000000';
+    const title = p.Name ?? i.id, bus = String(p.EventBusName ?? 'default').split(/[:/]/).pop();
+    const arn = scheduler ? `arn:aws:scheduler:${region}:${account}:schedule/${p.GroupName ?? 'default'}/${title}` : `arn:aws:events:${region}:${account}:rule/${bus === 'default' ? '' : `${bus}/`}${title}`;
+    for (const [index, target] of targets.entries()) {
+      if (typeof target === 'symbol') { results.push(`target ${index + 1} switched off by its condition`); continue; }
+      const targetItem = items.find(x => ['AWS::Lambda::Function', 'AWS::StepFunctions::StateMachine'].includes(x.r.Type) && rec(x).Attributes.Arn === target?.Arn);
+      if (targetItem?.r.Condition && !resolver.condition(targetItem.r.Condition, resolver.ctx(targetItem.stack, targetItem.id))) { results.push(`target ${target.Id ?? index + 1} switched off by its condition`); continue; }
+      const machine = plan.machines.find(m => m.arn === target?.Arn), w = machine ? plan.workloads.find(w => w.kind === 'state-machine' && w.stack === machine.stack && w.logicalId === machine.logicalId) : targetItem && plan.workloads.find(w => w.kind === 'lambda' && w.stack === targetItem.stack.name && w.logicalId === targetItem.id);
+      if (!w) { results.push(`target ${target?.Id ?? index + 1} has no mapped workload`); continue; }
+      const properties = { ...p, ...(scheduler ? { Target: target } : { Targets: [target] }) }; delete properties.EventPattern;
+      let problem;
+      const rule = readRule(properties, { type: i.r.Type, name: key(i), title, arn, find: () => ({ name: w.name, send() {} }), refuse: reason => { problem = reason; } });
+      if (!rule) { results.push(`target ${target?.Id ?? index + 1}: ${problem ?? 'unsupported schedule'}`); continue; }
+      const name = `schedule-${kebab(i.id).slice(0, 40)}-${createHash('sha256').update(`${key(i)}/${index}`).digest('hex').slice(0, 8)}`;
+      const description = { properties, type: i.r.Type, name: key(i), title, arn, account, target: { kind: machine ? 'machine' : 'lambda', arn: target.Arn } };
+      plan.workloads.push({ name, stack: i.stack.name, logicalId: i.id, kind: 'schedule', image: 'fridge-node:24', command: ['node', '/tfm/schedule-service.mjs'], environment: { TFM_SCHEDULE_JSON: JSON.stringify(description), TFM_TARGET_URL: `http://${w.name}:8080/${machine ? '' : 'invoke'}`, AWS_REGION: machine ? w.environment.AWS_REGION : region }, ...(machine ? { secretEnv: w.secretEnv } : {}), service: {}, volumes: [], scaleToZero: false });
+      starters.push(name);
+      if (machine) row(targetItem).detail += `; ${scheduler ? 'schedule' : 'EventBridge rule'} ${key(i)} starts it in deployment`;
+    }
+    if (!targets.length) results.push('no targets');
+    if (p.EventPattern) results.push('event pattern delivery is available only in a local run');
+    outcome(i, starters.length ? 'mapped' : 'not-mapped', [...(starters.length ? [`scheduled workloads ${starters.join(', ')}`] : []), ...results].join('; '));
   }
 
 }
