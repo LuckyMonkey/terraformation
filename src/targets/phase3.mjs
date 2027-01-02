@@ -14,7 +14,7 @@ const LAMBDA_ARN = /arn:aws:lambda:[a-z0-9-]+:\d{12}:function:[A-Za-z0-9_-]+/;
 // What the runner implements. Anything outside these lists makes a machine not-mapped.
 const COMMON = ['Type', 'Comment', 'Next', 'End', 'InputPath', 'OutputPath'];
 const FIELDS = {
-  Pass: ['Result', 'ResultPath', 'Parameters'], Task: ['Resource', 'Parameters', 'ResultPath', 'ResultSelector', 'Retry', 'Catch', 'TimeoutSeconds'],
+  Pass: ['Result', 'ResultPath', 'Parameters'], Task: ['Resource', 'Parameters', 'ResultPath', 'ResultSelector', 'Retry', 'Catch', 'TimeoutSeconds', 'HeartbeatSeconds'],
   Choice: ['Choices', 'Default'], Wait: ['Seconds', 'SecondsPath'], Succeed: [], Fail: ['Error', 'Cause'],
   Parallel: ['Branches', 'Parameters', 'ResultPath', 'ResultSelector', 'Retry', 'Catch'],
   Map: ['ItemsPath', 'ItemSelector', 'Parameters', 'MaxConcurrency', 'ItemProcessor', 'Iterator', 'ResultPath', 'ResultSelector', 'Retry', 'Catch'],
@@ -45,6 +45,7 @@ export function analyzeMachine(definition) {
     if (used.length !== 1 || !COMPARISONS.includes(used[0])) problems.push(`comparison ${used.join('+') || '(none)'} in ${where}`);
   };
   function graph(definition, prefix = '') {
+    if (definition.TimeoutSeconds !== undefined && (prefix || !Number.isSafeInteger(definition.TimeoutSeconds) || definition.TimeoutSeconds <= 0)) problems.push(`invalid TimeoutSeconds ${prefix ? `in ${prefix}` : 'on machine'}`);
     if (definition.QueryLanguage && definition.QueryLanguage !== 'JSONPath') problems.push(`${definition.QueryLanguage} query language`);
     if (!definition.States?.[definition.StartAt]) problems.push('StartAt names no state');
     for (const [name, state] of Object.entries(definition.States ?? {})) {
@@ -70,6 +71,8 @@ export function analyzeMachine(definition) {
         if (state.MaxConcurrency !== undefined && (!Number.isInteger(state.MaxConcurrency) || state.MaxConcurrency < 0)) problems.push(`invalid MaxConcurrency on ${name}`);
       }
       if (state.Type !== 'Task') continue;
+      for (const field of ['TimeoutSeconds', 'HeartbeatSeconds']) if (state[field] !== undefined && (!Number.isSafeInteger(state[field]) || state[field] <= 0)) problems.push(`invalid ${field} on ${name}`);
+      if (state.HeartbeatSeconds !== undefined && state.TimeoutSeconds !== undefined && state.HeartbeatSeconds >= state.TimeoutSeconds) problems.push(`HeartbeatSeconds must be less than TimeoutSeconds on ${name}`);
       const resource = String(state.Resource ?? '');
       if (resource === LAMBDA_INVOKE) {
         tasks[key] = LAMBDA_ARN.exec(String(state.Parameters?.FunctionName ?? ''))?.[0] ?? null;

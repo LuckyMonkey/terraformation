@@ -55,11 +55,11 @@ const failure = (name, message) => Object.assign(new Error(message), { name });
 const matches = (list, error) => (list ?? []).some(e => e === 'States.ALL' || e === error.name || (e === 'States.TaskFailed' && error.name !== 'States.Timeout'));
 
 // machine: an entry of machines.json ({ definition, tasks: { <state>: <workload> } }).
-// invoke(workload, payload, { timeoutSeconds }) resolves with the function's answer or rejects with an Error whose
+// invoke(workload, payload, { timeoutSeconds, signal }) resolves with the function's answer or rejects with an Error whose
 // name is the error type. Returns { status, output | error + cause, history }.
 // A limit of 40 matches the maximum concurrency of an inline Map.
 const MAX_CONCURRENCY = 40;
-export async function runMachine(machine, input = {}, { invoke, sleep = (ms, signal) => new Promise(resolve => { const done = () => { clearTimeout(timer); signal?.removeEventListener('abort', done); resolve(); }; const timer = setTimeout(done, ms); signal?.addEventListener('abort', done, { once: true }); }), maxTransitions = 1000, onState = () => {}, execution = {} } = {}) {
+export async function runMachine(machine, input = {}, { invoke, sleep = (ms, signal) => new Promise(resolve => { let timer; const done = () => { clearTimeout(timer); signal?.removeEventListener('abort', done); resolve(); }; const next = () => { if (signal?.aborted || ms <= 0) return done(); const delay = Math.min(ms, 2147483647); ms -= delay; timer = setTimeout(next, delay); }; signal?.addEventListener('abort', done, { once: true }); next(); }), maxTransitions = 1000, onState = () => {}, execution = {} } = {}) {
   const history = []; let transitions = 0;
   const id = execution.id ?? randomUUID(), startTime = execution.startTime ?? new Date().toISOString();
   const baseContext = { Execution: { Id: id, Input: structuredClone(input), StartTime: startTime, Name: execution.name ?? id }, StateMachine: { Id: machine.arn ?? machine.name ?? 'local', Name: machine.machineName ?? machine.name ?? 'local' } };
@@ -67,11 +67,28 @@ export async function runMachine(machine, input = {}, { invoke, sleep = (ms, sig
   const wait = (promise, signal) => {
     if (signal.aborted) return Promise.reject(cancelled());
     return new Promise((resolve, reject) => {
-      const abort = () => reject(cancelled());
+      const finish = (fn, value) => { signal.removeEventListener('abort', abort); fn(value); };
+      const abort = () => finish(reject, cancelled());
       signal.addEventListener('abort', abort, { once: true });
-      Promise.resolve(promise).then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
+      Promise.resolve(promise).then(value => finish(resolve, value), error => finish(reject, error));
     });
   };
+  async function deadline(seconds, parent, run) {
+    if (seconds === undefined) return run(parent);
+    const work = new AbortController(), timer = new AbortController();
+    const abort = () => work.abort();
+    parent.addEventListener('abort', abort, { once: true });
+    if (parent.aborted) work.abort();
+    try {
+      const timeout = Promise.resolve(sleep(seconds * 1000, timer.signal)).then(() => {
+        if (timer.signal.aborted) return new Promise(() => {});
+        throw failure('States.Timeout', `timed out after ${seconds} seconds`);
+      });
+      return await Promise.race([wait(run(work.signal), work.signal), timeout]);
+    } finally {
+      timer.abort(); work.abort(); parent.removeEventListener('abort', abort);
+    }
+  }
   async function graph(definition, input, prefix, signal) {
     let name = definition.StartAt, data = structuredClone(input);
     for (;;) {
@@ -97,7 +114,7 @@ export async function runMachine(machine, input = {}, { invoke, sleep = (ms, sig
         if (state.Type === 'Pass') return state.Result ?? effective;
         if (state.Type === 'Task') {
           const wrapped = state.Resource === LAMBDA_INVOKE;
-          const answer = await wait(invoke(machine.tasks[prefix + name], wrapped ? effective.Payload ?? {} : effective, { timeoutSeconds: state.TimeoutSeconds, signal }), signal);
+          const answer = await deadline(state.TimeoutSeconds, signal, taskSignal => wait(invoke(machine.tasks[prefix + name], wrapped ? effective.Payload ?? {} : effective, { timeoutSeconds: state.TimeoutSeconds, signal: taskSignal }), taskSignal));
           return wrapped ? { StatusCode: 200, Payload: answer } : answer;
         }
         if (state.Type === 'Parallel' || state.Type === 'Map') {
@@ -144,15 +161,15 @@ export async function runMachine(machine, input = {}, { invoke, sleep = (ms, sig
       name = state.Next;
     }
   }
-  try { return { status: 'SUCCEEDED', output: await graph(machine.definition, input, '', new AbortController().signal), history }; }
+  try { return { status: 'SUCCEEDED', output: await deadline(machine.definition.TimeoutSeconds, new AbortController().signal, signal => graph(machine.definition, input, '', signal)), history }; }
   catch (error) { return { status: 'FAILED', error: error.name, cause: error.message, history }; }
 }
 
 // Calls a workload's Lambda runner. The URL template names where workloads listen ({workload} is replaced).
 export function httpInvoke(template = 'http://{workload}:8080/invoke') {
-  return async (workload, payload, { timeoutSeconds, signal } = {}) => {
+  return async (workload, payload, { signal } = {}) => {
     let response;
-    try { response = await fetch(template.replace('{workload}', workload), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload ?? {}), signal: timeoutSeconds ? (signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutSeconds * 1000)]) : AbortSignal.timeout(timeoutSeconds * 1000)) : signal }); }
+    try { response = await fetch(template.replace('{workload}', workload), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload ?? {}), signal }); }
     catch (error) { throw failure(error.name === 'TimeoutError' ? 'States.Timeout' : 'States.TaskFailed', `${workload}: ${error.message}`); }
     const answer = await response.json().catch(() => null);
     if (!response.ok) throw failure(answer?.errorType ?? 'States.TaskFailed', answer?.error ?? `${workload} answered HTTP ${response.status}`);

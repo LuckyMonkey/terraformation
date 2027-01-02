@@ -123,7 +123,7 @@ test('corner shop: a state machine is mapped when the runner has every state it 
 test('analyzeMachine names what the runner does not have', () => {
   const problems = states => analyzeMachine({ StartAt: Object.keys(states)[0], States: states }).problems;
   assert.deepEqual(problems({ A: { Type: 'Parallel', Branches: [], End: true } }), ['invalid Branches on A']);
-  assert.deepEqual(problems({ A: { Type: 'Task', Resource: 'arn:aws:lambda:eu-west-2:222222222222:function:f', ResultSelector: {}, HeartbeatSeconds: 3, End: true } }), ['HeartbeatSeconds on A']);
+  assert.deepEqual(problems({ A: { Type: 'Task', Resource: 'arn:aws:lambda:eu-west-2:222222222222:function:f', ResultSelector: {}, HeartbeatSeconds: 3, End: true } }), []);
   assert.deepEqual(problems({ A: { Type: 'Choice', Choices: [{ Variable: '$.a', StringMatches: 'x*', Next: 'A' }] } }), ['comparison StringMatches in A']);
   assert.deepEqual(problems({ A: { Type: 'Pass', InputPath: '$$.Execution.Id', ResultPath: '$.list[0]', End: true } }), []);
   assert.deepEqual(problems({ A: { Type: 'Wait', Timestamp: '2027-01-01T00:00:00Z', End: true } }), ['Timestamp on A']);
