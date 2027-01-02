@@ -1,0 +1,47 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "labels": {
+      "app": "sfn-shelf-summary-5366e157"
+    },
+    "name": "sfn-shelf-summary-5366e157"
+  },
+  "spec": {
+    "replicas": 1,
+    "selector": {
+      "matchLabels": {
+        "app": "sfn-shelf-summary-5366e157"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "sfn-shelf-summary-5366e157"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "command": [
+              "node",
+              "/tfm/state-machine-runner.mjs"
+            ],
+            "env": [
+              {
+                "name": "AWS_REGION",
+                "value": "eu-west-2"
+              },
+              {
+                "name": "TFM_MACHINES_JSON",
+                "value": "{\"machines\":[{\"name\":\"shelf-summary\",\"stack\":\"corner-shop-WorkflowStack\",\"logicalId\":\"ShelfSummary\",\"arn\":\"arn:aws:states:eu-west-2:222222222222:stateMachine:corner-shop-shelf-summary\",\"machineName\":\"corner-shop-shelf-summary\",\"type\":\"EXPRESS\",\"definition\":{\"StartAt\":\"EachShelf\",\"States\":{\"EachShelf\":{\"Type\":\"Map\",\"ItemsPath\":\"$.shelves\",\"MaxConcurrency\":2,\"ItemSelector\":{\"shelf.$\":\"$$.Map.Item.Value\",\"index.$\":\"$$.Map.Item.Index\"},\"ItemProcessor\":{\"StartAt\":\"Summarize\",\"States\":{\"Summarize\":{\"Type\":\"Parallel\",\"Branches\":[{\"StartAt\":\"Label\",\"States\":{\"Label\":{\"Type\":\"Pass\",\"Parameters\":{\"label.$\":\"States.Format('{}: {}', $.index, $.shelf)\"},\"End\":true}}},{\"StartAt\":\"Number\",\"States\":{\"Number\":{\"Type\":\"Pass\",\"Parameters\":{\"position.$\":\"States.MathAdd($.index, 1)\"},\"End\":true}}}],\"ResultSelector\":{\"label.$\":\"$[0].label\",\"position.$\":\"$[1].position\"},\"End\":true}}},\"ResultSelector\":{\"shelves.$\":\"$\"},\"End\":true}}},\"tasks\":{}}]}"
+              }
+            ],
+            "image": "fridge-node:24",
+            "name": "sfn-shelf-summary-5366e157"
+          }
+        ]
+      }
+    }
+  }
+}

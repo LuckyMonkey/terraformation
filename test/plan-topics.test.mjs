@@ -58,6 +58,12 @@ test('topic plans deploy supported subscriptions and route publishers', async ()
     const otherEnv = async name => Object.fromEntries(JSON.parse(await read('one', `workloads/${name}.deploy.json`)).spec.template.spec.containers[0].env.map(e => [e.name, e.value]));
     assert.equal((await otherEnv('explicit')).AWS_ENDPOINT_URL_SNS, 'http://explicit:1234'); assert.equal((await otherEnv('unrelated')).AWS_ENDPOINT_URL_SNS, undefined);
     const machines = JSON.parse(await read('one', 'machines.json')).machines; assert.equal(machines.find(m => m.logicalId === 'Machine').environment.AWS_ENDPOINT_URL_SNS, `http://${serviceName}:8080`);
+    const machineName = main.match(/module "(sfn-machine-[a-f0-9]{8})"/)[1];
+    const machineContainer = JSON.parse(await read('one', `workloads/${machineName}.deploy.json`)).spec.template.spec.containers[0];
+    const machineEnv = Object.fromEntries(machineContainer.env.map(e => [e.name, e]));
+    assert.equal(machineEnv.AWS_ENDPOINT_URL_SNS.value, `http://${serviceName}:8080`);
+    assert.equal(machineEnv.AWS_ACCESS_KEY_ID.valueFrom.secretKeyRef.name, `${machineName}-auth`);
+    assert.equal(JSON.parse(machineEnv.TFM_MACHINES_JSON.value).machines[0].environment.AWS_ENDPOINT_URL_SNS, `http://${serviceName}:8080`);
     const record = JSON.parse(await read('one', 'stacks.json'));
     const outputs = Object.fromEntries(record.stacks[0].Outputs.map(o => [o.OutputKey, o.OutputValue]));
     assert.equal(outputs.TopicArn, topic.arn); assert.equal(outputs.TopicName, topic.name);
