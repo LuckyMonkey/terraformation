@@ -132,3 +132,61 @@ test('DynamoDB tasks use the configured signed endpoint and Retry and Catch serv
     assert.deepEqual(requests.at(-1), { operation: 'PutItem', input: { TableName: 'orders', Item: { pk: { S: 'report' }, sk: { S: 'night-monday' } } } });
   } finally { await running?.close(); await new Promise(resolve => server.close(resolve)); await fs.rm(dir, { recursive: true, force: true }); }
 });
+
+test('SQS tasks use mapped queue URLs, preserve responses and handle service errors', async () => {
+  const requests = []; let running, failures = 0;
+  const server = http.createServer(async (req, res) => {
+    const chunks = []; for await (const chunk of req) chunks.push(chunk);
+    const body = Buffer.concat(chunks);
+    assert.ok(signedRequest(req, body, { accessKeyId: 'test-key', secretAccessKey: 'test-secret', region: 'us-east-1' }, 'sqs'));
+    assert.equal(req.headers['x-amz-target'], 'AmazonSQS.SendMessage');
+    const input = JSON.parse(body); requests.push(input);
+    res.setHeader('content-type', 'application/x-amz-json-1.0');
+    if (input.MessageBody === 'retry' && failures++ === 0) { res.statusCode = 400; return res.end(JSON.stringify({ __type: 'ThrottlingException' })); }
+    if (input.MessageBody === 'fail') { res.statusCode = 400; return res.end(JSON.stringify({ __type: 'QueueDoesNotExist' })); }
+    res.end(JSON.stringify({ MessageId: 'message-id', MD5OfMessageBody: 'digest' }));
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'tfm-sqs-machine-'));
+  try {
+    await fs.cp('fixtures/local', dir, { recursive: true });
+    const file = path.join(dir, 'stack.json'), stack = JSON.parse(await fs.readFile(file));
+    stack.Resources.Queue = { Type: 'AWS::SQS::Queue', Properties: { QueueName: 'work' } };
+    const send = { Type: 'Task', Resource: 'arn:aws:states:::sqs:sendMessage', Parameters: { QueueUrl: { Ref: 'Queue' }, 'MessageBody.$': '$.body', MessageGroupId: 'group', MessageAttributes: { kind: { DataType: 'String', StringValue: 'order' } } }, Retry: [{ ErrorEquals: ['SQS.ThrottlingException'], IntervalSeconds: 0, MaxAttempts: 1 }], Catch: [{ ErrorEquals: ['SQS.QueueDoesNotExist'], Next: 'Caught' }], ResultSelector: { 'id.$': '$.MessageId', 'digest.$': '$.MD5OfMessageBody' }, ResultPath: '$.sent', End: true };
+    stack.Resources.Machine = { Type: 'AWS::StepFunctions::StateMachine', Properties: { StateMachineName: 'sqs', StateMachineType: 'EXPRESS', Definition: { StartAt: 'Send', States: { Send: send, Caught: { Type: 'Pass', End: true } } } } };
+    stack.Resources.Dynamic = { Type: 'AWS::StepFunctions::StateMachine', Properties: { Definition: { StartAt: 'Send', States: { Send: { ...send, Parameters: { 'QueueUrl.$': '$.url', MessageBody: 'x' }, Catch: undefined } } } } };
+    stack.Resources.Unknown = { Type: 'AWS::StepFunctions::StateMachine', Properties: { Definition: { StartAt: 'Send', States: { Send: { ...send, Parameters: { QueueUrl: 'https://example.invalid/unknown', MessageBody: 'x' }, Catch: undefined } } } } };
+    stack.Resources.Topic = { Type: 'AWS::StepFunctions::StateMachine', Properties: { Definition: { StartAt: 'Publish', States: { Publish: { Type: 'Task', Resource: 'arn:aws:states:::sns:publish', End: true } } } } };
+    await fs.writeFile(file, JSON.stringify(stack));
+    running = await runLocal(await readAssembly(dir), { AWS_ENDPOINT_URL: `http://127.0.0.1:${server.address().port}`, values: { 'Local/Queue': 'http://localhost/actual-queue' } });
+    for (const id of ['Dynamic', 'Unknown']) assert.ok(running.result.unavailable.some(x => x.resource === `Local/${id}` && x.reason.includes('does not name a mapped queue')));
+    assert.ok(running.result.unavailable.some(x => x.resource === 'Local/Topic' && x.reason.includes('SNS publish task') && x.reason.includes('no topic adapter')));
+    const url = running.result.addresses.find(x => x.resource === 'StepFunctions').address;
+    const execute = async body => (await call(url, 'StartSyncExecution', { stateMachineArn: 'arn:aws:states:us-east-1:111111111111:stateMachine:sqs', input: JSON.stringify({ body }) })).body;
+    const result = await execute('retry');
+    assert.equal(result.status, 'SUCCEEDED');
+    assert.deepEqual(JSON.parse(result.output), { body: 'retry', sent: { id: 'message-id', digest: 'digest' } });
+    assert.equal(requests.length, 2);
+    assert.deepEqual(requests[0], { QueueUrl: 'http://localhost/actual-queue', MessageBody: 'retry', MessageGroupId: 'group', MessageAttributes: { kind: { DataType: 'String', StringValue: 'order' } } });
+    const caught = await execute('fail');
+    assert.equal(JSON.parse(caught.output).Error, 'SQS.QueueDoesNotExist');
+  } finally { await running?.close(); await new Promise(resolve => server.close(resolve)); await fs.rm(dir, { recursive: true, force: true }); }
+});
+
+test('SQS task sends to the URL returned by local queue provisioning', async () => {
+  const { standin } = await import('./standin.mjs');
+  const fake = await standin(), dir = await fs.mkdtemp(path.join(os.tmpdir(), 'tfm-sqs-provision-')); let running;
+  try {
+    await fs.cp('fixtures/local', dir, { recursive: true });
+    const file = path.join(dir, 'stack.json'), stack = JSON.parse(await fs.readFile(file));
+    stack.Resources.Queue = { Type: 'AWS::SQS::Queue', Properties: { QueueName: 'machine-work' } };
+    stack.Resources.Machine = { Type: 'AWS::StepFunctions::StateMachine', Properties: { StateMachineName: 'provisioned-sqs', StateMachineType: 'EXPRESS', Definition: { StartAt: 'Send', States: { Send: { Type: 'Task', Resource: 'arn:aws:states:::sqs:sendMessage', Parameters: { QueueUrl: { Ref: 'Queue' }, MessageBody: 'hello' }, End: true } } } } };
+    await fs.writeFile(file, JSON.stringify(stack));
+    running = await runLocal(await readAssembly(dir), { provision: true, AWS_ENDPOINT_URL: fake.url });
+    const url = running.result.addresses.find(x => x.resource === 'StepFunctions').address;
+    const result = await call(url, 'StartSyncExecution', { stateMachineArn: 'arn:aws:states:us-east-1:111111111111:stateMachine:provisioned-sqs', input: '{}' });
+    assert.equal(result.body.status, 'SUCCEEDED');
+    assert.equal(JSON.parse(result.body.output).MessageId, '1');
+    assert.equal(fake.queues.get('machine-work').messages[0].Body, 'hello');
+  } finally { await running?.close(); await new Promise(resolve => fake.server.close(resolve)); await fs.rm(dir, { recursive: true, force: true }); }
+});

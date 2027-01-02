@@ -1,6 +1,6 @@
 // Phase 3: deploy-time hooks (custom resources) and state machines.
 // A hook is mapped only when the function that does its work is a mapped workload; a state machine only when the
-// runner (runtime/state-machine-runner.mjs) implements every state it uses and every task calls a mapped workload.
+// runner (runtime/state-machine-runner.mjs) implements every state it uses and every task has a mapped target.
 // Everything else keeps the outcome not-mapped, with the reason in plain words.
 import { kebab } from './fridge.mjs';
 import { intrinsic, parsePath } from '../../runtime/intrinsics.mjs';
@@ -79,6 +79,8 @@ export function analyzeMachine(definition) {
       const resource = String(state.Resource ?? '');
       if (resource.includes('.waitForTaskToken')) { tasks[key] = null; problems.push(`callback task (${key}): waitForTaskToken is not supported`); }
       else if (/^arn:[^:]+:states:[^:]*:[^:]*:activity:/.test(resource)) { tasks[key] = null; problems.push(`activity task (${key}) is not supported`); }
+      else if (resource === 'arn:aws:states:::sqs:sendMessage') { tasks[key] = { service: 'sqs', operation: 'sendMessage', queue: Object.hasOwn(state.Parameters ?? {}, 'QueueUrl.$') ? null : state.Parameters?.QueueUrl }; }
+      else if (resource === 'arn:aws:states:::sns:publish') { tasks[key] = null; problems.push(`SNS publish task (${key}): no topic adapter in the plan`); }
       else if (DYNAMODB.test(resource)) { tasks[key] = { operation: DYNAMODB.exec(resource)[1], table: Object.hasOwn(state.Parameters ?? {}, 'TableName.$') ? null : state.Parameters?.TableName }; }
       else if (resource === LAMBDA_INVOKE) {
         tasks[key] = LAMBDA_ARN.exec(String(state.Parameters?.FunctionName ?? ''))?.[0] ?? null;
@@ -160,6 +162,12 @@ export function phase3(plan, record) {
     const workloads = {};
     for (const [state, arn] of Object.entries(tasks)) {
       if (arn && typeof arn === 'object') {
+        if (arn.service === 'sqs') {
+          const queue = plan.queues.find(q => q.url === arn.queue);
+          if (queue) workloads[state] = { ...arn, stack: queue.stack, logicalId: queue.logicalId };
+          else problems.push(`SQS task ${state} does not name a mapped queue`);
+          continue;
+        }
         const table = plan.tables.find(t => t.name === arn.table);
         if (table) workloads[state] = { ...arn, stack: table.stack, logicalId: table.logicalId };
         else problems.push(`DynamoDB task ${state} does not name a mapped table`);

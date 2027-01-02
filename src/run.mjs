@@ -284,6 +284,11 @@ export async function runLocal(assembly, config = {}, { signal, seat } = {}) {
         const table = given.get(`${target.stack}/${target.logicalId}`) ?? provisioned.get(`${target.stack}/${target.logicalId}`)?.Ref ?? target.table;
         return await localAws(config).call('dynamodb', target.operation[0].toUpperCase() + target.operation.slice(1), { ...input, TableName: table }, options);
       } catch (error) { throw Object.assign(Error(error.message), { name: `DynamoDB.${error.code ?? 'RequestFailed'}` }); }
+    }, async (target, input, options) => {
+      try {
+        const queue = given.get(`${target.stack}/${target.logicalId}`) ?? provisioned.get(`${target.stack}/${target.logicalId}`)?.QueueUrl ?? target.queue;
+        return await localAws(config).call('sqs', 'SendMessage', { ...input, QueueUrl: queue }, options);
+      } catch (error) { throw Object.assign(Error(error.message), { name: `SQS.${error.code ?? 'RequestFailed'}` }); }
     }); servers.push(machines.server); result.addresses.push({ resource: 'StepFunctions', address: await through('StepFunctions', machines) }); }
     const place = stack => ({ account: plan.resolver.pseudo('AWS::AccountId', { stack }), region: plan.resolver.pseudo('AWS::Region', { stack }) });
     if (ruled) { bus = await startBus(place(ruled.name)); servers.push(bus.server); result.addresses.push({ resource: 'EventBridge', address: await through('EventBridge', bus) }); }
