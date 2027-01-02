@@ -192,6 +192,8 @@ export function httpInvoke(template = 'http://{workload}:8080/invoke') {
   };
 }
 
+export function snsEndpoint(env) { return env.AWS_ENDPOINT_URL_SNS ?? env.AWS_ENDPOINT_URL; }
+
 // As a workload: POST /executions { "input": ... } runs the machine to its end and answers with the result.
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const machines = JSON.parse(fs.readFileSync(process.env.TFM_MACHINES ?? '/tfm/machines.json', 'utf8')).machines;
@@ -208,7 +210,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     catch (error) { throw failure(`SQS.${error.code ?? 'RequestFailed'}`, error.message); }
   };
   const sns = async (target, input, options) => {
-    try { return await localAws({ AWS_ENDPOINT_URL: process.env.AWS_ENDPOINT_URL }).call('sns', 'Publish', input, options); }
+    try { return await localAws({ AWS_ENDPOINT_URL: snsEndpoint(process.env) }).call('sns', 'Publish', input, options); }
     catch (error) { throw failure(`SNS.${error.code ?? 'RequestFailed'}`, error.message); }
   };
   http.createServer((request, response) => {
