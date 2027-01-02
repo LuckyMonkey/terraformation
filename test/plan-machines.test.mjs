@@ -7,13 +7,13 @@ import http from 'node:http';
 import { createHash, createHmac } from 'node:crypto';
 import { execFileSync, spawn } from 'node:child_process';
 
-async function call(url, op, input) {
+async function call(url, op, input, { region = 'us-east-1', key: id = 'test-key', secret = 'test-secret' } = {}) {
   const body = JSON.stringify(input), stamp = new Date().toISOString().replace(/[:-]|\.\d{3}/g, ''), day = stamp.slice(0,8), host = new URL(url).host;
   const hash = x => createHash('sha256').update(x).digest('hex'), mac = (k,x) => createHmac('sha256',k).update(x).digest();
   const headers = { host, 'content-type':'application/x-amz-json-1.0', 'x-amz-date':stamp, 'x-amz-target':`AWSStepFunctions.${op}` }, names = Object.keys(headers).sort();
-  const request = ['POST','/','',names.map(k=>`${k}:${headers[k]}\n`).join(''),names.join(';'),hash(body)].join('\n'), scope = `${day}/us-east-1/states/aws4_request`;
-  const key = mac(mac(mac(mac('AWS4test-secret',day),'us-east-1'),'states'),'aws4_request');
-  headers.authorization = `AWS4-HMAC-SHA256 Credential=test-key/${scope}, SignedHeaders=${names.join(';')}, Signature=${mac(key,`AWS4-HMAC-SHA256\n${stamp}\n${scope}\n${hash(request)}`).toString('hex')}`;
+  const request = ['POST','/','',names.map(k=>`${k}:${headers[k]}\n`).join(''),names.join(';'),hash(body)].join('\n'), scope = `${day}/${region}/states/aws4_request`;
+  const key = mac(mac(mac(mac(`AWS4${secret}`,day),region),'states'),'aws4_request');
+  headers.authorization = `AWS4-HMAC-SHA256 Credential=${id}/${scope}, SignedHeaders=${names.join(';')}, Signature=${mac(key,`AWS4-HMAC-SHA256\n${stamp}\n${scope}\n${hash(request)}`).toString('hex')}`;
   const response = await fetch(url,{method:'POST',headers,body}); return { status: response.status, body: await response.json() };
 }
 
@@ -69,14 +69,15 @@ test('runner uses its JSON description, health endpoint, task endpoint and suppl
   const backend = http.createServer(async (req, res) => { let body = ''; for await (const c of req) body += c; requests.push({ headers: req.headers, body: JSON.parse(body) }); res.writeHead(200, { 'content-type': 'application/json' }); res.end('{}'); });
   await listen(backend);
   const portServer = http.createServer(); await listen(portServer); const port = portServer.address().port; await close(portServer);
-  const machine = { name: 'test', definition: { StartAt: 'Put', States: { Put: { Type: 'Task', Resource: 'arn:aws:states:::dynamodb:putItem', Parameters: { TableName: 'table', Item: { pk: { S: 'x' } } }, End: true } } }, tasks: { Put: { operation: 'putItem', table: 'table' } } };
+  const arn = 'arn:aws:states:eu-west-2:111111111111:stateMachine:test';
+  const machine = { name: 'test', arn, type: 'EXPRESS', definition: { StartAt: 'Put', States: { Put: { Type: 'Task', Resource: 'arn:aws:states:::dynamodb:putItem', Parameters: { TableName: 'table', Item: { pk: { S: 'x' } } }, End: true } } }, tasks: { Put: { operation: 'putItem', table: 'table' } } };
   const child = spawn(process.execPath, ['runtime/state-machine-runner.mjs'], { env: { ...process.env, PORT: String(port), TFM_MACHINES: '/missing', TFM_MACHINES_JSON: JSON.stringify({ machines: [machine] }), AWS_ENDPOINT_URL_DYNAMODB: `http://127.0.0.1:${backend.address().port}`, AWS_REGION: 'eu-west-2', AWS_ACCESS_KEY_ID: 'example-key', AWS_SECRET_ACCESS_KEY: 'example-secret' }, stdio: ['ignore', 'pipe', 'pipe'] });
   try {
     await new Promise((resolve, reject) => { child.stdout.once('data', resolve); child.once('exit', code => reject(Error(`runner exited ${code}`))); });
     const base = `http://127.0.0.1:${port}`;
     assert.equal(await (await fetch(`${base}/healthz`)).text(), 'ok');
-    const result = await (await fetch(`${base}/executions`, { method: 'POST', body: JSON.stringify({ input: {} }) })).json();
-    assert.equal(result.status, 'SUCCEEDED'); assert.equal(requests[0].body.TableName, 'table');
+    const result = await call(base, 'StartSyncExecution', { stateMachineArn: arn, input: '{}' }, { region: 'eu-west-2', key: 'example-key', secret: 'example-secret' });
+    assert.equal(result.body.status, 'SUCCEEDED'); assert.equal(requests[0].body.TableName, 'table');
     assert.match(requests[0].headers.authorization, /Credential=example-key\/\d{8}\/eu-west-2\/dynamodb\//);
   } finally { child.kill(); await new Promise(resolve => child.once('exit', resolve)); await close(backend); }
 });
@@ -94,8 +95,7 @@ test('deployed runner accepts signed Step Functions calls and rejects bad creden
     const line = await new Promise((resolve, reject) => { child.stdout.once('data', data => resolve(String(data))); child.once('exit', code => reject(Error(`runner exited ${code}`))); });
     const port = Number(/listening on (\d+)/.exec(line)?.[1]);
     const url = `http://127.0.0.1:${port}`;
-    const legacy = await (await fetch(`${url}/executions`, { method: 'POST', body: '{"input":{}}' })).json();
-    assert.deepEqual(legacy.output, { selected: 'two' });
+    assert.equal((await fetch(`${url}/executions`, { method: 'POST', body: '{"input":{}}' })).status, 403);   // no way in without a signature
     const start = await call(url, 'StartExecution', { stateMachineArn: arn, name: 'same', input: '{}' });
     assert.equal(start.status, 200);
     assert.equal((await call(url, 'StartExecution', { stateMachineArn: arn, name: 'same', input: '{}' })).body.executionArn, start.body.executionArn);
@@ -103,6 +103,8 @@ test('deployed runner accepts signed Step Functions calls and rejects bad creden
     assert.equal((await call(url, 'DescribeExecution', { executionArn: start.body.executionArn })).body.status, 'RUNNING');
     assert.equal((await call(url, 'StopExecution', { executionArn: start.body.executionArn })).status, 200);
     assert.equal((await call(url, 'DescribeExecution', { executionArn: start.body.executionArn })).body.status, 'ABORTED');
+    // As on AWS: a name is only answered again while its execution runs.
+    assert.equal((await call(url, 'StartExecution', { stateMachineArn: arn, name: 'same', input: '{}' })).body.__type, 'ExecutionAlreadyExists');
     assert.equal((await call(url, 'StartSyncExecution', { stateMachineArn: express, input: '{}' })).body.status, 'SUCCEEDED');
     assert.equal((await call(url, 'Unsupported', {})).body.__type, 'UnknownOperationException');
     assert.equal((await fetch(url, { method: 'POST', headers: { 'content-type': 'application/x-amz-json-1.0', 'x-amz-target': 'AWSStepFunctions.StartExecution' }, body: '{}' })).status, 403);

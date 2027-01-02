@@ -193,7 +193,7 @@ export function httpInvoke(template = 'http://{workload}:8080/invoke') {
 
 export function snsEndpoint(env) { return env.AWS_ENDPOINT_URL_SNS ?? env.AWS_ENDPOINT_URL; }
 
-// As a workload: POST /executions { "input": ... } runs the machine to its end and answers with the result.
+// As a workload: answers signed Step Functions requests. There is no way to start a machine without a signature.
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const machines = JSON.parse(process.env.TFM_MACHINES_JSON ?? fs.readFileSync(process.env.TFM_MACHINES ?? '/tfm/machines.json', 'utf8')).machines;
   const machine = machines.find(m => process.env.TFM_MACHINE_ARN ? m.arn === process.env.TFM_MACHINE_ARN : m.name === process.env.TFM_MACHINE) ?? (!process.env.TFM_MACHINE_ARN && !process.env.TFM_MACHINE ? machines[0] : null);
@@ -220,13 +220,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const { startMachines } = await import('../src/local-machines.mjs');
   const credentials = process.env.TFM_MACHINE_CREDENTIALS_FILE ? JSON.parse(fs.readFileSync(process.env.TFM_MACHINE_CREDENTIALS_FILE, 'utf8')) : { accessKeyId: process.env.AWS_ACCESS_KEY_ID, secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY, region: process.env.AWS_REGION };
   if (!credentials.accessKeyId || !credentials.secretAccessKey || !credentials.region) throw Error('machine credentials and region are required');
-  const service = await startMachines(machines, invoke, dynamodb, sqs, sns, { runMachine, credentials: [credentials], host: '0.0.0.0', port: Number(process.env.PORT ?? 8080), legacy: (request, response) => {
-    let text = ''; request.setEncoding('utf8'); request.on('data', c => { text += c; });
-    request.on('end', async () => {
-      try { const result = await runMachine(machine, text ? JSON.parse(text).input ?? {} : {}, { invoke, dynamodb, sqs, sns }); response.writeHead(200, { 'content-type': 'application/json' }); response.end(JSON.stringify(result)); }
-      catch (error) { response.writeHead(500, { 'content-type': 'application/json' }); response.end(JSON.stringify({ error: error.message })); }
-    });
-  } });
+  const service = await startMachines(machines, invoke, dynamodb, sqs, sns, { runMachine, credentials: [credentials], host: '0.0.0.0', port: Number(process.env.PORT ?? 8080) });
   console.log(`state-machine runner for ${machine.name} listening on ${service.server.address().port}`);
   process.once('SIGTERM', async () => {
     service.server.close(); service.server.closeIdleConnections();

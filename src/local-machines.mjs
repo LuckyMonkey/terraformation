@@ -33,7 +33,7 @@ export async function startMachines(machines, invoke, dynamodb, sqs, sns, option
       const arn = m.type === 'EXPRESS' ? `${m.arn.replace(':stateMachine:', ':express:')}:${name}:${randomUUID()}` : `${m.arn.replace(':stateMachine:', ':execution:')}:${name}`;
       const previous = executions.get(arn);
       if (previous) {
-        if (previous.input === input && op === 'StartExecution') return { executionArn: arn, startDate: previous.startDate };
+        if (previous.status === 'RUNNING' && previous.input === input && op === 'StartExecution') return { executionArn: arn, startDate: previous.startDate };
         fail('ExecutionAlreadyExists');
       }
       while (executions.size >= maxExecutions) {
@@ -68,7 +68,6 @@ export async function startMachines(machines, invoke, dynamodb, sqs, sns, option
     const send = (status, value) => res.writeHead(status, { 'content-type': 'application/x-amz-json-1.0' }).end(JSON.stringify(value));
     try {
       if (req.method === 'GET' && req.url === '/healthz') return res.writeHead(200).end('ok');
-      if (options.legacy && req.method === 'POST' && req.url === '/executions') return options.legacy(req, res);
       const chunks = []; let size = 0; for await (const chunk of req) { size += chunk.length; if (size > maximum * 2) return send(413, { __type: 'InvalidExecutionInput' }); chunks.push(chunk); }
       const body = Buffer.concat(chunks), region = /Credential=[^/]+\/\d{8}\/([^/]+)\/states\//.exec(req.headers.authorization ?? '')?.[1];
       if (!credentials.some(c => signedRequest(req, body, { ...c, region: c.region ?? region }, 'states'))) return send(403, { __type: 'UnrecognizedClientException' });
