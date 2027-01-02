@@ -42,3 +42,24 @@ test('an endpoint mapping rewrites outputs that point at the mapped AWS URL, and
   const others = (r) => r.stacks.flatMap(s => s.Outputs).filter(o => !o.OutputValue.startsWith(base) && !o.OutputValue.startsWith('https://signin.example.test'));
   assert.deepEqual(others(mapped), others(plain));
 });
+
+test('topic references and names have stable SNS identities', async () => {
+  const assembly = await readAssembly('fixtures/task-board/dev');
+  const stack = assembly.stacks[0];
+  Object.assign(stack.template.Resources, {
+    NamedTopic: { Type: 'AWS::SNS::Topic', Properties: { TopicName: 'orders' } },
+    GeneratedTopic: { Type: 'AWS::SNS::Topic' },
+    FifoTopic: { Type: 'AWS::SNS::Topic', Properties: { FifoTopic: true } },
+  });
+  Object.assign(stack.template.Outputs ??= {}, { TopicArn: { Value: { Ref: 'NamedTopic' } }, TopicName: { Value: { 'Fn::GetAtt': ['NamedTopic', 'TopicName'] } } });
+  const record = deploymentRecord(assembly), again = deploymentRecord(assembly);
+  const resources = record.stacks[0].Resources;
+  const topic = id => resources.find(r => r.LogicalResourceId === id);
+  assert.match(topic('NamedTopic').PhysicalResourceId, /^arn:aws:sns:[^:]+:\d{12}:orders$/);
+  assert.equal(topic('NamedTopic').Attributes.TopicName, 'orders');
+  assert.equal(record.stacks[0].Outputs.find(o => o.OutputKey === 'TopicArn').OutputValue, topic('NamedTopic').PhysicalResourceId);
+  assert.equal(record.stacks[0].Outputs.find(o => o.OutputKey === 'TopicName').OutputValue, 'orders');
+  assert.match(topic('GeneratedTopic').PhysicalResourceId, /^arn:aws:sns:[^:]+:\d{12}:.+/);
+  assert.ok(topic('FifoTopic').Attributes.TopicName.endsWith('.fifo'));
+  assert.deepEqual(record.stacks[0].Resources, again.stacks[0].Resources);
+});
