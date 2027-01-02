@@ -28,7 +28,7 @@ export async function startTopicService(descriptions, { credentials, endpoint, w
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const env = process.env;
   const credentials = env.TFM_TOPIC_CREDENTIALS_FILE ? JSON.parse(fs.readFileSync(env.TFM_TOPIC_CREDENTIALS_FILE, 'utf8')) : { accessKeyId: env.AWS_ACCESS_KEY_ID, secretAccessKey: env.AWS_SECRET_ACCESS_KEY, region: env.AWS_REGION };
-  const descriptions = JSON.parse(fs.readFileSync(env.TFM_TOPICS ?? '/tfm/topics.json', 'utf8')).topics;
+  const descriptions = JSON.parse(env.TFM_TOPICS_JSON ?? fs.readFileSync(env.TFM_TOPICS ?? '/tfm/topics.json', 'utf8')).topics;
   const service = await startTopicService(descriptions, { credentials, endpoint: env.AWS_ENDPOINT_URL_SQS ?? env.AWS_ENDPOINT_URL, workloadUrl: env.TFM_WORKLOAD_URL, port: Number(env.PORT ?? 8080), maxPending: Number(env.TFM_TOPIC_MAX_PENDING ?? 1000) });
   console.log(`topic service listening on ${service.server.address().port}`);
   process.once('SIGTERM', async () => {

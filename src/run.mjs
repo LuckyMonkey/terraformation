@@ -40,7 +40,7 @@ export function setLocalSnsEndpoint(env, config, topics) {
 export async function runLocal(assembly, config = {}, { signal, seat } = {}) {
   if (config.provision === true) validateLocalEndpoint(config);
   const plan = mapFridge(assembly), record = deploymentRecord(assembly);
-  phase2(plan, record); phase3(plan, record);
+  phase2(plan, record); phase3(plan, record, { deploy: false });
   const siteDeployments = !plan.sites.length ? [] : assembly.stacks.flatMap(stack => Object.entries(stack.template.Resources ?? {}).filter(([, r]) => r.Type === 'Custom::CDKBucketDeployment').map(([id, r]) => ({ stack, id, properties: plan.resolver.resolve(r.Properties ?? {}, plan.resolver.ctx(stack, id)) })));
   if (plan.sites.length) plan.hooks = plan.hooks.filter(h => h.type !== 'Custom::CDKBucketDeployment');
   const given = givenValues(config.values);

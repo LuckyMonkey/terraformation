@@ -67,3 +67,16 @@ test('process loads mounted credentials and topics, and SIGTERM drains with a de
     assert.deepEqual(result, { code: 0, signal: null }); assert.doesNotMatch(output, /example-key|example-secret|secret payload/);
   } finally { if (child.exitCode === null && child.signalCode === null) { child.kill('SIGKILL'); await exited; } release?.(); standin.closeAllConnections(); await new Promise(r => standin.close(r)); await rm(dir, { recursive: true, force: true }); }
 });
+
+test('process accepts topic JSON and credentials from the environment', async () => {
+  const { spawn } = await import('node:child_process');
+  const child = spawn(process.execPath, ['runtime/topic-service.mjs'], { env: { ...process.env, TFM_TOPICS: '/nonexistent', TFM_TOPICS_JSON: JSON.stringify({ topics: [topic] }), AWS_ACCESS_KEY_ID: credentials.accessKeyId, AWS_SECRET_ACCESS_KEY: credentials.secretAccessKey, AWS_REGION: credentials.region, AWS_ENDPOINT_URL_SQS: 'http://127.0.0.1:1', PORT: '0' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  let output = ''; child.stdout.on('data', b => { output += b; }); child.stderr.on('data', b => { output += b; });
+  const exited = new Promise(resolve => child.once('exit', (code, signal) => resolve({ code, signal })));
+  try {
+    await wait(() => /listening on \d+/.test(output));
+    const url = `http://127.0.0.1:${/listening on (\d+)/.exec(output)[1]}`;
+    assert.match((await request(url, { Action: 'GetTopicAttributes', TopicArn: arn })).body, /TopicArn/);
+    child.kill('SIGTERM'); assert.deepEqual(await exited, { code: 0, signal: null });
+  } finally { if (child.exitCode === null && child.signalCode === null) { child.kill('SIGKILL'); await exited; } }
+});

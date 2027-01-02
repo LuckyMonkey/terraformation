@@ -95,7 +95,7 @@ export function analyzeMachine(definition) {
   return { tasks, problems: [...new Set(problems)] };
 }
 
-export function phase3(plan, record) {
+export function phase3(plan, record, options = {}) {
   const { assembly, resolver } = plan;
   const items = assembly.stacks.flatMap(stack => Object.entries(stack.template.Resources ?? {}).map(([id, r]) => ({ stack, id, r })));
   const key = i => `${i.stack.name}/${i.id}`;
@@ -188,5 +188,5 @@ export function phase3(plan, record) {
     plan.machines.push({ name: kebab(i.id), stack: i.stack.name, logicalId: i.id, arn: r.Attributes.Arn, machineName: r.Attributes.Name, type: p.StateMachineType ?? 'STANDARD', definition, tasks: workloads });
     outcome(i, 'mapped', `state machine on the runner (${Object.keys(definition.States).length} states)`);
   }
-  planTopics(plan, record);
+  planTopics(plan, record, options);
 }
