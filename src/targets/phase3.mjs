@@ -197,18 +197,39 @@ export function phase3(plan, record, options = {}) {
     const callers = items.filter(x => x.r.Type === 'AWS::Lambda::Function' && JSON.stringify(record.fill(raw(x).Environment?.Variables ?? {})).includes(machine.arn));
     const note = [`state machine workload sfn-${kebab(i.id).slice(0, 50).replace(/-+$/, '')}-${createHash('sha256').update(key(i)).digest('hex').slice(0, 8)}`];
     if (rules.length) note.push(`EventBridge rules ${rules.map(x => `${x.stack.name}/${x.id}`).join(', ')} start it only in a local run`);
-    if (callers.length) note.push(`functions ${callers.map(x => `${x.stack.name}/${x.id}`).join(', ')} referring to it can use the Step Functions SDK only in a local run`);
-    else note.push('Step Functions SDK starts are available only in a local run');
+    if (callers.length) note.push(`functions ${callers.map(x => `${x.stack.name}/${x.id}`).join(', ')} can start it with the Step Functions SDK`);
     outcome(i, 'mapped', note.join('; '));
     if (options.deploy === false) continue;
     const name = note[0].slice('state machine workload '.length), region = String(i.stack.environment ?? '').split('/')[3] || 'us-east-1';
-    const environment = { TFM_MACHINES_JSON: JSON.stringify({ machines: [machine] }), AWS_REGION: region, ...machine.environment };
-    const tasks = Object.values(machine.tasks), secret = `${name}-auth`;
+    const environment = { TFM_MACHINES_JSON: JSON.stringify({ machines: plan.machines }), TFM_MACHINE_ARN: machine.arn, AWS_REGION: region, ...machine.environment };
+    const tasks = plan.machines.flatMap(m => Object.values(m.tasks)), secret = `${name}-auth`;
     for (const [service, endpoint] of [['dynamodb', `https://dynamodb.${region}.amazonaws.com`], ['sqs', `https://sqs.${region}.amazonaws.com`], ['sns', `https://sns.${region}.amazonaws.com`]]) {
       if (tasks.some(t => t && typeof t === 'object' && (t.service ?? 'dynamodb') === service)) environment[`AWS_ENDPOINT_URL_${service.toUpperCase()}`] ??= record.fill(endpoint);
     }
-    const unavailable = Object.entries(environment).filter(([key, value]) => key.startsWith('AWS_ENDPOINT_URL_') && /(^|\.)amazonaws\.com(?:[/:]|$)/.test(value)).map(([key]) => key.replace('AWS_ENDPOINT_URL_', ''));
+    const unavailable = Object.entries(environment).filter(([key, value]) => key.startsWith('AWS_ENDPOINT_URL_') && Object.values(machine.tasks).some(t => t && typeof t === 'object' && (t.service ?? 'dynamodb').toUpperCase() === key.slice('AWS_ENDPOINT_URL_'.length)) && /(^|\.)amazonaws\.com(?:[/:]|$)/.test(value)).map(([key]) => key.replace('AWS_ENDPOINT_URL_', ''));
     if (unavailable.length) row(i).detail += `; ${unavailable.join(', ')} tasks need a non-AWS endpoint mapping`;
-    plan.workloads.push({ name, stack: machine.stack, logicalId: machine.logicalId, kind: 'state-machine', image: 'fridge-node:24', command: ['node', '/tfm/state-machine-runner.mjs'], environment, ...(tasks.some(t => t && typeof t === 'object') ? { secretEnv: { AWS_ACCESS_KEY_ID: { name: secret, key: 'access-key-id' }, AWS_SECRET_ACCESS_KEY: { name: secret, key: 'secret-access-key' } } } : {}), service: { ports: [{ name: 'http', port: 8080, protocol: 'TCP' }] }, volumes: [], scaleToZero: false });
+    plan.workloads.push({ name, stack: machine.stack, logicalId: machine.logicalId, kind: 'state-machine', image: 'fridge-node:24', command: ['node', '/tfm/state-machine-runner.mjs'], environment, secretEnv: { AWS_ACCESS_KEY_ID: { name: secret, key: 'access-key-id' }, AWS_SECRET_ACCESS_KEY: { name: secret, key: 'secret-access-key' } }, service: { ports: [{ name: 'http', port: 8080, protocol: 'TCP' }] }, volumes: [], scaleToZero: false });
   }
+  if (options.deploy !== false && plan.machines.length) {
+    const primary = plan.workloads.find(w => w.kind === 'state-machine');
+    const secret = `${primary.name}-auth`;
+    for (const w of plan.workloads.filter(w => w.kind === 'lambda')) {
+      const env = record.fill(w.environment ?? {});
+      if (!Object.values(env).some(v => typeof v === 'string' && plan.machines.some(m => v.includes(m.arn)))) continue;
+      if (Object.hasOwn(env, 'AWS_ENDPOINT_URL_SFN') || Object.hasOwn(w.secretEnv ?? {}, 'AWS_ENDPOINT_URL_SFN')) continue;
+      w.environment.AWS_ENDPOINT_URL_SFN = `http://${primary.name}:8080`;
+      if (!Object.hasOwn(env, 'AWS_REGION') && !Object.hasOwn(w.secretEnv ?? {}, 'AWS_REGION')) w.environment.AWS_REGION = primary.environment.AWS_REGION;
+      else if (env.AWS_REGION !== primary.environment.AWS_REGION) {
+        const r = plan.rows.find(r => r.stack === w.stack && r.logicalId === w.logicalId);
+        if (r) r.detail += '; Step Functions SDK region must match the runner region';
+      }
+      if (!['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY'].some(k => Object.hasOwn(env, k) || Object.hasOwn(w.secretEnv ?? {}, k))) {
+        w.secretEnv = { ...w.secretEnv, AWS_ACCESS_KEY_ID: { name: secret, key: 'access-key-id' }, AWS_SECRET_ACCESS_KEY: { name: secret, key: 'secret-access-key' } };
+      } else {
+        const r = plan.rows.find(r => r.stack === w.stack && r.logicalId === w.logicalId);
+        if (r) r.detail += '; Step Functions credentials must match the runner auth Secret';
+      }
+    }
+  }
+
 }

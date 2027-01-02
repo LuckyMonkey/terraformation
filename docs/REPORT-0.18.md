@@ -1,0 +1,11 @@
+# Deployed Step Functions SDK endpoint
+
+The deployed runner shares the local execution service. It accepts signed AWS JSON 1.0 requests with `X-Amz-Target: AWSStepFunctions.<operation>` for StartExecution, DescribeExecution, StopExecution and StartSyncExecution (express only). GetExecutionHistory and ListExecutions expose the same limited local implementation; other operations return UnknownOperationException. Requests are verified using the workload's `-auth` Secret and its region. Supply the Secret's `access-key-id` and `secret-access-key`; no key is included in a plan.
+
+StartExecution returns immediately. Standard execution names and their input identify retained executions: repeating the same input returns the same ARN and a different input returns ExecutionAlreadyExists. Express starts create separate executions. The service retains at most 1,000 running and finished executions, evicting the earliest-created finished entry when needed; if all entries are running, a new start returns ExecutionLimitExceeded. All execution data and history are in memory and are lost on restart. SIGTERM stops accepting requests, waits up to 30 seconds for running executions, then aborts the remainder. `TFM_MACHINE_SHUTDOWN_MS` adjusts the grace period. Cancellation cannot stop an already running Lambda invocation.
+
+A function referencing multiple mapped machines has one SDK endpoint: plans direct all detected callers to the first mapped machine workload, and each workload has all mapped machine descriptions. This keeps calls from planned functions on the same in-memory execution service; directly addressing a different workload uses its separate memory. An explicit `AWS_ENDPOINT_URL_SFN` is preserved. When absent, the plan supplies the runner region as `AWS_REGION`; an existing region is preserved and must match the runner. When function credentials already exist, they are preserved and must match the selected runner Secret; the plan report flags this. EventBridge starts remain local only. The unauthenticated legacy `/executions` endpoint remains available to trusted callers.
+
+The corner-shop phase 3 golden changes only in the three machine deployment descriptions and their report rows. The older test and phase 2 goldens are unchanged.
+
+`node --test` (Node 22.23.2): 428 tests, 428 passed, 0 failed, 0 cancelled, 0 skipped, 0 todo.
