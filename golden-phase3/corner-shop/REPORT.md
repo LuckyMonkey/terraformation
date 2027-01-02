@@ -50,6 +50,7 @@
 | corner-shop-WorkflowStack | SeedProviderframeworkonEvent | AWS::Lambda::Function | folded | custom resource handler; into corner-shop-WorkflowStack/SeedCatalog |
 | corner-shop-WorkflowStack | SeedProviderframeworkonTimeout | AWS::Lambda::Function | folded | custom resource handler; into corner-shop-WorkflowStack/SeedCatalog |
 | corner-shop-WorkflowStack | SeedProviderwaiterstatemachine | AWS::StepFunctions::StateMachine | folded | provider-framework waiter; into corner-shop-WorkflowStack/SeedCatalog |
+| corner-shop-WorkflowStack | ShelfSummary | AWS::StepFunctions::StateMachine | mapped | state machine on the runner (1 states) |
 | corner-shop-WorkflowStack | WarmCache | Custom::WarmCache | mapped | deploy-time hook via warm-cache-fn |
 
 ## Totals by outcome
@@ -57,7 +58,7 @@
 | Outcome | Count |
 |---|---|
 | folded | 23 |
-| mapped | 22 |
+| mapped | 23 |
 | not-mapped | 4 |
 
 ## Totals by type
@@ -80,7 +81,7 @@
 | AWS::Lambda::Permission | 1 |
 | AWS::S3::Bucket | 1 |
 | AWS::SQS::Queue | 2 |
-| AWS::StepFunctions::StateMachine | 3 |
+| AWS::StepFunctions::StateMachine | 4 |
 | Custom::LegacyProvisioning | 1 |
 | Custom::S3BucketNotifications | 1 |
 | Custom::SeedCatalog | 1 |

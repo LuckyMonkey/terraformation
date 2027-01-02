@@ -371,6 +371,70 @@
     }
    }
   },
+  "ShelfSummary": {
+   "Type": "AWS::StepFunctions::StateMachine",
+   "Properties": {
+    "StateMachineName": "corner-shop-shelf-summary",
+    "StateMachineType": "EXPRESS",
+    "Definition": {
+     "StartAt": "EachShelf",
+     "States": {
+      "EachShelf": {
+       "Type": "Map",
+       "ItemsPath": "$.shelves",
+       "MaxConcurrency": 2,
+       "ItemSelector": {
+        "shelf.$": "$$.Map.Item.Value",
+        "index.$": "$$.Map.Item.Index"
+       },
+       "ItemProcessor": {
+        "StartAt": "Summarize",
+        "States": {
+         "Summarize": {
+          "Type": "Parallel",
+          "Branches": [
+           {
+            "StartAt": "Label",
+            "States": {
+             "Label": {
+              "Type": "Pass",
+              "Parameters": {
+               "label.$": "States.Format('{}: {}', $.index, $.shelf)"
+              },
+              "End": true
+             }
+            }
+           },
+           {
+            "StartAt": "Number",
+            "States": {
+             "Number": {
+              "Type": "Pass",
+              "Parameters": {
+               "position.$": "States.MathAdd($.index, 1)"
+              },
+              "End": true
+             }
+            }
+           }
+          ],
+          "ResultSelector": {
+           "label.$": "$[0].label",
+           "position.$": "$[1].position"
+          },
+          "End": true
+         }
+        }
+       },
+       "ResultSelector": {
+        "shelves.$": "$"
+       },
+       "End": true
+      }
+     }
+    }
+   }
+  },
   "NightlyReport": {
    "Type": "AWS::StepFunctions::StateMachine",
    "Properties": {

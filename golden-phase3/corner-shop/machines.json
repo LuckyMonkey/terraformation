@@ -96,6 +96,72 @@
         "Tell": "notify-fn"
       },
       "type": "STANDARD"
+    },
+    {
+      "arn": "arn:aws:states:eu-west-2:222222222222:stateMachine:corner-shop-shelf-summary",
+      "definition": {
+        "StartAt": "EachShelf",
+        "States": {
+          "EachShelf": {
+            "End": true,
+            "ItemProcessor": {
+              "StartAt": "Summarize",
+              "States": {
+                "Summarize": {
+                  "Branches": [
+                    {
+                      "StartAt": "Label",
+                      "States": {
+                        "Label": {
+                          "End": true,
+                          "Parameters": {
+                            "label.$": "States.Format('{}: {}', $.index, $.shelf)"
+                          },
+                          "Type": "Pass"
+                        }
+                      }
+                    },
+                    {
+                      "StartAt": "Number",
+                      "States": {
+                        "Number": {
+                          "End": true,
+                          "Parameters": {
+                            "position.$": "States.MathAdd($.index, 1)"
+                          },
+                          "Type": "Pass"
+                        }
+                      }
+                    }
+                  ],
+                  "End": true,
+                  "ResultSelector": {
+                    "label.$": "$[0].label",
+                    "position.$": "$[1].position"
+                  },
+                  "Type": "Parallel"
+                }
+              }
+            },
+            "ItemSelector": {
+              "index.$": "$$.Map.Item.Index",
+              "shelf.$": "$$.Map.Item.Value"
+            },
+            "ItemsPath": "$.shelves",
+            "MaxConcurrency": 2,
+            "ResultSelector": {
+              "shelves.$": "$"
+            },
+            "Type": "Map"
+          }
+        }
+      },
+      "logicalId": "ShelfSummary",
+      "machineName": "corner-shop-shelf-summary",
+      "name": "shelf-summary",
+      "stack": "corner-shop-WorkflowStack",
+      "tasks": {},
+      "type": "EXPRESS"
     }
   ]
 }
