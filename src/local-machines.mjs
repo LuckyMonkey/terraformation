@@ -7,7 +7,7 @@ const maximum = 256 * 1024;
 const fail = (code, message = code) => { throw Object.assign(Error(message), { code }); };
 
 // Executions live only for this run. The runner records state names, not AWS's complete event stream.
-export async function startMachines(machines, invoke) {
+export async function startMachines(machines, invoke, dynamodb, sqs) {
   const executions = new Map(), waits = new Set(), credentials = [{ accessKeyId: 'test-key', secretAccessKey: 'test-secret' }]; let stopped = false;
   const sleep = (ms, e) => new Promise((resolve, reject) => {
     if (stopped || e.status !== 'RUNNING') return reject(Error('stopped'));
@@ -38,7 +38,7 @@ export async function startMachines(machines, invoke) {
       const e = { executionArn: arn, stateMachineArn: m.arn, name, input, status: 'RUNNING', startDate: Date.now() / 1000, history: [] }; executions.set(arn, e);
       e.promise = (async () => {
         try {
-          const answer = await runMachine(m, data, { invoke: (...args) => { if (e.status !== 'RUNNING') throw Error('stopped'); return invoke(...args); }, sleep: ms => sleep(ms, e), execution: { id: e.executionArn, name: e.name, startTime: new Date(e.startDate * 1000).toISOString() }, onState: name => e.history.push(name) });
+          const answer = await runMachine(m, data, { dynamodb, sqs, invoke: (...args) => { if (e.status !== 'RUNNING') throw Error('stopped'); return invoke(...args); }, sleep: ms => sleep(ms, e), execution: { id: e.executionArn, name: e.name, startTime: new Date(e.startDate * 1000).toISOString() }, onState: name => e.history.push(name) });
           if (e.status !== 'RUNNING') return;
           e.history = answer.history; e.status = answer.status;
           if (answer.status === 'SUCCEEDED') {

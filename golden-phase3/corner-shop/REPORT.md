@@ -40,7 +40,7 @@
 | corner-shop-WorkflowStack | ChargeCard | AWS::Lambda::Function | mapped | Lambda workload charge-card |
 | corner-shop-WorkflowStack | FunctionRole | AWS::IAM::Role | folded | workload or platform target |
 | corner-shop-WorkflowStack | LegacyProvisioning | Custom::LegacyProvisioning | not-mapped | deploy-time hook: its ServiceToken is not a function in this assembly |
-| corner-shop-WorkflowStack | NightlyReport | AWS::StepFunctions::StateMachine | not-mapped | state machine: the runner cannot run it: service integration arn:aws:states:::dynamodb:putItem (Store) |
+| corner-shop-WorkflowStack | NightlyReport | AWS::StepFunctions::StateMachine | mapped | state machine on the runner (2 states) |
 | corner-shop-WorkflowStack | OrderFlow | AWS::StepFunctions::StateMachine | mapped | state machine on the runner (7 states) |
 | corner-shop-WorkflowStack | ReserveStock | AWS::Lambda::Function | mapped | Lambda workload reserve-stock |
 | corner-shop-WorkflowStack | SeedCatalog | Custom::SeedCatalog | mapped | deploy-time hook via seed-catalog-handler (polled via seed-catalog-check) |
@@ -58,8 +58,8 @@
 | Outcome | Count |
 |---|---|
 | folded | 23 |
-| mapped | 23 |
-| not-mapped | 4 |
+| mapped | 24 |
+| not-mapped | 3 |
 
 ## Totals by type
 

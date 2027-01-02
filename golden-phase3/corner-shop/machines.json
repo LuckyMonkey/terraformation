@@ -162,6 +162,60 @@
       "stack": "corner-shop-WorkflowStack",
       "tasks": {},
       "type": "EXPRESS"
+    },
+    {
+      "arn": "arn:aws:states:eu-west-2:222222222222:stateMachine:corner-shop-WorkflowStack-NightlyReport-7186caa9d13d",
+      "definition": {
+        "StartAt": "EachShelf",
+        "States": {
+          "EachShelf": {
+            "ItemsPath": "$.shelves",
+            "Iterator": {
+              "StartAt": "Count",
+              "States": {
+                "Count": {
+                  "End": true,
+                  "Resource": "arn:aws:lambda:eu-west-2:222222222222:function:corner-shop-WorkflowStack-ReserveStock-f333730f3b63",
+                  "Type": "Task"
+                }
+              }
+            },
+            "Next": "Store",
+            "ResultPath": "$.counts",
+            "Type": "Map"
+          },
+          "Store": {
+            "End": true,
+            "Parameters": {
+              "Item": {
+                "pk": {
+                  "S": "report"
+                },
+                "sk": {
+                  "S.$": "States.Format('night-{}', $.night)"
+                }
+              },
+              "TableName": "corner-shop-DataStack-OrdersTable-f7b3d24fe325"
+            },
+            "Resource": "arn:aws:states:::dynamodb:putItem",
+            "Type": "Task"
+          }
+        }
+      },
+      "logicalId": "NightlyReport",
+      "machineName": "corner-shop-WorkflowStack-NightlyReport-7186caa9d13d",
+      "name": "nightly-report",
+      "stack": "corner-shop-WorkflowStack",
+      "tasks": {
+        "EachShelf/ItemProcessor/Count": "reserve-stock",
+        "Store": {
+          "logicalId": "OrdersTable",
+          "operation": "putItem",
+          "stack": "corner-shop-DataStack",
+          "table": "corner-shop-DataStack-OrdersTable-f7b3d24fe325"
+        }
+      },
+      "type": "STANDARD"
     }
   ]
 }
