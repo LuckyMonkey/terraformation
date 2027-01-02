@@ -117,7 +117,7 @@ test('corner shop: a state machine is mapped when the runner has every state it 
   assert.deepEqual(machines[0].tasks, { Reserve: 'reserve-stock', Charge: 'charge-card', Tell: 'notify-fn' });
   assert.deepEqual(analyzeMachine(machines[0].definition).problems, []);
   assert.equal(JSON.parse(first['stacks.json']).stacks.flatMap(s => s.Outputs).find(o => o.OutputKey === 'OrderFlowArn').OutputValue, machines[0].arn);
-  assert.equal(report.find(r => r.logicalId === 'NightlyReport').detail, 'state machine: the runner cannot run it: intrinsic function in Store; service integration arn:aws:states:::dynamodb:putItem (Store)');
+  assert.equal(report.find(r => r.logicalId === 'NightlyReport').detail, 'state machine: the runner cannot run it: service integration arn:aws:states:::dynamodb:putItem (Store)');
 });
 
 test('analyzeMachine names what the runner does not have', () => {

@@ -5,6 +5,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { intrinsic } from './intrinsics.mjs';
 
 const LAMBDA_INVOKE = 'arn:aws:states:::lambda:invoke';
 const get = (data, path) => path === '$' ? data : path.slice(2).split('.').reduce((o, k) => o?.[k], data);
@@ -17,7 +18,7 @@ function set(data, path, value) {
 function parameters(template, input, context = {}) {
   if (Array.isArray(template)) return template.map(v => parameters(v, input, context));
   if (!template || typeof template !== 'object') return template;
-  return Object.fromEntries(Object.entries(template).map(([k, v]) => k.endsWith('.$') ? [k.slice(0, -2), get(v.startsWith('$$.') ? context : input, v.startsWith('$$.') ? v.slice(1) : v)] : [k, parameters(v, input, context)]));
+  return Object.fromEntries(Object.entries(template).map(([k, v]) => k.endsWith('.$') ? [k.slice(0, -2), v.startsWith('States.') ? intrinsic(v, input, context) : get(v.startsWith('$$.') ? context : input, v.startsWith('$$.') ? v.slice(1) : v)] : [k, parameters(v, input, context)]));
 }
 function holds(rule, input) {
   if (rule.And) return rule.And.every(r => holds(r, input));

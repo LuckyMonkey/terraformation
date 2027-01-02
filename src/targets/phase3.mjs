@@ -3,6 +3,7 @@
 // runner (runtime/state-machine-runner.mjs) implements every state it uses and every task calls a mapped workload.
 // Everything else keeps the outcome not-mapped, with the reason in plain words.
 import { kebab } from './fridge.mjs';
+import { intrinsic } from '../../runtime/intrinsics.mjs';
 
 const isCustom = type => type.startsWith('Custom::') || type === 'AWS::CloudFormation::CustomResource';
 const TOKEN = /\$\{tfm:([^}]+)\}/g;
@@ -28,7 +29,12 @@ export function analyzeMachine(definition) {
   const path = (value, where) => { if (value !== null && value !== undefined && !PATH.test(String(value))) problems.push(`path ${value} in ${where}`); };
   const parameters = (value, where, mapContext = false) => {
     for (const [k, v] of Object.entries(value ?? {})) {
-      if (k.endsWith('.$')) { if (String(v).startsWith('States.')) problems.push(`intrinsic function in ${where}`); else if (!(mapContext && (v === '$$.Map.Item.Index' || v === '$$.Map.Item.Value'))) path(v, where); }
+      if (k.endsWith('.$')) {
+        if (String(v).startsWith('States.')) {
+          try { intrinsic(v, null, { [Symbol.for('terraformation.intrinsic.validation')]: { map: mapContext } }); }
+          catch (error) { problems.push(`intrinsic function in ${where}: ${error.message}`); }
+        } else if (!(mapContext && (v === '$$.Map.Item.Index' || v === '$$.Map.Item.Value'))) path(v, where);
+      }
       else if (v && typeof v === 'object') parameters(v, where, mapContext);
     }
   };
