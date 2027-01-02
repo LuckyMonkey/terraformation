@@ -117,12 +117,12 @@ test('corner shop: a state machine is mapped when the runner has every state it 
   assert.deepEqual(machines[0].tasks, { Reserve: 'reserve-stock', Charge: 'charge-card', Tell: 'notify-fn' });
   assert.deepEqual(analyzeMachine(machines[0].definition).problems, []);
   assert.equal(JSON.parse(first['stacks.json']).stacks.flatMap(s => s.Outputs).find(o => o.OutputKey === 'OrderFlowArn').OutputValue, machines[0].arn);
-  assert.equal(report.find(r => r.logicalId === 'NightlyReport').detail, 'state machine: the runner cannot run it: Map state (EachShelf); intrinsic function in Store; service integration arn:aws:states:::dynamodb:putItem (Store)');
+  assert.equal(report.find(r => r.logicalId === 'NightlyReport').detail, 'state machine: the runner cannot run it: intrinsic function in Store; service integration arn:aws:states:::dynamodb:putItem (Store)');
 });
 
 test('analyzeMachine names what the runner does not have', () => {
   const problems = states => analyzeMachine({ StartAt: Object.keys(states)[0], States: states }).problems;
-  assert.deepEqual(problems({ A: { Type: 'Parallel', Branches: [], End: true } }), ['Parallel state (A)']);
+  assert.deepEqual(problems({ A: { Type: 'Parallel', Branches: [], End: true } }), ['invalid Branches on A']);
   assert.deepEqual(problems({ A: { Type: 'Task', Resource: 'arn:aws:lambda:eu-west-2:222222222222:function:f', ResultSelector: {}, HeartbeatSeconds: 3, End: true } }), ['ResultSelector on A', 'HeartbeatSeconds on A']);
   assert.deepEqual(problems({ A: { Type: 'Choice', Choices: [{ Variable: '$.a', StringMatches: 'x*', Next: 'A' }] } }), ['comparison StringMatches in A']);
   assert.deepEqual(problems({ A: { Type: 'Pass', InputPath: '$$.Execution.Id', ResultPath: '$.list[0]', End: true } }), ['path $$.Execution.Id in A', 'path $.list[0] in A']);
