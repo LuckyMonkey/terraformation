@@ -196,24 +196,30 @@ export function snsEndpoint(env) { return env.AWS_ENDPOINT_URL_SNS ?? env.AWS_EN
 
 // As a workload: POST /executions { "input": ... } runs the machine to its end and answers with the result.
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const machines = JSON.parse(fs.readFileSync(process.env.TFM_MACHINES ?? '/tfm/machines.json', 'utf8')).machines;
+  const machines = JSON.parse(process.env.TFM_MACHINES_JSON ?? fs.readFileSync(process.env.TFM_MACHINES ?? '/tfm/machines.json', 'utf8')).machines;
   const machine = machines.find(m => m.name === process.env.TFM_MACHINE) ?? (machines.length === 1 ? machines[0] : null);
   if (!machine) throw new Error(`machine ${process.env.TFM_MACHINE ?? '(TFM_MACHINE not set)'} is not in the plan`);
   const invoke = httpInvoke(process.env.TFM_WORKLOAD_URL);
   const { localAws } = await import('../src/local-aws.mjs');
+  const client = service => {
+    const endpoint = process.env[`AWS_ENDPOINT_URL_${service.toUpperCase()}`] ?? process.env.AWS_ENDPOINT_URL;
+    const host = endpoint && new URL(endpoint).hostname;
+    return localAws({ AWS_ENDPOINT_URL: endpoint, allowedEndpoints: host ? [host] : [], region: process.env.AWS_REGION, credentials: { accessKeyId: process.env.AWS_ACCESS_KEY_ID, secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY } });
+  };
   const dynamodb = async (target, input, options) => {
-    try { return await localAws({ AWS_ENDPOINT_URL: process.env.AWS_ENDPOINT_URL }).call('dynamodb', target.operation[0].toUpperCase() + target.operation.slice(1), input, options); }
+    try { return await client('dynamodb').call('dynamodb', target.operation[0].toUpperCase() + target.operation.slice(1), input, options); }
     catch (error) { throw failure(`DynamoDB.${error.code ?? 'RequestFailed'}`, error.message); }
   };
   const sqs = async (target, input, options) => {
-    try { return await localAws({ AWS_ENDPOINT_URL: process.env.AWS_ENDPOINT_URL }).call('sqs', 'SendMessage', input, options); }
+    try { return await client('sqs').call('sqs', 'SendMessage', input, options); }
     catch (error) { throw failure(`SQS.${error.code ?? 'RequestFailed'}`, error.message); }
   };
   const sns = async (target, input, options) => {
-    try { return await localAws({ AWS_ENDPOINT_URL: snsEndpoint(process.env) }).call('sns', 'Publish', input, options); }
+    try { return await client('sns').call('sns', 'Publish', input, options); }
     catch (error) { throw failure(`SNS.${error.code ?? 'RequestFailed'}`, error.message); }
   };
   http.createServer((request, response) => {
+    if (request.method === 'GET' && request.url === '/healthz') { response.writeHead(200); response.end('ok'); return; }
     if (request.method !== 'POST' || request.url !== '/executions') { response.writeHead(404); response.end(); return; }
     let text = ''; request.setEncoding('utf8'); request.on('data', c => { text += c; });
     request.on('end', async () => {

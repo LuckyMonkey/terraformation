@@ -1,0 +1,19 @@
+{
+  "apiVersion": "v1",
+  "kind": "Service",
+  "metadata": {
+    "name": "sfn-order-flow-531ad456"
+  },
+  "spec": {
+    "ports": [
+      {
+        "name": "http",
+        "port": 8080,
+        "protocol": "TCP"
+      }
+    ],
+    "selector": {
+      "app": "sfn-order-flow-531ad456"
+    }
+  }
+}

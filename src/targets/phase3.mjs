@@ -5,6 +5,7 @@
 import { kebab } from './fridge.mjs';
 import { intrinsic, parsePath } from '../../runtime/intrinsics.mjs';
 import { planTopics } from './topics.mjs';
+import { createHash } from 'node:crypto';
 
 const isCustom = type => type.startsWith('Custom::') || type === 'AWS::CloudFormation::CustomResource';
 const TOKEN = /\$\{tfm:([^}]+)\}/g;
@@ -95,7 +96,7 @@ export function analyzeMachine(definition) {
   return { tasks, problems: [...new Set(problems)] };
 }
 
-export function phase3(plan, record) {
+export function phase3(plan, record, options = {}) {
   const { assembly, resolver } = plan;
   const items = assembly.stacks.flatMap(stack => Object.entries(stack.template.Resources ?? {}).map(([id, r]) => ({ stack, id, r })));
   const key = i => `${i.stack.name}/${i.id}`;
@@ -150,6 +151,7 @@ export function phase3(plan, record) {
 
   plan.machines = [];
   for (const i of items.filter(i => i.r.Type === 'AWS::StepFunctions::StateMachine')) {
+    if (i.r.Condition && !resolver.condition(i.r.Condition, resolver.ctx(i.stack, i.id))) { outcome(i, 'not-mapped', 'state machine switched off by its condition'); continue; }
     const p = record.fill(raw(i));
     let text = typeof p.DefinitionString === 'string' ? p.DefinitionString : p.Definition && typeof p.Definition === 'object' ? JSON.stringify(p.Definition) : null, definition = null;
     for (const [name, value] of Object.entries(p.DefinitionSubstitutions ?? {})) text = text?.replaceAll('${' + name + '}', String(value));
@@ -188,5 +190,25 @@ export function phase3(plan, record) {
     plan.machines.push({ name: kebab(i.id), stack: i.stack.name, logicalId: i.id, arn: r.Attributes.Arn, machineName: r.Attributes.Name, type: p.StateMachineType ?? 'STANDARD', definition, tasks: workloads });
     outcome(i, 'mapped', `state machine on the runner (${Object.keys(definition.States).length} states)`);
   }
-  planTopics(plan, record);
+  planTopics(plan, record, options);
+  for (const machine of plan.machines) {
+    const i = byKey.get(`${machine.stack}/${machine.logicalId}`);
+    const rules = items.filter(x => x.r.Type === 'AWS::Events::Rule' && (record.fill(raw(x)).Targets ?? []).some(t => t.Arn === machine.arn));
+    const callers = items.filter(x => x.r.Type === 'AWS::Lambda::Function' && JSON.stringify(record.fill(raw(x).Environment?.Variables ?? {})).includes(machine.arn));
+    const note = [`state machine workload sfn-${kebab(i.id).slice(0, 50).replace(/-+$/, '')}-${createHash('sha256').update(key(i)).digest('hex').slice(0, 8)}`];
+    if (rules.length) note.push(`EventBridge rules ${rules.map(x => `${x.stack.name}/${x.id}`).join(', ')} start it only in a local run`);
+    if (callers.length) note.push(`functions ${callers.map(x => `${x.stack.name}/${x.id}`).join(', ')} referring to it can use the Step Functions SDK only in a local run`);
+    else note.push('Step Functions SDK starts are available only in a local run');
+    outcome(i, 'mapped', note.join('; '));
+    if (options.deploy === false) continue;
+    const name = note[0].slice('state machine workload '.length), region = String(i.stack.environment ?? '').split('/')[3] || 'us-east-1';
+    const environment = { TFM_MACHINES_JSON: JSON.stringify({ machines: [machine] }), AWS_REGION: region, ...machine.environment };
+    const tasks = Object.values(machine.tasks), secret = `${name}-auth`;
+    for (const [service, endpoint] of [['dynamodb', `https://dynamodb.${region}.amazonaws.com`], ['sqs', `https://sqs.${region}.amazonaws.com`], ['sns', `https://sns.${region}.amazonaws.com`]]) {
+      if (tasks.some(t => t && typeof t === 'object' && (t.service ?? 'dynamodb') === service)) environment[`AWS_ENDPOINT_URL_${service.toUpperCase()}`] ??= record.fill(endpoint);
+    }
+    const unavailable = Object.entries(environment).filter(([key, value]) => key.startsWith('AWS_ENDPOINT_URL_') && /(^|\.)amazonaws\.com(?:[/:]|$)/.test(value)).map(([key]) => key.replace('AWS_ENDPOINT_URL_', ''));
+    if (unavailable.length) row(i).detail += `; ${unavailable.join(', ')} tasks need a non-AWS endpoint mapping`;
+    plan.workloads.push({ name, stack: machine.stack, logicalId: machine.logicalId, kind: 'state-machine', image: 'fridge-node:24', command: ['node', '/tfm/state-machine-runner.mjs'], environment, ...(tasks.some(t => t && typeof t === 'object') ? { secretEnv: { AWS_ACCESS_KEY_ID: { name: secret, key: 'access-key-id' }, AWS_SECRET_ACCESS_KEY: { name: secret, key: 'secret-access-key' } } } : {}), service: { ports: [{ name: 'http', port: 8080, protocol: 'TCP' }] }, volumes: [], scaleToZero: false });
+  }
 }

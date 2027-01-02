@@ -153,3 +153,36 @@ module "ws-socket-api-2c0c4dae" {
   service = jsondecode(file("workloads/ws-socket-api-2c0c4dae.svc.json"))
   volumes = jsondecode(file("workloads/ws-socket-api-2c0c4dae.deploy.json")).spec.template.spec.volumes
 }
+
+module "sfn-order-flow-531ad456" {
+  source = "../../modules/fridge-app"
+  name = "sfn-order-flow-531ad456"
+  namespace = var.namespace
+  environment = var.environment
+  image = "fridge-node:24"
+  deployment = jsondecode(file("workloads/sfn-order-flow-531ad456.deploy.json"))
+  service = jsondecode(file("workloads/sfn-order-flow-531ad456.svc.json"))
+  volumes = jsondecode(file("workloads/sfn-order-flow-531ad456.deploy.json")).spec.template.spec.volumes
+}
+
+module "sfn-shelf-summary-5366e157" {
+  source = "../../modules/fridge-app"
+  name = "sfn-shelf-summary-5366e157"
+  namespace = var.namespace
+  environment = var.environment
+  image = "fridge-node:24"
+  deployment = jsondecode(file("workloads/sfn-shelf-summary-5366e157.deploy.json"))
+  service = jsondecode(file("workloads/sfn-shelf-summary-5366e157.svc.json"))
+  volumes = jsondecode(file("workloads/sfn-shelf-summary-5366e157.deploy.json")).spec.template.spec.volumes
+}
+
+module "sfn-nightly-report-7186caa9" {
+  source = "../../modules/fridge-app"
+  name = "sfn-nightly-report-7186caa9"
+  namespace = var.namespace
+  environment = var.environment
+  image = "fridge-node:24"
+  deployment = jsondecode(file("workloads/sfn-nightly-report-7186caa9.deploy.json"))
+  service = jsondecode(file("workloads/sfn-nightly-report-7186caa9.svc.json"))
+  volumes = jsondecode(file("workloads/sfn-nightly-report-7186caa9.deploy.json")).spec.template.spec.volumes
+}

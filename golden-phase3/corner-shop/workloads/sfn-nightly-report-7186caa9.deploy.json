@@ -1,0 +1,69 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "labels": {
+      "app": "sfn-nightly-report-7186caa9"
+    },
+    "name": "sfn-nightly-report-7186caa9"
+  },
+  "spec": {
+    "replicas": 1,
+    "selector": {
+      "matchLabels": {
+        "app": "sfn-nightly-report-7186caa9"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "sfn-nightly-report-7186caa9"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "command": [
+              "node",
+              "/tfm/state-machine-runner.mjs"
+            ],
+            "env": [
+              {
+                "name": "AWS_ACCESS_KEY_ID",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "key": "access-key-id",
+                    "name": "sfn-nightly-report-7186caa9-auth"
+                  }
+                }
+              },
+              {
+                "name": "AWS_ENDPOINT_URL_DYNAMODB",
+                "value": "https://dynamodb.eu-west-2.amazonaws.com"
+              },
+              {
+                "name": "AWS_REGION",
+                "value": "eu-west-2"
+              },
+              {
+                "name": "AWS_SECRET_ACCESS_KEY",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "key": "secret-access-key",
+                    "name": "sfn-nightly-report-7186caa9-auth"
+                  }
+                }
+              },
+              {
+                "name": "TFM_MACHINES_JSON",
+                "value": "{\"machines\":[{\"name\":\"nightly-report\",\"stack\":\"corner-shop-WorkflowStack\",\"logicalId\":\"NightlyReport\",\"arn\":\"arn:aws:states:eu-west-2:222222222222:stateMachine:corner-shop-WorkflowStack-NightlyReport-7186caa9d13d\",\"machineName\":\"corner-shop-WorkflowStack-NightlyReport-7186caa9d13d\",\"type\":\"STANDARD\",\"definition\":{\"StartAt\":\"EachShelf\",\"States\":{\"EachShelf\":{\"Type\":\"Map\",\"ItemsPath\":\"$.shelves\",\"Iterator\":{\"StartAt\":\"Count\",\"States\":{\"Count\":{\"Type\":\"Task\",\"Resource\":\"arn:aws:lambda:eu-west-2:222222222222:function:corner-shop-WorkflowStack-ReserveStock-f333730f3b63\",\"End\":true}}},\"ResultPath\":\"$.counts\",\"Next\":\"Store\"},\"Store\":{\"Type\":\"Task\",\"Resource\":\"arn:aws:states:::dynamodb:putItem\",\"Parameters\":{\"TableName\":\"corner-shop-DataStack-OrdersTable-f7b3d24fe325\",\"Item\":{\"pk\":{\"S\":\"report\"},\"sk\":{\"S.$\":\"States.Format('night-{}', $.night)\"}}},\"End\":true}}},\"tasks\":{\"EachShelf/ItemProcessor/Count\":\"reserve-stock\",\"Store\":{\"operation\":\"putItem\",\"table\":\"corner-shop-DataStack-OrdersTable-f7b3d24fe325\",\"stack\":\"corner-shop-DataStack\",\"logicalId\":\"OrdersTable\"}}}]}"
+              }
+            ],
+            "image": "fridge-node:24",
+            "name": "sfn-nightly-report-7186caa9"
+          }
+        ]
+      }
+    }
+  }
+}

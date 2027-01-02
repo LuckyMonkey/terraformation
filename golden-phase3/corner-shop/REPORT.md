@@ -40,8 +40,8 @@
 | corner-shop-WorkflowStack | ChargeCard | AWS::Lambda::Function | mapped | Lambda workload charge-card |
 | corner-shop-WorkflowStack | FunctionRole | AWS::IAM::Role | folded | workload or platform target |
 | corner-shop-WorkflowStack | LegacyProvisioning | Custom::LegacyProvisioning | not-mapped | deploy-time hook: its ServiceToken is not a function in this assembly |
-| corner-shop-WorkflowStack | NightlyReport | AWS::StepFunctions::StateMachine | mapped | state machine on the runner (2 states) |
-| corner-shop-WorkflowStack | OrderFlow | AWS::StepFunctions::StateMachine | mapped | state machine on the runner (7 states) |
+| corner-shop-WorkflowStack | NightlyReport | AWS::StepFunctions::StateMachine | mapped | state machine workload sfn-nightly-report-7186caa9; Step Functions SDK starts are available only in a local run; DYNAMODB tasks need a non-AWS endpoint mapping |
+| corner-shop-WorkflowStack | OrderFlow | AWS::StepFunctions::StateMachine | mapped | state machine workload sfn-order-flow-531ad456; Step Functions SDK starts are available only in a local run |
 | corner-shop-WorkflowStack | ReserveStock | AWS::Lambda::Function | mapped | Lambda workload reserve-stock |
 | corner-shop-WorkflowStack | SeedCatalog | Custom::SeedCatalog | mapped | deploy-time hook via seed-catalog-handler (polled via seed-catalog-check) |
 | corner-shop-WorkflowStack | SeedCatalogCheck | AWS::Lambda::Function | mapped | Lambda workload seed-catalog-check |
@@ -50,7 +50,7 @@
 | corner-shop-WorkflowStack | SeedProviderframeworkonEvent | AWS::Lambda::Function | folded | custom resource handler; into corner-shop-WorkflowStack/SeedCatalog |
 | corner-shop-WorkflowStack | SeedProviderframeworkonTimeout | AWS::Lambda::Function | folded | custom resource handler; into corner-shop-WorkflowStack/SeedCatalog |
 | corner-shop-WorkflowStack | SeedProviderwaiterstatemachine | AWS::StepFunctions::StateMachine | folded | provider-framework waiter; into corner-shop-WorkflowStack/SeedCatalog |
-| corner-shop-WorkflowStack | ShelfSummary | AWS::StepFunctions::StateMachine | mapped | state machine on the runner (1 states) |
+| corner-shop-WorkflowStack | ShelfSummary | AWS::StepFunctions::StateMachine | mapped | state machine workload sfn-shelf-summary-5366e157; Step Functions SDK starts are available only in a local run |
 | corner-shop-WorkflowStack | WarmCache | Custom::WarmCache | mapped | deploy-time hook via warm-cache-fn |
 
 ## Totals by outcome

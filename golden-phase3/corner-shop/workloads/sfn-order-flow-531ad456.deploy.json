@@ -1,0 +1,47 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "labels": {
+      "app": "sfn-order-flow-531ad456"
+    },
+    "name": "sfn-order-flow-531ad456"
+  },
+  "spec": {
+    "replicas": 1,
+    "selector": {
+      "matchLabels": {
+        "app": "sfn-order-flow-531ad456"
+      }
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "sfn-order-flow-531ad456"
+        }
+      },
+      "spec": {
+        "containers": [
+          {
+            "command": [
+              "node",
+              "/tfm/state-machine-runner.mjs"
+            ],
+            "env": [
+              {
+                "name": "AWS_REGION",
+                "value": "eu-west-2"
+              },
+              {
+                "name": "TFM_MACHINES_JSON",
+                "value": "{\"machines\":[{\"name\":\"order-flow\",\"stack\":\"corner-shop-WorkflowStack\",\"logicalId\":\"OrderFlow\",\"arn\":\"arn:aws:states:eu-west-2:222222222222:stateMachine:corner-shop-order-flow\",\"machineName\":\"corner-shop-order-flow\",\"type\":\"STANDARD\",\"definition\":{\"Comment\":\"Take an order: reserve stock, charge the card, tell the till\",\"StartAt\":\"Reserve\",\"States\":{\"Reserve\":{\"Type\":\"Task\",\"Resource\":\"arn:aws:lambda:eu-west-2:222222222222:function:corner-shop-WorkflowStack-ReserveStock-f333730f3b63\",\"ResultPath\":\"$.reservation\",\"Retry\":[{\"ErrorEquals\":[\"OutOfReach\"],\"IntervalSeconds\":2,\"MaxAttempts\":2,\"BackoffRate\":2}],\"Catch\":[{\"ErrorEquals\":[\"States.ALL\"],\"ResultPath\":\"$.failure\",\"Next\":\"Rejected\"}],\"Next\":\"InStock\"},\"InStock\":{\"Type\":\"Choice\",\"Choices\":[{\"And\":[{\"Variable\":\"$.reservation.reserved\",\"BooleanEquals\":true},{\"Variable\":\"$.total\",\"NumericGreaterThan\":0}],\"Next\":\"Settle\"}],\"Default\":\"Rejected\"},\"Settle\":{\"Type\":\"Wait\",\"Seconds\":1,\"Next\":\"Charge\"},\"Charge\":{\"Type\":\"Task\",\"Resource\":\"arn:aws:states:::lambda:invoke\",\"Parameters\":{\"FunctionName\":\"arn:aws:lambda:eu-west-2:222222222222:function:corner-shop-WorkflowStack-ChargeCard-65e7b72da3a1\",\"Payload\":{\"order.$\":\"$.orderId\",\"amount.$\":\"$.total\",\"currency\":\"GBP\"}},\"ResultPath\":\"$.charge\",\"Next\":\"Tell\"},\"Tell\":{\"Type\":\"Task\",\"Resource\":\"arn:aws:lambda:eu-west-2:222222222222:function:corner-shop-RealtimeStack-NotifyFn-ee8bb4f8d635\",\"InputPath\":\"$.charge.Payload\",\"ResultPath\":null,\"Next\":\"Done\"},\"Done\":{\"Type\":\"Succeed\"},\"Rejected\":{\"Type\":\"Fail\",\"Error\":\"OrderRejected\",\"Cause\":\"stock or payment\"}}},\"tasks\":{\"Reserve\":\"reserve-stock\",\"Charge\":\"charge-card\",\"Tell\":\"notify-fn\"}}]}"
+              }
+            ],
+            "image": "fridge-node:24",
+            "name": "sfn-order-flow-531ad456"
+          }
+        ]
+      }
+    }
+  }
+}
