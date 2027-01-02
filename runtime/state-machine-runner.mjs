@@ -51,6 +51,8 @@ function holds(rule, input, context) {
   if ('NumericLessThanEquals' in rule) return v <= rule.NumericLessThanEquals;
   throw failure('States.Runtime', 'a Choice rule uses a comparison this runner does not have');
 }
+// Step Functions sends a message given as data as its JSON text.
+const messageText = input => (input?.MessageBody === undefined || typeof input.MessageBody === 'string' ? input : { ...input, MessageBody: JSON.stringify(input.MessageBody) });
 const failure = (name, message) => Object.assign(new Error(message), { name });
 const matches = (list, error) => (list ?? []).some(e => e === error.name || (e === 'States.ALL' && !['States.Runtime', 'States.DataLimitExceeded'].includes(error.name)) || (e === 'States.TaskFailed' && !['States.Timeout', 'States.Runtime', 'States.DataLimitExceeded'].includes(error.name)));
 const MAX_DATA = 256 * 1024, MAX_DEPTH = 32, MAX_HISTORY = 25000;
@@ -125,7 +127,7 @@ export async function runMachine(machine, input = {}, { invoke, dynamodb, sqs, s
         if (state.Type === 'Task') {
           const wrapped = state.Resource === LAMBDA_INVOKE;
           const target = machine.tasks[prefix + name];
-          const answer = await deadline(state.TimeoutSeconds, signal, taskSignal => wait(typeof target === 'object' ? (target.service === 'sqs' ? sqs : dynamodb)(target, effective, { signal: taskSignal }) : invoke(target, wrapped ? effective.Payload ?? {} : effective, { timeoutSeconds: state.TimeoutSeconds, signal: taskSignal }), taskSignal));
+          const answer = await deadline(state.TimeoutSeconds, signal, taskSignal => wait(typeof target === 'object' ? (target.service === 'sqs' ? sqs(target, messageText(effective), { signal: taskSignal }) : dynamodb(target, effective, { signal: taskSignal })) : invoke(target, wrapped ? effective.Payload ?? {} : effective, { timeoutSeconds: state.TimeoutSeconds, signal: taskSignal }), taskSignal));
           return wrapped ? { StatusCode: 200, Payload: answer } : answer;
         }
         if (state.Type === 'Parallel' || state.Type === 'Map') {

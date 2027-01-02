@@ -170,6 +170,8 @@ test('SQS tasks use mapped queue URLs, preserve responses and handle service err
     assert.deepEqual(requests[0], { QueueUrl: 'http://localhost/actual-queue', MessageBody: 'retry', MessageGroupId: 'group', MessageAttributes: { kind: { DataType: 'String', StringValue: 'order' } } });
     const caught = await execute('fail');
     assert.equal(JSON.parse(caught.output).Error, 'SQS.QueueDoesNotExist');
+    assert.equal((await execute({ order: 7 })).status, 'SUCCEEDED');
+    assert.equal(requests.at(-1).MessageBody, '{"order":7}');
   } finally { await running?.close(); await new Promise(resolve => server.close(resolve)); await fs.rm(dir, { recursive: true, force: true }); }
 });
 
