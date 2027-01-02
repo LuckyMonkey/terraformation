@@ -80,7 +80,7 @@ export function analyzeMachine(definition) {
       if (resource.includes('.waitForTaskToken')) { tasks[key] = null; problems.push(`callback task (${key}): waitForTaskToken is not supported`); }
       else if (/^arn:[^:]+:states:[^:]*:[^:]*:activity:/.test(resource)) { tasks[key] = null; problems.push(`activity task (${key}) is not supported`); }
       else if (resource === 'arn:aws:states:::sqs:sendMessage') { tasks[key] = { service: 'sqs', operation: 'sendMessage', queue: Object.hasOwn(state.Parameters ?? {}, 'QueueUrl.$') ? null : state.Parameters?.QueueUrl }; }
-      else if (resource === 'arn:aws:states:::sns:publish') { tasks[key] = null; problems.push(`SNS publish task (${key}): no topic adapter in the plan`); }
+      else if (resource === 'arn:aws:states:::sns:publish') { tasks[key] = { service: 'sns', operation: 'publish', topic: Object.hasOwn(state.Parameters ?? {}, 'TopicArn.$') ? null : state.Parameters?.TopicArn }; }
       else if (DYNAMODB.test(resource)) { tasks[key] = { operation: DYNAMODB.exec(resource)[1], table: Object.hasOwn(state.Parameters ?? {}, 'TableName.$') ? null : state.Parameters?.TableName }; }
       else if (resource === LAMBDA_INVOKE) {
         tasks[key] = LAMBDA_ARN.exec(String(state.Parameters?.FunctionName ?? ''))?.[0] ?? null;
@@ -166,6 +166,12 @@ export function phase3(plan, record) {
           const queue = plan.queues.find(q => q.url === arn.queue);
           if (queue) workloads[state] = { ...arn, stack: queue.stack, logicalId: queue.logicalId };
           else problems.push(`SQS task ${state} does not name a mapped queue`);
+          continue;
+        }
+        if (arn.service === 'sns') {
+          const topic = items.find(t => t.r.Type === 'AWS::SNS::Topic' && rec(t).PhysicalResourceId === arn.topic);
+          if (topic) workloads[state] = { ...arn, stack: topic.stack.name, logicalId: topic.id };
+          else problems.push(`SNS task ${state} does not name a known static topic`);
           continue;
         }
         const table = plan.tables.find(t => t.name === arn.table);

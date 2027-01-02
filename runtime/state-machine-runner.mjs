@@ -1,6 +1,6 @@
 // A small state-machine runner for the machines Terraformation maps (machines.json), including Parallel and inline Map.
 // Data paths support reference paths, with Retry and Catch on Task, Parallel and Map.
-// A Task calls a Lambda workload, a mapped DynamoDB table or a mapped SQS queue. Terraformation maps a machine only when it stays inside
+// A Task calls a Lambda workload, a mapped DynamoDB table or a mapped SQS queue or known SNS topic. Terraformation maps a machine only when it stays inside
 // this list, so nothing here guesses.
 import http from 'node:http';
 import fs from 'node:fs';
@@ -52,7 +52,7 @@ function holds(rule, input, context) {
   throw failure('States.Runtime', 'a Choice rule uses a comparison this runner does not have');
 }
 // Step Functions sends a message given as data as its JSON text.
-const messageText = input => (input?.MessageBody === undefined || typeof input.MessageBody === 'string' ? input : { ...input, MessageBody: JSON.stringify(input.MessageBody) });
+const messageText = (input, field) => (input?.[field] === undefined || typeof input[field] === 'string' ? input : { ...input, [field]: JSON.stringify(input[field]) });
 const failure = (name, message) => Object.assign(new Error(message), { name });
 const matches = (list, error) => (list ?? []).some(e => e === error.name || (e === 'States.ALL' && !['States.Runtime', 'States.DataLimitExceeded'].includes(error.name)) || (e === 'States.TaskFailed' && !['States.Timeout', 'States.Runtime', 'States.DataLimitExceeded'].includes(error.name)));
 const MAX_DATA = 256 * 1024, MAX_DEPTH = 32, MAX_HISTORY = 25000;
@@ -67,7 +67,7 @@ function checkSize(value) {
 // name is the error type. Returns { status, output | error + cause, history }.
 // A limit of 40 matches the maximum concurrency of an inline Map.
 const MAX_CONCURRENCY = 40;
-export async function runMachine(machine, input = {}, { invoke, dynamodb, sqs, sleep = (ms, signal) => new Promise(resolve => { let timer; const done = () => { clearTimeout(timer); signal?.removeEventListener('abort', done); resolve(); }; const next = () => { if (signal?.aborted || ms <= 0) return done(); const delay = Math.min(ms, 2147483647); ms -= delay; timer = setTimeout(next, delay); }; signal?.addEventListener('abort', done, { once: true }); next(); }), maxTransitions = 1000, maxHistory = MAX_HISTORY, onState = () => {}, execution = {} } = {}) {
+export async function runMachine(machine, input = {}, { invoke, dynamodb, sqs, sns, sleep = (ms, signal) => new Promise(resolve => { let timer; const done = () => { clearTimeout(timer); signal?.removeEventListener('abort', done); resolve(); }; const next = () => { if (signal?.aborted || ms <= 0) return done(); const delay = Math.min(ms, 2147483647); ms -= delay; timer = setTimeout(next, delay); }; signal?.addEventListener('abort', done, { once: true }); next(); }), maxTransitions = 1000, maxHistory = MAX_HISTORY, onState = () => {}, execution = {} } = {}) {
   const history = []; let transitions = 0;
   const id = execution.id ?? randomUUID(), startTime = execution.startTime ?? new Date().toISOString();
   const baseContext = { Execution: { Id: id, Input: structuredClone(input), StartTime: startTime, Name: execution.name ?? id }, StateMachine: { Id: machine.arn ?? machine.name ?? 'local', Name: machine.machineName ?? machine.name ?? 'local' } };
@@ -127,7 +127,7 @@ export async function runMachine(machine, input = {}, { invoke, dynamodb, sqs, s
         if (state.Type === 'Task') {
           const wrapped = state.Resource === LAMBDA_INVOKE;
           const target = machine.tasks[prefix + name];
-          const answer = await deadline(state.TimeoutSeconds, signal, taskSignal => wait(typeof target === 'object' ? (target.service === 'sqs' ? sqs(target, messageText(effective), { signal: taskSignal }) : dynamodb(target, effective, { signal: taskSignal })) : invoke(target, wrapped ? effective.Payload ?? {} : effective, { timeoutSeconds: state.TimeoutSeconds, signal: taskSignal }), taskSignal));
+          const answer = await deadline(state.TimeoutSeconds, signal, taskSignal => wait(typeof target === 'object' ? (target.service === 'sqs' ? sqs(target, messageText(effective, 'MessageBody'), { signal: taskSignal }) : target.service === 'sns' ? sns(target, messageText(effective, 'Message'), { signal: taskSignal }) : dynamodb(target, effective, { signal: taskSignal })) : invoke(target, wrapped ? effective.Payload ?? {} : effective, { timeoutSeconds: state.TimeoutSeconds, signal: taskSignal }), taskSignal));
           return wrapped ? { StatusCode: 200, Payload: answer } : answer;
         }
         if (state.Type === 'Parallel' || state.Type === 'Map') {
@@ -207,11 +207,15 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     try { return await localAws({ AWS_ENDPOINT_URL: process.env.AWS_ENDPOINT_URL }).call('sqs', 'SendMessage', input, options); }
     catch (error) { throw failure(`SQS.${error.code ?? 'RequestFailed'}`, error.message); }
   };
+  const sns = async (target, input, options) => {
+    try { return await localAws({ AWS_ENDPOINT_URL: process.env.AWS_ENDPOINT_URL }).call('sns', 'Publish', input, options); }
+    catch (error) { throw failure(`SNS.${error.code ?? 'RequestFailed'}`, error.message); }
+  };
   http.createServer((request, response) => {
     if (request.method !== 'POST' || request.url !== '/executions') { response.writeHead(404); response.end(); return; }
     let text = ''; request.setEncoding('utf8'); request.on('data', c => { text += c; });
     request.on('end', async () => {
-      try { const result = await runMachine(machine, text ? JSON.parse(text).input ?? {} : {}, { invoke, dynamodb, sqs }); response.writeHead(200, { 'content-type': 'application/json' }); response.end(JSON.stringify(result)); }
+      try { const result = await runMachine(machine, text ? JSON.parse(text).input ?? {} : {}, { invoke, dynamodb, sqs, sns }); response.writeHead(200, { 'content-type': 'application/json' }); response.end(JSON.stringify(result)); }
       catch (error) { response.writeHead(500, { 'content-type': 'application/json' }); response.end(JSON.stringify({ error: error.message })); }
     });
   }).listen(Number(process.env.PORT ?? 8080), '0.0.0.0', () => console.log(`state-machine runner for ${machine.name} listening`));
