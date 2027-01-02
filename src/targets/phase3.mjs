@@ -4,6 +4,7 @@
 // Everything else keeps the outcome not-mapped, with the reason in plain words.
 import { kebab } from './fridge.mjs';
 import { intrinsic, parsePath } from '../../runtime/intrinsics.mjs';
+import { planTopics } from './topics.mjs';
 
 const isCustom = type => type.startsWith('Custom::') || type === 'AWS::CloudFormation::CustomResource';
 const TOKEN = /\$\{tfm:([^}]+)\}/g;
@@ -187,4 +188,5 @@ export function phase3(plan, record) {
     plan.machines.push({ name: kebab(i.id), stack: i.stack.name, logicalId: i.id, arn: r.Attributes.Arn, machineName: r.Attributes.Name, type: p.StateMachineType ?? 'STANDARD', definition, tasks: workloads });
     outcome(i, 'mapped', `state machine on the runner (${Object.keys(definition.States).length} states)`);
   }
+  planTopics(plan, record);
 }
