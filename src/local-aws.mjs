@@ -6,7 +6,7 @@ const mac = (key, data) => createHmac('sha256', key).update(data).digest();
 const esc = s => encodeURIComponent(s).replace(/[!'()*]/g, c => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
 
 // The local keys, over every header given.
-function authorization(method, url, headers, body, service, stamp, region = 'us-east-1', credentials = { accessKeyId: 'test-key', secretAccessKey: 'test-secret' }) {
+export function authorization(method, url, headers, body, service, stamp, region = 'us-east-1', credentials = { accessKeyId: 'test-key', secretAccessKey: 'test-secret' }) {
   const day = stamp.slice(0, 8), names = Object.keys(headers).sort(), canonicalHeaders = names.map(k => `${k}:${headers[k]}\n`).join('');
   const request = [method, url.pathname, '', canonicalHeaders, names.join(';'), hash(body)].join('\n'), scope = `${day}/${region}/${service}/aws4_request`;
   const key = mac(mac(mac(mac(`AWS4${credentials.secretAccessKey}`, day), region), service), 'aws4_request');

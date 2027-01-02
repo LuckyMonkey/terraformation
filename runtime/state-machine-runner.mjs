@@ -2,7 +2,6 @@
 // Data paths support reference paths, with Retry and Catch on Task, Parallel and Map.
 // A Task calls a Lambda workload, a mapped DynamoDB table or a mapped SQS queue or known SNS topic. Terraformation maps a machine only when it stays inside
 // this list, so nothing here guesses.
-import http from 'node:http';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { intrinsic, parsePath, pathValue } from './intrinsics.mjs';
@@ -67,7 +66,7 @@ function checkSize(value) {
 // name is the error type. Returns { status, output | error + cause, history }.
 // A limit of 40 matches the maximum concurrency of an inline Map.
 const MAX_CONCURRENCY = 40;
-export async function runMachine(machine, input = {}, { invoke, dynamodb, sqs, sns, sleep = (ms, signal) => new Promise(resolve => { let timer; const done = () => { clearTimeout(timer); signal?.removeEventListener('abort', done); resolve(); }; const next = () => { if (signal?.aborted || ms <= 0) return done(); const delay = Math.min(ms, 2147483647); ms -= delay; timer = setTimeout(next, delay); }; signal?.addEventListener('abort', done, { once: true }); next(); }), maxTransitions = 1000, maxHistory = MAX_HISTORY, onState = () => {}, execution = {} } = {}) {
+export async function runMachine(machine, input = {}, { invoke, dynamodb, sqs, sns, sleep = (ms, signal) => new Promise(resolve => { let timer; const done = () => { clearTimeout(timer); signal?.removeEventListener('abort', done); resolve(); }; const next = () => { if (signal?.aborted || ms <= 0) return done(); const delay = Math.min(ms, 2147483647); ms -= delay; timer = setTimeout(next, delay); }; signal?.addEventListener('abort', done, { once: true }); next(); }), maxTransitions = 1000, maxHistory = MAX_HISTORY, onState = () => {}, execution = {}, signal = new AbortController().signal } = {}) {
   const history = []; let transitions = 0;
   const id = execution.id ?? randomUUID(), startTime = execution.startTime ?? new Date().toISOString();
   const baseContext = { Execution: { Id: id, Input: structuredClone(input), StartTime: startTime, Name: execution.name ?? id }, StateMachine: { Id: machine.arn ?? machine.name ?? 'local', Name: machine.machineName ?? machine.name ?? 'local' } };
@@ -176,7 +175,7 @@ export async function runMachine(machine, input = {}, { invoke, dynamodb, sqs, s
       name = state.Next;
     }
   }
-  try { checkSize(input); return { status: 'SUCCEEDED', output: await deadline(machine.definition.TimeoutSeconds, new AbortController().signal, signal => graph(machine.definition, input, '', signal)), history }; }
+  try { checkSize(input); return { status: 'SUCCEEDED', output: await deadline(machine.definition.TimeoutSeconds, signal, signal => graph(machine.definition, input, '', signal)), history }; }
   catch (error) { return { status: 'FAILED', error: error.name, cause: error.message, history }; }
 }
 
@@ -194,37 +193,39 @@ export function httpInvoke(template = 'http://{workload}:8080/invoke') {
 
 export function snsEndpoint(env) { return env.AWS_ENDPOINT_URL_SNS ?? env.AWS_ENDPOINT_URL; }
 
-// As a workload: POST /executions { "input": ... } runs the machine to its end and answers with the result.
+// As a workload: answers signed Step Functions requests. There is no way to start a machine without a signature.
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const machines = JSON.parse(process.env.TFM_MACHINES_JSON ?? fs.readFileSync(process.env.TFM_MACHINES ?? '/tfm/machines.json', 'utf8')).machines;
-  const machine = machines.find(m => m.name === process.env.TFM_MACHINE) ?? (machines.length === 1 ? machines[0] : null);
+  const machine = machines.find(m => process.env.TFM_MACHINE_ARN ? m.arn === process.env.TFM_MACHINE_ARN : m.name === process.env.TFM_MACHINE) ?? (!process.env.TFM_MACHINE_ARN && !process.env.TFM_MACHINE ? machines[0] : null);
   if (!machine) throw new Error(`machine ${process.env.TFM_MACHINE ?? '(TFM_MACHINE not set)'} is not in the plan`);
   const invoke = httpInvoke(process.env.TFM_WORKLOAD_URL);
   const { localAws } = await import('../src/local-aws.mjs');
-  const client = service => {
-    const endpoint = process.env[`AWS_ENDPOINT_URL_${service.toUpperCase()}`] ?? process.env.AWS_ENDPOINT_URL;
+  const client = (service, machine) => {
+    const endpoint = machine?.environment?.[`AWS_ENDPOINT_URL_${service.toUpperCase()}`] ?? process.env[`AWS_ENDPOINT_URL_${service.toUpperCase()}`] ?? process.env.AWS_ENDPOINT_URL;
     const host = endpoint && new URL(endpoint).hostname;
     return localAws({ AWS_ENDPOINT_URL: endpoint, allowedEndpoints: host ? [host] : [], region: process.env.AWS_REGION, credentials: { accessKeyId: process.env.AWS_ACCESS_KEY_ID, secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY } });
   };
-  const dynamodb = async (target, input, options) => {
-    try { return await client('dynamodb').call('dynamodb', target.operation[0].toUpperCase() + target.operation.slice(1), input, options); }
+  const dynamodb = async (target, input, options, machine) => {
+    try { return await client('dynamodb', machine).call('dynamodb', target.operation[0].toUpperCase() + target.operation.slice(1), input, options); }
     catch (error) { throw failure(`DynamoDB.${error.code ?? 'RequestFailed'}`, error.message); }
   };
-  const sqs = async (target, input, options) => {
-    try { return await client('sqs').call('sqs', 'SendMessage', input, options); }
+  const sqs = async (target, input, options, machine) => {
+    try { return await client('sqs', machine).call('sqs', 'SendMessage', input, options); }
     catch (error) { throw failure(`SQS.${error.code ?? 'RequestFailed'}`, error.message); }
   };
-  const sns = async (target, input, options) => {
-    try { return await client('sns').call('sns', 'Publish', input, options); }
+  const sns = async (target, input, options, machine) => {
+    try { return await client('sns', machine).call('sns', 'Publish', input, options); }
     catch (error) { throw failure(`SNS.${error.code ?? 'RequestFailed'}`, error.message); }
   };
-  http.createServer((request, response) => {
-    if (request.method === 'GET' && request.url === '/healthz') { response.writeHead(200); response.end('ok'); return; }
-    if (request.method !== 'POST' || request.url !== '/executions') { response.writeHead(404); response.end(); return; }
-    let text = ''; request.setEncoding('utf8'); request.on('data', c => { text += c; });
-    request.on('end', async () => {
-      try { const result = await runMachine(machine, text ? JSON.parse(text).input ?? {} : {}, { invoke, dynamodb, sqs, sns }); response.writeHead(200, { 'content-type': 'application/json' }); response.end(JSON.stringify(result)); }
-      catch (error) { response.writeHead(500, { 'content-type': 'application/json' }); response.end(JSON.stringify({ error: error.message })); }
-    });
-  }).listen(Number(process.env.PORT ?? 8080), '0.0.0.0', () => console.log(`state-machine runner for ${machine.name} listening`));
+  const { startMachines } = await import('../src/local-machines.mjs');
+  const credentials = process.env.TFM_MACHINE_CREDENTIALS_FILE ? JSON.parse(fs.readFileSync(process.env.TFM_MACHINE_CREDENTIALS_FILE, 'utf8')) : { accessKeyId: process.env.AWS_ACCESS_KEY_ID, secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY, region: process.env.AWS_REGION };
+  if (!credentials.accessKeyId || !credentials.secretAccessKey || !credentials.region) throw Error('machine credentials and region are required');
+  const service = await startMachines(machines, invoke, dynamodb, sqs, sns, { runMachine, credentials: [credentials], host: '0.0.0.0', port: Number(process.env.PORT ?? 8080) });
+  console.log(`state-machine runner for ${machine.name} listening on ${service.server.address().port}`);
+  process.once('SIGTERM', async () => {
+    service.server.close(); service.server.closeIdleConnections();
+    await service.drain(Number(process.env.TFM_MACHINE_SHUTDOWN_MS ?? 30000));
+    service.server.closeAllConnections();
+    process.exit(0);
+  });
 }
