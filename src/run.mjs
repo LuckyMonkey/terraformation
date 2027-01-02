@@ -18,7 +18,7 @@ import { provision, provisionable } from './provision.mjs';
 import { startTriggers } from './triggers.mjs';
 import { startMachines } from './local-machines.mjs';
 import { startTopics } from './local-topics.mjs';
-import { checkFilter } from './topics.mjs';
+import { readFilter } from './topics.mjs';
 import { readRule, startBus, startClocks } from './schedules.mjs';
 import { localAws } from './local-aws.mjs';
 import { startLambda } from './local-lambda.mjs';
@@ -301,8 +301,8 @@ export async function runLocal(assembly, config = {}, { signal, seat } = {}) {
         if (!topic) { refuse('subscription topic is unavailable'); continue; }
         if (!['sqs', 'lambda'].includes(p.Protocol)) { refuse(`SNS ${p.Protocol ?? 'unknown'} subscription protocol is not supported locally`); continue; }
         if (p.FilterPolicyScope && p.FilterPolicyScope !== 'MessageAttributes') { refuse('SNS filters on the message body are not supported locally'); continue; }
-        let filter = p.FilterPolicy;
-        try { if (typeof filter === 'string') filter = JSON.parse(filter); if (filter && checkFilter(filter).length) throw Error(); } catch { refuse('invalid SNS filter policy'); continue; }
+        const { filter, reason } = readFilter(p.FilterPolicy);
+        if (reason) { refuse(reason); continue; }
         const fn = [...workloads.values()].find(w => w.localAsset && (p.Endpoint === w.functionName || p.Endpoint === w.name || p.Endpoint?.endsWith(`:function:${w.functionName}`)));
         const queueItem = items.find(x => x.resource.Type === 'AWS::SQS::Queue' && (fill(`\${tfm:${x.name}.Arn}`) === p.Endpoint));
         const queue = queueItem && (provisioned.get(queueItem.name)?.QueueUrl ?? given.get(queueItem.name));

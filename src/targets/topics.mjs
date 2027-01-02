@@ -1,14 +1,15 @@
-import { checkFilter } from '../topics.mjs';
+import { readFilter } from '../topics.mjs';
 
 // A description for local use, not a platform adapter.
 export function planTopics(plan, record) {
   const items = plan.assembly.stacks.flatMap(stack => Object.entries(stack.template.Resources ?? {}).map(([id, r]) => ({ stack, id, r })));
-  const all = type => items.filter(i => i.r.Type === type);
-  const key = i => `${i.stack.name}/${i.id}`;
+  const on = i => !i.r.Condition || plan.resolver.condition(i.r.Condition, plan.resolver.ctx(i.stack, i.id));
+  const all = type => items.filter(i => i.r.Type === type && on(i));
   const props = i => record.fill(plan.resolver.resolve(i.r.Properties ?? {}, plan.resolver.ctx(i.stack, i.id)));
   const rec = i => record.stacks.find(s => s.StackName === (i.stack.properties.stackName ?? i.stack.name)).Resources.find(r => r.LogicalResourceId === i.id);
   const row = i => plan.rows.find(r => r.stack === i.stack.name && r.logicalId === i.id);
   const set = (i, detail) => Object.assign(row(i), { outcome: 'not-mapped', detail });
+  for (const i of items) if (/^AWS::SNS::(Topic|Subscription|TopicPolicy)$/.test(i.r.Type) && !on(i)) set(i, 'switched off by its condition');
   const topics = all('AWS::SNS::Topic');
   const descriptions = topics.map(i => {
     const p = props(i), arn = rec(i).PhysicalResourceId;
@@ -25,8 +26,7 @@ export function planTopics(plan, record) {
     else if (!['sqs', 'lambda'].includes(p.Protocol)) reason = `SNS ${p.Protocol ?? 'unknown'} subscription protocol is not supported locally`;
     else if (p.FilterPolicyScope && p.FilterPolicyScope !== 'MessageAttributes') reason = 'SNS filters on the message body are not supported locally';
     else {
-      try { if (typeof filter === 'string') filter = JSON.parse(filter); if (filter !== null && checkFilter(filter).length) throw Error(); }
-      catch { reason = 'invalid SNS filter policy'; }
+      const read = readFilter(filter); reason = read.reason; if (!reason) filter = read.filter;
       if (!reason && p.Protocol === 'sqs') {
         const queue = plan.queues.find(q => q.arn === p.Endpoint);
         if (queue) target = { stack: queue.stack, logicalId: queue.logicalId, queue: queue.name };

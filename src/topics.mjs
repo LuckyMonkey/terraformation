@@ -34,6 +34,13 @@ export function checkFilter(policy) {
   if (combinations > 150) reasons.push('filter policy exceeds 150 combinations');
   return reasons;
 }
+// Reads a FilterPolicy as a template gives it (data or JSON text): { filter } or { reason }.
+export function readFilter(given) {
+  let filter = given ?? null;
+  if (typeof filter === 'string') { try { filter = JSON.parse(filter); } catch { return { reason: 'the SNS filter policy is not valid JSON' }; } }
+  const reasons = filter === null ? [] : checkFilter(filter);
+  return reasons.length ? { reason: `SNS filter policy not supported (${reasons.join(', ')})` } : { filter };
+}
 function attributeValues(attribute) {
   if (!object(attribute)) return null;
   const type = attribute.Type ?? attribute.DataType;

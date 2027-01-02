@@ -21,6 +21,9 @@ test('topic plans describe local subscriptions and report each limitation withou
     r.Missing = { Type: 'AWS::SNS::Subscription', Properties: { TopicArn: { Ref: 'Topic' }, Protocol: 'sqs', Endpoint: 'unknown' } };
     r.Orphan = { Type: 'AWS::SNS::Subscription', Properties: { TopicArn: 'unknown', Protocol: 'sqs', Endpoint: att('Queue') } };
     r.Fifo = { Type: 'AWS::SNS::Topic', Properties: { FifoTopic: true } };
+    stack.Conditions = { Never: { 'Fn::Equals': ['a', 'b'] } };
+    r.Off = { Type: 'AWS::SNS::Topic', Condition: 'Never', Properties: { TopicName: 'off' } };
+    r.OffSub = { Type: 'AWS::SNS::Subscription', Condition: 'Never', Properties: { TopicArn: { Ref: 'Off' }, Protocol: 'lambda', Endpoint: att('Function') } };
     r.Policy = { Type: 'AWS::SNS::TopicPolicy', Properties: { Topics: [{ Ref: 'Topic' }], PolicyDocument: {} } };
     stack.Outputs = { TopicArn: { Value: { Ref: 'Topic' } }, TopicName: { Value: { 'Fn::GetAtt': ['Topic', 'TopicName'] } } };
     await fs.writeFile(file, JSON.stringify(stack));
@@ -28,12 +31,13 @@ test('topic plans describe local subscriptions and report each limitation withou
     const read = (name, file) => fs.readFile(path.join(dir, name, file), 'utf8');
     assert.equal(await read('one', 'topics.json'), await read('two', 'topics.json'));
     const { topics } = JSON.parse(await read('one', 'topics.json')), topic = topics.find(t => t.logicalId === 'Topic');
+    assert.ok(!topics.some(t => t.logicalId === 'Off'), 'a topic its condition switches off is not described');
     assert.equal(topic.name, 'events'); assert.match(topic.arn, /:events$/);
     assert.equal(topic.subscriptions.find(s => s.inline).target.workload, 'function');
     const sub = topic.subscriptions.find(s => s.logicalId === 'Sub');
     assert.equal(sub.target.queue, 'work'); assert.deepEqual(sub.filter, { kind: ['order'] }); assert.equal(sub.raw, true);
     const report = await read('one', 'REPORT.md');
-    for (const [id, reason] of [['Email', 'protocol'], ['BadFilter', 'invalid SNS filter'], ['Body', 'message body'], ['Missing', 'target is not mapped'], ['Orphan', 'not in the assembly'], ['Fifo', 'FIFO'], ['Policy', 'not enforced locally']]) assert.match(report, new RegExp(`\\| ${id} \\|[^\\n]*${reason}`));
+    for (const [id, reason] of [['Email', 'protocol'], ['BadFilter', 'filter policy not supported .kind: unsupported operator unknown'], ['Body', 'message body'], ['Missing', 'target is not mapped'], ['Orphan', 'not in the assembly'], ['Fifo', 'FIFO'], ['Off', 'switched off by its condition'], ['OffSub', 'switched off by its condition'], ['Policy', 'not enforced locally']]) assert.match(report, new RegExp(`\\| ${id} \\|[^\\n]*${reason}`));
     assert.match(report, /\| Sub \|[^\n]*not-mapped \| available in the local run; not yet deployed/);
     const deployment = JSON.parse(await read('one', 'workloads/function.deploy.json'));
     const env = Object.fromEntries(deployment.spec.template.spec.containers[0].env.map(e => [e.name, e.value]));
