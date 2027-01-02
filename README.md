@@ -148,3 +148,11 @@ events that functions send with `PutEvents`. See [SCHEDULES](docs/SCHEDULES.md).
 other, and the filters of queue and stream mappings work: [INVOKE](docs/INVOKE.md).
 
 Local distribution support is experimental and incomplete; see [SITES](docs/SITES.md).
+
+### Deploying the topic service
+
+`runtime/topic-service.mjs` runs the mapped standard topics in a plan's `topics.json`. Run it with Node 22 or 24, with the repository's `runtime` and `src` directories available, and mount the plan file at `/tfm/topics.json` or set `TFM_TOPICS` to its path. The plan describes the service's topics and targets; it does not create a platform deployment for this service. Configure a deployment and point publishers' `AWS_ENDPOINT_URL_SNS` at it. FIFO topics and subscriptions marked with a reason in the plan are not served. Topic policies are not enforced.
+
+Set `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_REGION`, or mount a JSON file containing `accessKeyId`, `secretAccessKey`, and `region` and set `TFM_TOPIC_CREDENTIALS_FILE` to its path. The same credentials sign SQS requests. Set `AWS_ENDPOINT_URL_SQS` (or `AWS_ENDPOINT_URL`) to the SQS-compatible service; queue URLs are formed from this endpoint and the account and queue name in the subscription ARN. Set `TFM_WORKLOAD_URL` to the Lambda invocation URL template, defaulting to `http://{workload}:8080/invoke`. `PORT` defaults to 8080. `/healthz` reports readiness without authentication.
+
+Accepted messages and pending deliveries live **only in memory** and are lost on restart. The service accepts at most 1,000 pending subscription deliveries by default; set `TFM_TOPIC_MAX_PENDING` to change the limit. Requests that would exceed it receive `Throttled`. Failed deliveries are attempted four times with growing delays. On SIGTERM the service stops accepting requests and drains deliveries for up to 30 seconds; `TFM_TOPIC_SHUTDOWN_MS` changes that limit. Deliveries still running at the deadline are abandoned. No message contents or credentials are included in delivery failure logs.
