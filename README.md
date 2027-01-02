@@ -25,6 +25,7 @@ cdk synth ──▶ cdk.out/ (manifest.json + *.template.json)
                    ├─▶ out/<deployment>/main.tf        Terraform root for the platform
                    ├─▶ out/<deployment>/workloads/*.json  one spec per workload
                    ├─▶ out/<deployment>/adapters.json, router.json, hooks.json, machines.json, stacks.json
+                   ├─▶ out/<deployment>/topics.json     topic descriptions when topics are present
                    └─▶ out/<deployment>/REPORT.md      every resource, and what became of it
 ```
 
@@ -65,6 +66,7 @@ module that takes a Deployment and a Service, Keycloak for identity, and plain c
 | `AWS::ApiGatewayV2::*` WebSocket API | a WebSocket gateway workload and a SigV4 or secret-protected management API | 5 |
 | `AWS::CloudFront::*` (distribution, functions, key-value store, policies) | experimental local static sites; see [local site limitations](docs/SITES.md) | 2 |
 | `AWS::SQS::Queue` (+ policy, redrive) | a queue on the platform's Redis-compatible adapter | 2 |
+| `AWS::SNS::Topic`, `Subscription`, inline subscriptions and `TopicPolicy` | described for local use; not deployed because there is no platform topic adapter | — |
 | `AWS::DynamoDB::Table` / `GlobalTable` | a DynamoDB-compatible adapter table description | 2 |
 | `Custom::S3BucketNotifications` / `Custom::S3AutoDeleteObjects` | storage notifications / development no-op | 2 |
 | `AWS::StepFunctions::StateMachine` | a machine on the small runner (`runtime/state-machine-runner.mjs`) when it uses only Pass, Task (Lambda, optimized DynamoDB getItem, putItem, updateItem and deleteItem, SQS sendMessage and SNS publish on known static resources), Choice, Wait, Succeed, Fail, Parallel and inline Map; otherwise not mapped, with what is missing | 3 |
@@ -106,7 +108,7 @@ single JSON line. Stop it with Ctrl-C or SIGTERM. With `--watch`, a change of th
 assembly (say, from `cdk watch` or a new `cdk synth`) starts a second run beside the first, and the same addresses lead to
 it once it works; if it does not start, the old one goes on. See `docs/WATCH.md`. `--config file.json` accepts a JSON object such as
 `{"AWS_ENDPOINT_URL":"http://127.0.0.1:4566","ports":{"local-api":8080}}`; omitted ports are chosen by the OS.
-The endpoint is passed to functions, but Terraformation does not create or emulate AWS services. Service-use reports
+The endpoint is passed to functions; the local run also provides selected service endpoints described below. Service-use reports
 identify their environment, IAM policy, and SDK bundle signals; they are heuristic. Function code and dependencies
 must already be present in `asset.<hash>` folders. Assets are checked and copied for each run; supported Node versions
 restrict child filesystem reads to those copies. This is not a security boundary for untrusted code. This command is experimental:

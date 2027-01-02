@@ -107,6 +107,7 @@ export async function writePlan(plan, outDir, deploymentName = 'default', option
   }
   if (plan.hooks) await fs.writeFile(path.join(root, 'hooks.json'), dump({ hooks: plan.hooks }));
   if (plan.machines) await fs.writeFile(path.join(root, 'machines.json'), dump({ machines: plan.machines }));
+  if (plan.topics?.length) await fs.writeFile(path.join(root, 'topics.json'), dump({ topics: plan.topics }));
   await fs.writeFile(path.join(root, 'secrets.json'), dump({ secrets: plan.secrets ?? [] }));
   if (options.record) await fs.writeFile(path.join(root, 'stacks.json'), dump(options.record));
   await fs.writeFile(path.join(root, 'REPORT.md'), report(plan));
