@@ -47,7 +47,7 @@ test('unsupported query language, activities, callbacks and service integrations
     [{ StartAt: 'A', States: { A: { Type: 'Succeed', QueryLanguage: 'JSONata' } } }, /JSONata query language on A/],
     [machine({ Type: 'Task', Resource: 'arn:aws:states:us-east-1:000000000000:activity:work', End: true }).definition, /activity task/],
     [machine({ Type: 'Task', Resource: 'arn:aws:states:::lambda:invoke.waitForTaskToken', End: true }).definition, /callback task.*waitForTaskToken/],
-    [machine({ Type: 'Task', Resource: 'arn:aws:states:::sns:publish', End: true }).definition, /SNS publish task.*no topic adapter/],
+    [machine({ Type: 'Task', Resource: 'arn:aws:states:::sns:publish.waitForTaskToken', End: true }).definition, /callback task.*waitForTaskToken/],
   ];
   for (const [definition, reason] of cases) assert.match(analyzeMachine(definition).problems.join('; '), reason);
 });

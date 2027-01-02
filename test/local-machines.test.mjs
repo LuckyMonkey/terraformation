@@ -160,7 +160,7 @@ test('SQS tasks use mapped queue URLs, preserve responses and handle service err
     await fs.writeFile(file, JSON.stringify(stack));
     running = await runLocal(await readAssembly(dir), { AWS_ENDPOINT_URL: `http://127.0.0.1:${server.address().port}`, values: { 'Local/Queue': 'http://localhost/actual-queue' } });
     for (const id of ['Dynamic', 'Unknown']) assert.ok(running.result.unavailable.some(x => x.resource === `Local/${id}` && x.reason.includes('does not name a mapped queue')));
-    assert.ok(running.result.unavailable.some(x => x.resource === 'Local/Topic' && x.reason.includes('SNS publish task') && x.reason.includes('no topic adapter')));
+    assert.ok(running.result.unavailable.some(x => x.resource === 'Local/Topic' && x.reason.includes('does not name a known static topic')));
     const url = running.result.addresses.find(x => x.resource === 'StepFunctions').address;
     const execute = async body => (await call(url, 'StartSyncExecution', { stateMachineArn: 'arn:aws:states:us-east-1:111111111111:stateMachine:sqs', input: JSON.stringify({ body }) })).body;
     const result = await execute('retry');
@@ -190,5 +190,63 @@ test('SQS task sends to the URL returned by local queue provisioning', async () 
     assert.equal(result.body.status, 'SUCCEEDED');
     assert.equal(JSON.parse(result.body.output).MessageId, '1');
     assert.equal(fake.queues.get('machine-work').messages[0].Body, 'hello');
+  } finally { await running?.close(); await new Promise(resolve => fake.server.close(resolve)); await fs.rm(dir, { recursive: true, force: true }); }
+});
+
+test('SNS publish uses known topics, sends JSON message data, and handles service responses and errors', async () => {
+  const requests = []; let failures = 0, running;
+  const server = http.createServer(async (req, res) => {
+    const chunks = []; for await (const chunk of req) chunks.push(chunk);
+    const body = Buffer.concat(chunks);
+    assert.ok(signedRequest(req, body, { accessKeyId: 'test-key', secretAccessKey: 'test-secret', region: 'us-east-1' }, 'sns'));
+    const input = Object.fromEntries(new URLSearchParams(body.toString())); requests.push(input);
+    if (input.Message === 'retry' && failures++ === 0) { res.statusCode = 400; return res.end('<ErrorResponse><Error><Code>Throttled</Code></Error></ErrorResponse>'); }
+    if (input.Message === 'fail') { res.statusCode = 400; return res.end('<ErrorResponse><Error><Code>NotFound</Code></Error></ErrorResponse>'); }
+    res.end('<PublishResponse><PublishResult><MessageId>id&amp;1</MessageId><SequenceNumber>42</SequenceNumber></PublishResult></PublishResponse>');
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'tfm-sns-machine-'));
+  try {
+    await fs.cp('fixtures/local', dir, { recursive: true });
+    const file = path.join(dir, 'stack.json'), stack = JSON.parse(await fs.readFile(file));
+    stack.Resources.Topic = { Type: 'AWS::SNS::Topic', Properties: { TopicName: 'events' } };
+    const publish = { Type: 'Task', Resource: 'arn:aws:states:::sns:publish', Parameters: { TopicArn: { Ref: 'Topic' }, 'Message.$': '$.message', Subject: 'orders', MessageAttributes: { kind: { DataType: 'String', StringValue: 'order' } } }, Retry: [{ ErrorEquals: ['SNS.Throttled'], IntervalSeconds: 0, MaxAttempts: 1 }], Catch: [{ ErrorEquals: ['SNS.NotFound'], Next: 'Caught' }], ResultSelector: { 'id.$': '$.MessageId', 'sequence.$': '$.SequenceNumber' }, ResultPath: '$.published', End: true };
+    const machine = state => ({ Type: 'AWS::StepFunctions::StateMachine', Properties: { StateMachineName: 'sns', StateMachineType: 'EXPRESS', Definition: { StartAt: 'Publish', States: { Publish: state, Caught: { Type: 'Pass', End: true } } } } });
+    stack.Resources.Machine = machine(publish);
+    stack.Resources.Dynamic = machine({ ...publish, Parameters: { 'TopicArn.$': '$.topic', Message: 'x' } });
+    stack.Resources.Unknown = machine({ ...publish, Parameters: { TopicArn: 'arn:aws:sns:us-east-1:111111111111:unknown', Message: 'x' } });
+    await fs.writeFile(file, JSON.stringify(stack));
+    running = await runLocal(await readAssembly(dir), { AWS_ENDPOINT_URL: `http://127.0.0.1:${server.address().port}`, values: { 'Local/Topic': 'arn:aws:sns:us-east-1:000000000000:actual' } });
+    for (const id of ['Dynamic', 'Unknown']) assert.ok(running.result.unavailable.some(x => x.resource === `Local/${id}` && x.reason.includes('does not name a known static topic')));
+    const url = running.result.addresses.find(x => x.resource === 'StepFunctions').address;
+    const execute = async message => (await call(url, 'StartSyncExecution', { stateMachineArn: 'arn:aws:states:us-east-1:111111111111:stateMachine:sns', input: JSON.stringify({ message }) })).body;
+    const result = await execute('retry');
+    assert.equal(result.status, 'SUCCEEDED');
+    assert.deepEqual(JSON.parse(result.output), { message: 'retry', published: { id: 'id&1', sequence: '42' } });
+    assert.equal(requests.length, 2);
+    assert.deepEqual(requests[0], { Action: 'Publish', Version: '2010-03-31', TopicArn: 'arn:aws:sns:us-east-1:000000000000:actual', Message: 'retry', Subject: 'orders', 'MessageAttributes.entry.1.Name': 'kind', 'MessageAttributes.entry.1.Value.DataType': 'String', 'MessageAttributes.entry.1.Value.StringValue': 'order' });
+    assert.equal(JSON.parse((await execute('fail')).output).Error, 'SNS.NotFound');
+    assert.equal((await execute({ order: 7 })).status, 'SUCCEEDED');
+    assert.equal(requests.at(-1).Message, '{"order":7}');
+  } finally { await running?.close(); await new Promise(resolve => server.close(resolve)); await fs.rm(dir, { recursive: true, force: true }); }
+});
+
+test('SNS task publishes to the ARN returned by local topic provisioning', async () => {
+  const { standin } = await import('./standin.mjs');
+  const fake = await standin(), dir = await fs.mkdtemp(path.join(os.tmpdir(), 'tfm-sns-provision-')); let running;
+  try {
+    await fs.cp('fixtures/local', dir, { recursive: true });
+    const file = path.join(dir, 'stack.json'), stack = JSON.parse(await fs.readFile(file));
+    stack.Resources.Topic = { Type: 'AWS::SNS::Topic', Properties: { TopicName: 'machine-events' } };
+    stack.Resources.Queue = { Type: 'AWS::SQS::Queue', Properties: { QueueName: 'machine-subscriber' } };
+    stack.Resources.Sub = { Type: 'AWS::SNS::Subscription', Properties: { TopicArn: { Ref: 'Topic' }, Protocol: 'sqs', Endpoint: { 'Fn::GetAtt': ['Queue', 'Arn'] }, RawMessageDelivery: true } };
+    stack.Resources.Machine = { Type: 'AWS::StepFunctions::StateMachine', Properties: { StateMachineName: 'provisioned-sns', StateMachineType: 'EXPRESS', Definition: { StartAt: 'Publish', States: { Publish: { Type: 'Task', Resource: 'arn:aws:states:::sns:publish', Parameters: { TopicArn: { Ref: 'Topic' }, Message: { hello: 'world' } }, End: true } } } } };
+    await fs.writeFile(file, JSON.stringify(stack));
+    running = await runLocal(await readAssembly(dir), { provision: true, AWS_ENDPOINT_URL: fake.url });
+    const url = running.result.addresses.find(x => x.resource === 'StepFunctions').address;
+    const result = await call(url, 'StartSyncExecution', { stateMachineArn: 'arn:aws:states:us-east-1:111111111111:stateMachine:provisioned-sns', input: '{}' });
+    assert.equal(result.body.status, 'SUCCEEDED');
+    assert.equal(JSON.parse(result.body.output).MessageId, 'published');
+    assert.equal(fake.queues.get('machine-subscriber').messages[0].Body, '{"hello":"world"}');
   } finally { await running?.close(); await new Promise(resolve => fake.server.close(resolve)); await fs.rm(dir, { recursive: true, force: true }); }
 });

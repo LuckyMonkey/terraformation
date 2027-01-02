@@ -11,10 +11,10 @@ import { Resolver, NO_VALUE } from './resolve.mjs';
 const hash = (s, n = 12) => createHash('sha256').update(s).digest('hex').slice(0, n);
 const TOKEN = /\$\{tfm:([^}]+)\}/g;
 const LIMITS = { 'AWS::S3::Bucket': 63, 'AWS::SQS::Queue': 80, 'AWS::Lambda::Function': 64, 'AWS::IAM::Role': 64,
-  'AWS::DynamoDB::Table': 255, 'AWS::DynamoDB::GlobalTable': 255, 'AWS::Logs::LogGroup': 512, 'AWS::StepFunctions::StateMachine': 80 };
+  'AWS::DynamoDB::Table': 255, 'AWS::DynamoDB::GlobalTable': 255, 'AWS::Logs::LogGroup': 512, 'AWS::StepFunctions::StateMachine': 80, 'AWS::SNS::Topic': 256 };
 const NAME_PROPERTY = { 'AWS::S3::Bucket': 'BucketName', 'AWS::SQS::Queue': 'QueueName', 'AWS::Lambda::Function': 'FunctionName',
   'AWS::IAM::Role': 'RoleName', 'AWS::DynamoDB::Table': 'TableName', 'AWS::DynamoDB::GlobalTable': 'TableName',
-  'AWS::Logs::LogGroup': 'LogGroupName', 'AWS::Cognito::UserPool': 'UserPoolName', 'AWS::StepFunctions::StateMachine': 'StateMachineName', 'AWS::Events::EventBus': 'Name' };
+  'AWS::Logs::LogGroup': 'LogGroupName', 'AWS::Cognito::UserPool': 'UserPoolName', 'AWS::StepFunctions::StateMachine': 'StateMachineName', 'AWS::Events::EventBus': 'Name', 'AWS::SNS::Topic': 'TopicName' };
 
 function stackEnv(stack) {
   const [account, region] = String(stack.environment ?? '').replace(/^aws:\/\//, '').split('/');
@@ -60,13 +60,14 @@ export function deploymentRecord(assembly, options = {}) {
       const ctx = resolver.ctx(stack, id, `Resources.${id}.Properties`);
       const given = NAME_PROPERTY[type] && props[NAME_PROPERTY[type]] !== undefined ? resolver.resolve(props[NAME_PROPERTY[type]], ctx) : undefined;
       const explicit = typeof given === 'string' && !given.includes('${tfm:') ? given : undefined;
-      const fifo = type === 'AWS::SQS::Queue' && props.FifoQueue === true;
+      const fifo = (type === 'AWS::SQS::Queue' && props.FifoQueue === true) || (type === 'AWS::SNS::Topic' && props.FifoTopic === true);
       let ref = explicit ?? generatedName(stack, id, type, fifo), attrs = {};
       if (type === 'AWS::S3::Bucket') attrs = { Arn: `arn:aws:s3:::${ref}`, DomainName: `${ref}.s3.amazonaws.com`,
         RegionalDomainName: `${ref}.s3.${region}.amazonaws.com`, DualStackDomainName: `${ref}.s3.dualstack.${region}.amazonaws.com`,
         WebsiteURL: `http://${ref}.s3-website-${region}.amazonaws.com` };
       else if (type === 'AWS::SQS::Queue') { const name = ref; ref = `https://sqs.${region}.amazonaws.com/${account}/${name}`;
         attrs = { Arn: `arn:aws:sqs:${region}:${account}:${name}`, QueueName: name, QueueUrl: ref }; }
+      else if (type === 'AWS::SNS::Topic') { const name = ref; ref = `arn:aws:sns:${region}:${account}:${name}`; attrs = { TopicName: name }; }
       else if (type === 'AWS::Lambda::Function') attrs = { Arn: `arn:aws:lambda:${region}:${account}:function:${ref}` };
       else if (type === 'AWS::IAM::Role') attrs = { Arn: `arn:aws:iam::${account}:role/${ref}`, RoleId: 'AROA' + hash(ref, 17).toUpperCase() };
       else if (type === 'AWS::Logs::LogGroup') attrs = { Arn: `arn:aws:logs:${region}:${account}:log-group:${ref}:*` };

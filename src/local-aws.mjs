@@ -30,7 +30,16 @@ export function localAws(config) {
     const url = new URL(endpoint); url.pathname = endpoint.pathname.replace(/\/$/, '') + (s3 ? '/' + esc(input.Bucket) + (operation === 'GetObject' ? '/' + input.Key.split('/').map(esc).join('/') : '') : '/') || '/';
     const method = s3 ? (operation === 'HeadBucket' ? 'HEAD' : operation === 'GetObject' ? 'GET' : 'PUT') : 'POST';
     const sns = service === 'sns';
-    const body = s3 ? '' : sns ? new URLSearchParams({ Action: operation, Version: '2010-03-31', ...input }).toString() : JSON.stringify(input);
+    const snsInput = { ...input };
+    if (sns && operation === 'Publish' && snsInput.MessageAttributes) {
+      for (const [i, [name, value]] of Object.entries(Object.entries(snsInput.MessageAttributes))) {
+        const prefix = `MessageAttributes.entry.${Number(i) + 1}`;
+        snsInput[`${prefix}.Name`] = name;
+        for (const [key, item] of Object.entries(value)) snsInput[`${prefix}.Value.${key}`] = item;
+      }
+      delete snsInput.MessageAttributes;
+    }
+    const body = s3 ? '' : sns ? new URLSearchParams({ Action: operation, Version: '2010-03-31', ...snsInput }).toString() : JSON.stringify(input);
     const stamp = now();
     const target = service === 'dynamodb' ? `DynamoDB_20120810.${operation}` : service === 'streams.dynamodb' ? `DynamoDBStreams_20120810.${operation}` : service === 'sqs' ? `AmazonSQS.${operation}` : service === 'secretsmanager' ? `secretsmanager.${operation}` : service === 'cognito-idp' ? `AWSCognitoIdentityProviderService.${operation}` : `AmazonSSM.${operation}`;
     const signingService = service === 'streams.dynamodb' ? 'dynamodb' : service;
@@ -41,7 +50,7 @@ export function localAws(config) {
     catch { throw Object.assign(Error(`${service} ${operation}: RequestFailed`), { code: 'RequestFailed' }); }
     if (s3 && operation === 'GetObject' && response.ok) return Buffer.from(await response.arrayBuffer());
     let data = {}, text = '';
-    if (method !== 'HEAD') { try { text = await response.text(); data = text ? (sns ? Object.fromEntries([...text.matchAll(/<(TopicArn|SubscriptionArn|NextToken|Protocol|Endpoint)>([^<]*)<\/\1>/g)].map(m => [m[1], m[2].replaceAll('&amp;', '&').replaceAll('&lt;', '<').replaceAll('&gt;', '>')])) : JSON.parse(text)) : {}; } catch { data = {}; } }
+    if (method !== 'HEAD') { try { text = await response.text(); data = text ? (sns ? Object.fromEntries([...text.matchAll(/<(TopicArn|SubscriptionArn|NextToken|Protocol|Endpoint|MessageId|SequenceNumber)>([^<]*)<\/\1>/g)].map(m => [m[1], m[2].replaceAll('&amp;', '&').replaceAll('&lt;', '<').replaceAll('&gt;', '>')])) : JSON.parse(text)) : {}; } catch { data = {}; } }
     if (!response.ok) {
       const raw = data.__type ?? data.code ?? data.Code ?? response.headers.get('x-amzn-errortype') ?? /<Code>([^<]+)<\/Code>/.exec(text)?.[1] ?? (response.status === 404 ? 'NotFound' : `HTTP${response.status}`);
       let code = String(raw).split('#').pop().split(':')[0].replace(/[^A-Za-z0-9_.-]/g, '') || 'UnknownError';
